@@ -1,0 +1,899 @@
+# Bareproof specification
+
+Fixes what issuers, verifiers, wallets and our libraries must agree on. Sections 1 to 12 are the protocol. Section 13 lists the C# types. [STATUS.md](STATUS.md) says what is built and tested so far.
+
+While building: follow it exactly. If it is wrong or unclear, stop and report it.
+
+**Sources:** [OpenID4VCI 1.0](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html), [OpenID4VP 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html), [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964), RFC 9449 (DPoP), and Multipaz 0.103.0 source. ISO 18013-5 is not free, so its structures here come from the OpenID text and Multipaz source. Nothing has been run against Multipaz yet.
+
+**Must** marks a security rule. Each one needs a test that fails when the rule is removed.
+
+## 1. Fixed choices
+
+| Item | Value |
+|---|---|
+| Signatures | ML-DSA-65 only, **empty context**. JOSE `ML-DSA-65`, COSE `-49`, X.509 OID `2.16.840.1.101.3.4.3.18` with no parameters |
+| Hash | SHA-256 |
+| Age facts | Document type and namespace `eu.europa.ec.av.1`, element `age_over_NN`, value `true` |
+| Other facts | Defined by the issuer (section 8) |
+| Claims per credential | Exactly one, always boolean `true`. A false claim is never issued |
+| Issuing flow | Pre-authorized code only |
+| Presenting flow | Signed request by `request_uri`, answered by `direct_post` |
+| Base64 | base64url without padding when writing. Reject padding and other characters when reading |
+| Random values | 32 bytes, except where stated |
+
+**P-256 signatures are never accepted.** P-256 is used in one place only: the extra encryption layer on answers (section 7), because no post-quantum option is standard yet. If P-256 is broken, answers still have HTTPS, and no proof can be forged.
+
+**Left out:** authorization code flow and certificate chains. Reject them; do not half-support them.
+
+## 2. Weekly dates
+
+Weeks start Monday 00:00:00 UTC. With times in Unix seconds:
+
+```
+weekStart(t) = floor((t - 345600) / 604800) * 604800 + 345600
+signed = validFrom = weekStart(now)
+validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800
+```
+
+- `lifetimeWeeks` is 1 to 12, default 2. It is published, and the same for everyone.
+- The issuer certificate **must** be valid from `signed` to `validUntil`. Otherwise the issuer throws `InvalidOperationException` before signing. A new certificate therefore has to be dated from the start of its first week.
+- A wallet **must** recompute these dates and reject any others. It accepts the result for now, 5 minutes ago or 5 minutes ahead, to allow for clock differences at the week boundary.
+- A verifier **must** reject dates that are not week starts, that have `signed` different from `validFrom`, or that last more than 13 weeks.
+
+## 3. Credential format (ISO mdoc)
+
+`24(x)` is CBOR tag 24 around a byte string holding encoded `x`. Write shortest-form, definite-length CBOR with map keys in the order shown. When reading, accept map keys in **any** order: Multipaz uses another one.
+
+```
+IssuerSigned = { "nameSpaces": { ns: [ 24(IssuerSignedItem) ] }, "issuerAuth": COSE_Sign1 }
+IssuerSignedItem = { "digestID": 0, "random": 32 bytes, "elementIdentifier": tstr, "elementValue": true }
+
+COSE_Sign1 = [ protected bstr, unprotected map, payload, signature bstr ]     ; no tag 18
+issuerAuth: protected { 1: -49 }, unprotected { 33: certificate DER bstr }, payload = bytes of 24(MSO)
+
+MSO = { "version": "1.0", "digestAlgorithm": "SHA-256", "docType": tstr,
+        "valueDigests": { ns: { 0: SHA-256 of the whole 24(IssuerSignedItem) } },
+        "deviceKeyInfo": { "deviceKey": { 1: 7, 3: -49, -1: 1952-byte public key } },
+        "validityInfo": { "signed": 0(tstr), "validFrom": 0(tstr), "validUntil": 0(tstr) } }
+```
+
+Dates are tag 0 text such as `2026-12-21T00:00:00Z`, with no fractions.
+
+Signed bytes: `["Signature1", protected bstr, h'', payload]`.
+
+```
+DeviceResponse = { "version": "1.0", "status": 0, "documents": [ Document ] }
+Document = { "docType": tstr, "issuerSigned": IssuerSigned,
+             "deviceSigned": { "nameSpaces": 24({}), "deviceAuth": { "deviceSignature": COSE_Sign1 } } }
+deviceSignature: protected { 1: -49 }, unprotected {}, payload null
+DeviceAuthentication = [ "DeviceAuthentication", SessionTranscript, docType, 24({}) ]
+```
+
+The device signature covers `24(DeviceAuthentication)` as its detached payload.
+
+```
+SessionTranscript = [ null, null, [ "OpenID4VPHandover", SHA-256(info) ] ]
+info = [ client_id with its prefix, nonce, thumbprint or null, response_uri ]
+```
+
+The third entry is the 32-byte JWK thumbprint of the answer encryption key, or null if encryption is off. Browser API form: `"OpenID4VPDCAPIHandover"` with `info = [ origin, nonce, null or thumbprint ]`. Core implements both. Published examples are in `tests/Bareproof.Core.Tests/vectors/openid4vp-handover.json`.
+
+### Reading: two separate steps
+
+**Parse** throws `MalformedMdocException` for:
+- more than 64 KiB, nesting deeper than 16, or bytes left over
+- indefinite lengths, integers not in shortest form, duplicate keys or invalid UTF-8
+- wrong types or sizes, or missing fields
+
+Unknown fields are kept and reported in `UnknownFields`, so credentials from other issuers can still be parsed. Signatures and digests are always checked over the **received** bytes, never over re-encoded ones.
+
+**Profile check** throws `ProfileViolationException` with one reason. A wallet runs it on every credential received and a verifier on every credential shown. It **must** reject:
+
+| Reason | When |
+|---|---|
+| `UnknownField` | Any field, COSE header or key parameter not shown above. This includes MSO `status`, `expectedUpdate`, `keyInfo` and `keyAuthorizations`. Each could carry a tracking tag |
+| `NotOneClaim` | Not exactly one namespace, item and digest |
+| `WrongFixedValue` | `digestID` is not 0, `random` is not 32 bytes, or the version, hash or algorithm differs |
+| `ValueNotTrue` | `elementValue` is not `true` |
+| `DatesNotWeekly` | The rules in section 2 fail |
+
+## 4. Certificates and trust
+
+- Each issuer or site key has one self-signed ML-DSA-65 X.509 v3 certificate, sent alone.
+- **Issuer:** Key Usage is `digitalSignature` only, Basic Constraints CA is false.
+- **Site:** the same, plus one Subject Alternative Name `dNSName` with the site's host.
+- Trust is by **exact certificate bytes** from a list the app supplies. There is no chain building. A certificate that merely has the right name is not trusted.
+- `IssuerDescription` is what an issuer publishes. Old certificates stay listed until their last credential expires.
+- The **current** certificate is the listed one with the latest start date that is not after `weekStart(now)`. Two may not share a start date. Issuer and wallets apply the same rule, so everyone switches on the same Monday and an issuer cannot tag users by choosing between certificates.
+- A wallet **must** accept new credentials only under the current certificate, with the same 5-minute allowance as section 2. A verifier accepts any listed one.
+- A self-signed site certificate proves nothing about who runs the site. The site's identity comes from the HTTPS `response_uri`, whose host **must** match the certificate.
+
+## 5. JSON and JWT rules
+
+- UTF-8 JSON. Reject duplicate names, trailing content, and nesting deeper than 16. Ignore unknown JSON fields, as the standards require.
+- Compact JWS, exactly three parts. `alg` **must** be `ML-DSA-65` and `typ` **must** match exactly. Reject `crit`.
+- Public JWK: `{"kty":"AKP","alg":"ML-DSA-65","pub":"..."}`. **Must** reject `priv`. Ignore and never store `kid`: Multipaz puts its own identifier there.
+- Thumbprint: SHA-256 of `{"alg":"ML-DSA-65","kty":"AKP","pub":"..."}` with no spaces, in that order.
+- All JSON replies have `Content-Type: application/json` and `Cache-Control: no-store`.
+
+## 6. Issuing
+
+The issuer ID is an HTTPS URL with no trailing slash, query or fragment. All URLs below start with it, and use no path for now.
+
+| Step | Request |
+|---|---|
+| Issuer metadata | `GET /.well-known/openid-credential-issuer` |
+| Server metadata | `GET /.well-known/oauth-authorization-server` |
+| Token | `POST /token` |
+| Nonce | `POST /nonce` |
+| Credentials | `POST /credential` |
+
+**Offer link:** `openid-credential-offer://?credential_offer=<URL-encoded JSON>`
+
+```json
+{"credential_issuer":"https://id.example","credential_configuration_ids":["age_over_18"],
+ "grants":{"urn:ietf:params:oauth:grant-type:pre-authorized_code":{
+   "pre-authorized_code":"...","tx_code":{"length":8,"input_mode":"numeric"}}}}
+```
+
+**Issuer metadata**
+
+```json
+{"credential_issuer":"https://id.example",
+ "credential_endpoint":"https://id.example/credential",
+ "nonce_endpoint":"https://id.example/nonce",
+ "batch_credential_issuance":{"batch_size":20},
+ "credential_configurations_supported":{"age_over_18":{
+   "format":"mso_mdoc","doctype":"eu.europa.ec.av.1",
+   "cryptographic_binding_methods_supported":["cose_key"],
+   "credential_signing_alg_values_supported":[-49],
+   "proof_types_supported":{"jwt":{"proof_signing_alg_values_supported":["ML-DSA-65"]}},
+   "credential_metadata":{"display":[{"name":"Over 18"}],
+     "claims":[{"path":["eu.europa.ec.av.1","age_over_18"]}]}}}}
+```
+
+**Server metadata**
+
+```json
+{"issuer":"https://id.example","token_endpoint":"https://id.example/token",
+ "grant_types_supported":["urn:ietf:params:oauth:grant-type:pre-authorized_code","refresh_token"],
+ "token_endpoint_auth_methods_supported":["none"],
+ "dpop_signing_alg_values_supported":["ML-DSA-65"],
+ "pre-authorized_grant_anonymous_access_supported":true}
+```
+
+Do not shorten either one. Without `"none"`, Multipaz demands wallet attestation. Without the algorithm lists, it silently uses P-256.
+
+### DPoP, on token and credential requests
+Header `typ` `dpop+jwt`, `alg`, `jwk`. Claims `htm` `POST`, `htu`, `iat`, `jti`, and `ath` on credential requests.
+The issuer **must** check: the signature; `htm`; `htu` equal to the endpoint URL; `iat` within 5 minutes; `jti` of 1 to 128 characters and not seen before for this key; `ath` equal to the base64url SHA-256 of the access token; and the same key thumbprint as the token request.
+
+### Token
+Form fields: `grant_type`, `pre-authorized_code`, `tx_code`, `refresh_token` and `authorization_details`. Ignore others, such as `client_id`, `resource` and `redirect_uri`, but reject repeated fields. Accept any `charset` on the content type. Multipaz may send the content type twice, so accept identical repeats.
+
+- The code lasts 5 minutes and **must** work once.
+- `tx_code` is on by default. It **must** stop working after 3 wrong attempts, including parallel ones.
+
+```json
+{"access_token":"...","token_type":"DPoP","expires_in":600,
+ "authorization_details":[{"type":"openid_credential","credential_configuration_id":"age_over_18",
+   "credential_identifiers":["age_over_18"]}]}
+```
+
+Include `authorization_details` only if the request did.
+
+### Refills
+With refills on, the token reply also has `refresh_token`. The wallet later sends `grant_type=refresh_token` with it, and gets a new access token for one more batch.
+
+- The refresh token **must** work only with the DPoP key it was issued to. It lasts 90 days by default and is not replaced on use, so a lost reply does not lock the user out.
+- On **every** refill the issuer **must** ask the app for the user's current attributes and evaluate the rule again. If the user is gone or the rule is no longer true, reply `invalid_grant` and delete the token. This is how one person's access is ended: they get no more credentials, and the ones they hold expire.
+- The app can also delete a user's refresh tokens at once.
+- A user gets at most 10 batches of each fact a day by default, to limit reselling. After that, reply 429 `temporarily_unavailable`.
+- Wallets refill at a random time while they still have credentials left, not straight after using one. Otherwise the timing tells the issuer when the user visits sites.
+
+### Nonce
+`{"c_nonce":"..."}`. Anyone may call this, so it **must not** use storage:
+
+`base64url(16 random bytes || 8-byte big-endian expiry || HMAC-SHA-256(key, "bareproof-nonce" || issuer ID || random || expiry))`
+
+It lasts 5 minutes. It **must** work for one successful request only, enforced by marking it used once every other check has passed.
+
+### Credentials
+Headers `Authorization: DPoP <token>` and `DPoP`. At most 1 MiB.
+
+```json
+{"credential_identifier":"age_over_18","proofs":{"jwt":["...","..."]}}
+```
+
+Use `credential_configuration_id` instead when the token reply had no `authorization_details`. Exactly one of them.
+
+Each proof has header `typ` `openid4vci-proof+jwt`, `alg` and `jwk`, and claims `aud` (issuer ID), `iat` and `nonce`. Ignore `iss`: it is a wallet identifier.
+
+The issuer **must** check: 1 to `batch_size` proofs; each signed by its own `jwk`; every key different; none equal to the DPoP key; `aud`; `iat` within 5 minutes; and the same valid nonce in all of them. Any failure refuses the whole batch.
+
+The issuer **must** ask for the user's attributes and evaluate the rule again just before signing.
+
+The token **must** produce one batch only. It survives a refused request and is used up by a successful one. The issuer **must not** store or log device keys.
+
+```json
+{"credentials":[{"credential":"<base64url IssuerSigned>"}]}
+```
+
+One for each proof, **in the same order**. Multipaz matches them by position.
+
+### Issuing errors
+Body `{"error":"..."}`, status 400 unless shown. Never say more to the caller; give the detail to the app through `IssuerRefusal`.
+
+| Error | When |
+|---|---|
+| `invalid_request` | Malformed or repeated fields, or `tx_code` missing or unexpected |
+| `unsupported_grant_type` | Any other grant |
+| `invalid_grant` | Code or refresh token wrong, used or expired, `tx_code` wrong, or the fact is no longer true |
+| `invalid_dpop_proof` | Any DPoP failure (401 on the credential request) |
+| `invalid_token` (401) | Token unknown, used, expired or under another key |
+| `invalid_credential_request` | Malformed body, or both or neither identifier |
+| `unknown_credential_configuration`, `unknown_credential_identifier` | Not the approved claim |
+| `invalid_proof` | Any proof failure other than the nonce |
+| `invalid_nonce` | Nonce forged, expired or used |
+| `credential_request_denied` | The fact is no longer true |
+| `temporarily_unavailable` (503, or 429 at the daily limit) | Store, keys or attributes unavailable, or too many batches |
+
+## 7. Presenting
+
+**Link:** `openid4vp://?client_id=x509_san_dns%3Ashop.example&request_uri=<URL-encoded>`
+
+**Request:** `GET` the `request_uri`. Reply 200, `Content-Type: application/oauth-authz-req+jwt`, body the signed JWT. Header `typ` `oauth-authz-req+jwt`, `alg`, `x5c` (one standard base64 DER, as JWS requires).
+
+```json
+{"client_id":"x509_san_dns:shop.example","response_type":"vp_token","response_mode":"direct_post.jwt",
+ "response_uri":"https://shop.example/bareproof/response","aud":"https://self-issued.me/v2",
+ "nonce":"...","state":"...","iat":1766300000,"exp":1766300120,
+ "dcql_query":{"credentials":[{"id":"proof","format":"mso_mdoc",
+   "meta":{"doctype_value":"eu.europa.ec.av.1"},
+   "claims":[{"path":["eu.europa.ec.av.1","age_over_18"],"intent_to_retain":false}]}]},
+ "client_metadata":{
+   "jwks":{"keys":[{"kty":"EC","crv":"P-256","x":"...","y":"...","use":"enc","alg":"ECDH-ES","kid":"1"}]},
+   "encrypted_response_enc_values_supported":["A256GCM"],
+   "vp_formats_supported":{"mso_mdoc":{
+     "issuerauth_alg_values":[-49],"deviceauth_alg_values":[-49]}}}}
+```
+
+A request lasts 2 minutes by default. The JWT can be fetched again until it is answered or expires. `nonce`, `state` and the ID in the `request_uri` are separate random values.
+
+### Encrypted answers
+On by default. The wallet posts one form field, `response`: a compact JWE with `alg` `ECDH-ES`, `enc` `A256GCM` and the request's `kid`. Its content is JSON with `vp_token` and `state`.
+
+- The site makes a **new key for every request** and keeps the private half only in the transaction store.
+- To find the request before decrypting, `response_uri` ends with a random answer ID, separate from the request ID.
+- The verifier **must** accept only this `alg`, `enc` and `kid`, reject `zip`, and check that the ephemeral key is a valid P-256 point.
+- `state` inside must still match. The key's thumbprint is part of the signed transcript.
+- An unencrypted `vp_token` is refused when encryption is on. An unencrypted `error` with `state` is allowed, as the standard says.
+- An app may turn encryption off. `response_mode` is then `direct_post`, without `jwks` or the `enc` list.
+
+**Answer when encryption is off:** `POST` a form to `response_uri` with `state` and `vp_token`, or `state` and `error`. At most 128 KiB, or 256 KiB when several facts are asked for or the answer is encrypted.
+`vp_token` is `{"proof":["<base64url DeviceResponse>"]}`, with one entry for each fact asked for (section 9).
+
+**Reply to the wallet:** 200 with `{"redirect_uri":"<return URL>#response_code=..."}` for a same-device request, or `{}` for a cross-device one. Use this for valid **and** invalid proofs, so the wallet cannot test what is accepted. Reply 400 `{"error":"invalid_request"}` only if the form is malformed or the state is unknown, used or expired. The body must never be empty and always needs its JSON content type.
+
+### The verifier must check, in this order
+1. `state` matches an unanswered request. It is used up here, whether or not the rest passes.
+2. Parse and profile check.
+3. The document type and claim are the ones this request asked for.
+4. The certificate is on the trust list, and that issuer is allowed to make this claim.
+5. Issuer signature, item digest, and `docType` equal in the document and MSO.
+6. Now is from `validFrom` up to, but not including, `validUntil`, and `signed` falls within the certificate's validity.
+7. The device signature over the transcript rebuilt from **our saved** request.
+
+### Finishing in the browser
+
+| | Same device | Other device (QR code) |
+|---|---|---|
+| Needs | Browser session **and** response code | Browser session only |
+| Stops a relayed request | Yes | **No.** `RelayProtected` is false |
+
+`CompleteAsync` **must** check the session, that the policy is the one this page requires and, for same-device, the response code. A same-device result **must not** be readable without its code. A wrong code or session does not use up the result. A result can be read once and lasts 2 minutes.
+
+The result never includes the device key, certificate, dates or any other identifier.
+
+### The wallet must check before asking the user
+The JWT signature against its `x5c` certificate; `client_id` in the link, JWT and certificate; `response_uri` is HTTPS with the same host as `client_id`; `request_uri` is HTTPS; `aud`; `exp`; and exactly one claim in each entry. It follows no redirects.
+
+If the user says no, it posts `error=access_denied` with `state` and spends no credential.
+
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. It returns `redirect_uri` only if that is HTTPS.
+
+## 8. Rules: defining your own facts
+
+An issuer turns what it knows about a user into yes/no facts by writing rules. Attributes stay with the issuer. Only the answer is put in a credential, and only when it is yes.
+
+```csharp
+var over21     = Fact.AgeAtLeast(21);
+var localAdult = Fact.Define("local_adult", version: 1, docType: "example.city.facts.1", name: "Adult resident",
+    Rule.All(Rule.AgeAtLeast("birth_date", 18), Rule.OneOf("city", "Wellington", "Auckland")));
+```
+
+### Building blocks
+
+| Rule | True when |
+|---|---|
+| `AgeAtLeast(attribute, years)`, `AgeUnder(attribute, years)` | The date of birth gives that age |
+| `IsTrue`, `Equal`, `OneOf` | Exact match. Text is compared exactly, including capitals |
+| `AtLeast`, `AtMost` | A whole number is in range |
+| `OnOrAfter`, `OnOrBefore` | A stored date compared with a fixed date |
+| `StillValid(attribute)` | A stored end date is after the credential expires |
+| `All`, `Any`, `Not` | Combinations, up to 8 levels and 64 rules |
+
+### How rules are evaluated
+A credential is used later than it is issued, so a rule **must** hold from the moment of issue until the credential expires, not just now. Each part gives one of three answers: true, false or unknown.
+
+- A missing attribute, or one of the wrong type, is **unknown**. So is a rule that changes during the credential's life.
+- `Not(unknown)` is unknown. `All` is false if any part is false, otherwise unknown if any is unknown. `Any` is true if any part is true, otherwise unknown if any is unknown.
+- **Only true issues a credential.** Missing data can never turn into a yes, even inside `Not`.
+- Ages allow for time zones and leap days, always against the user: `AgeAtLeast` uses the last place on Earth to reach the date (UTC-12) and 1 March for a 29 February birthday in other years. `AgeUnder` uses the first (UTC+14) and 28 February.
+
+### Names and changes
+- Age facts use the EU names, `age_over_01` to `age_over_99`. Any other fact needs the issuer's own document type.
+- The element name is `<id>_v<version>`, such as `local_adult_v1`. **Changing a rule needs a new version**, so an old credential can never pass under a new meaning.
+- Issuer metadata publishes each fact's rule as JSON in `bareproof_rule`, so sites can read what a yes means. Sites list the exact facts they trust from each issuer.
+- `sha256(canonical rule JSON)` is the rule's fingerprint. A site can pin it. The issuer refuses to start if two facts share a name.
+
+**What a site cannot do:** invent a rule the issuer never offered. If it needs "over 37", the issuer must offer that fact. Letting sites test hidden attributes directly needs zero-knowledge proofs.
+
+## 9. Asking for several facts
+
+A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `ProofPolicy.AnyOf(...)` of up to 4 such groups. At most 8 facts in total.
+
+- Each fact is its own entry in `dcql_query.credentials`, with ID `proof` if there is only one, otherwise `f0`, `f1` and so on. With more than one group, `credential_sets` is `[{"options":[["f0","f1"],["f2"]]}]`.
+- The answer **must** contain exactly the entries of one group. Every entry passes every check in section 7, and no two may use the same device key.
+- The result says which facts were proved. `AnyOf` therefore tells the site which option the user had. If that matters, define one issuer rule instead.
+- **Several facts do not prove one person.** Two people sharing a wallet could combine theirs. When it matters, use one issuer rule, such as `Rule.All`.
+
+## 10. Keys, secrets and shared storage
+
+- **Signing keys** come from an `IKeyRing`, read again regularly, so keys rotate without a restart. Publish a new certificate, starting on a later Monday, at least a day ahead. The switch is then automatic. Keep old ones published until their credentials expire.
+- **Best:** a key service that signs without releasing the key, such as AWS KMS. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
+- **Nonce keys** also rotate: the first signs, all verify.
+- **Shared storage** (`ITransactionStore`) must be atomic across servers. Redis is supported. It must not evict keys under memory pressure (`noeviction`), or used marks could vanish. The library checks this at startup.
+- Codes and tokens are stored only as SHA-256 hashes. Session IDs too.
+- **Never logged:** codes, tokens, attributes, device keys, credentials, session IDs or full messages.
+
+## 11. Signed trust lists
+
+A trust list says which issuers may state which facts, and optionally which wallet makers are approved. Whoever runs the scheme signs it. Sites and wallets fetch it.
+
+A JWT with `typ` `bareproof-trust-list+jwt`, signed by a pinned ML-DSA-65 key:
+
+```json
+{"iss":"https://trust.example","sequence":42,"iat":1766300000,"exp":1766904800,
+ "issuers":[{"issuer_id":"https://id.example","lifetime_weeks":2,"certificates":["<base64 DER>"],
+   "facts":[{"doctype":"eu.europa.ec.av.1","namespace":"eu.europa.ec.av.1","element":"age_over_18"}]}],
+ "wallet_attesters":[{"name":"Example Wallet","jwk":{"kty":"AKP","alg":"ML-DSA-65","pub":"..."}}]}
+```
+
+- A reader **must** check the signature, `iss`, `exp` and that `sequence` never goes down.
+- If a new list cannot be fetched, the old one is used until its `exp`, and then **nothing is trusted**.
+- Removing an issuer takes effect at the next refresh, one hour by default.
+- Everyone gets the same list, so an issuer cannot show one user a special certificate without it being public.
+
+## 12. Known limits
+
+What the design cannot fix yet, and what lowers the risk:
+
+| Limit | What helps |
+|---|---|
+| **Issuer and site working together can identify a user**, by matching keys, signatures or random values | Only zero-knowledge proofs fix this. The issuer library never stores the values that would allow it |
+| **A person can lend their phone or answer for someone else** | Ask the wallet to check a fingerprint or face |
+| **A proof from another device can be relayed** | Use the same-device flow for anything important. The site is told which it got |
+| **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
+| **IP addresses, cookies and accounts** still identify users | Outside this library |
+| **Any wallet can collect credentials** unless wallet attestation is required | Turn on the approved-wallet check |
+
+## 13. Public C# types
+
+`ProtocolReply` keeps the libraries independent of any web framework. ASP.NET Core packages come in a later milestone.
+
+<!-- api -->
+```csharp
+namespace Bareproof.Core
+{
+    /// <summary>An HTTP reply for the app to send as it is.</summary>
+    public sealed record ProtocolReply(int Status, string ContentType, string Body);
+
+    /// <summary>A yes/no fact in a document type.</summary>
+    public sealed record MdocClaim(string DocType, string Namespace, string Element)
+    {
+        public static MdocClaim AgeOver18 { get; } = new("eu.europa.ec.av.1", "eu.europa.ec.av.1", "age_over_18");
+    }
+
+    /// <summary>What an issuer publishes. Certificates may be in any order.</summary>
+    public sealed record IssuerDescription(string IssuerId, int LifetimeWeeks, IReadOnlyList<byte[]> Certificates)
+    {
+        /// <summary>The certificate section 4 calls current. Null if none has started.</summary>
+        /// <exception cref="FormatException">A certificate is not allowed, or two start together.</exception>
+        public byte[]? CurrentCertificate(DateTimeOffset now);
+    }
+
+    public sealed record TrustedIssuer(IssuerDescription Issuer, IReadOnlySet<MdocClaim> AllowedClaims);
+
+    /// <summary>A key that signs with ML-DSA-65 and an empty context. May live in a key service.</summary>
+    public interface ISigningKey
+    {
+        byte[] PublicKey { get; }
+        Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default);
+    }
+
+    public sealed record CertifiedKey(ISigningKey Key, byte[] CertificateDer);
+
+    public interface ITransactionStore
+    {
+        /// <summary>Saves a value. False if the key exists. At the owner's limit, drops that owner's oldest entry.</summary>
+        /// <exception cref="StoreFullException">No room is left.</exception>
+        Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default);
+        /// <summary>Removes everything saved for an owner. Marks are kept.</summary>
+        Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default);
+        Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default);
+        /// <summary>Atomically removes and returns. Never returns one entry twice, or an expired one.</summary>
+        Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default);
+        /// <summary>Atomically marks something used. False if already marked. Marks are never dropped before they expire.</summary>
+        /// <exception cref="StoreFullException">No room is left. Never drops a mark to make room.</exception>
+        Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default);
+    }
+
+    public sealed class StoreFullException() : Exception("The store is full. Try again later.");
+
+    public sealed class InMemoryTransactionStore : ITransactionStore
+    {
+        public InMemoryTransactionStore(TimeProvider? clock = null, int capacity = 100_000);
+        public Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default);
+        public Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default);
+        public Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default);
+        public Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default);
+        public Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default);
+    }
+}
+
+namespace Bareproof.Core.Crypto
+{
+    /// <summary>ML-DSA-65 with an empty context. The only new code that touches BouncyCastle signatures.</summary>
+    public static class MlDsa
+    {
+        public static byte[] GenerateSeed();
+        public static byte[] GetPublicKey(byte[] seed);
+        public static byte[] Sign(byte[] seed, ReadOnlySpan<byte> message);
+        /// <summary>False, never an exception, for a bad key, signature or size.</summary>
+        public static bool Verify(byte[] publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature);
+    }
+
+    /// <summary>A key held in memory, for tests and development.</summary>
+    public sealed class SoftwareSigningKey : ISigningKey
+    {
+        public SoftwareSigningKey(byte[] seed);
+        public byte[] PublicKey { get; }
+        public Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default);
+    }
+
+    public static class Certificates
+    {
+        public static Task<byte[]> CreateIssuerAsync(ISigningKey key, string name, DateTimeOffset notBefore, DateTimeOffset notAfter, CancellationToken ct = default);
+        public static Task<byte[]> CreateSiteAsync(ISigningKey key, string host, DateTimeOffset notBefore, DateTimeOffset notAfter, CancellationToken ct = default);
+        /// <exception cref="FormatException">Not a certificate that section 4 allows.</exception>
+        public static CertificateInfo Read(byte[] der);
+    }
+
+    public sealed record CertificateInfo(byte[] PublicKey, DateTimeOffset NotBefore, DateTimeOffset NotAfter, string? Host);
+}
+
+namespace Bareproof.Core.Mdoc
+{
+    public sealed class MalformedMdocException(string message) : Exception(message);
+
+    public enum ProfileViolation { UnknownField, NotOneClaim, WrongFixedValue, ValueNotTrue, DatesNotWeekly }
+
+    public sealed class ProfileViolationException(ProfileViolation reason, string field) : Exception($"{reason}: {field}")
+    {
+        public ProfileViolation Reason { get; } = reason;
+    }
+
+    public sealed record ValidityPeriod(DateTimeOffset Signed, DateTimeOffset ValidFrom, DateTimeOffset ValidUntil)
+    {
+        /// <summary>The only dates an issuer may use now.</summary>
+        public static ValidityPeriod For(DateTimeOffset now, int lifetimeWeeks);
+        /// <summary>The wallet's check, with 5 minutes allowed at a week boundary.</summary>
+        public bool IsExpectedAt(DateTimeOffset now, int lifetimeWeeks);
+    }
+
+    public sealed record MdocItem(string Namespace, long DigestId, byte[] Random, string Element, object? Value);
+
+    public sealed class IssuerSigned
+    {
+        public string DocType { get; }
+        public IReadOnlyList<MdocItem> Items { get; }
+        public byte[] DevicePublicKey { get; }
+        public ValidityPeriod Validity { get; }
+        public byte[] CertificateDer { get; }
+        public IReadOnlyList<string> UnknownFields { get; }
+        public static IssuerSigned Parse(ReadOnlyMemory<byte> cbor);
+        public static Task<byte[]> CreateAsync(CertifiedKey issuer, MdocClaim claim, byte[] devicePublicKey, ValidityPeriod validity, CancellationToken ct = default);
+        /// <summary>Checks the issuer signature and every digest over the received bytes. Does not check trust or dates.</summary>
+        public bool VerifyIssuer();
+        /// <exception cref="ProfileViolationException"></exception>
+        public MdocClaim RequireProfile();
+    }
+
+    public sealed class DeviceResponse
+    {
+        /// <summary>The docType outside the signed part. Compare it with <c>IssuerSigned.DocType</c>.</summary>
+        public string DocType { get; }
+        public IssuerSigned IssuerSigned { get; }
+        public static DeviceResponse Parse(ReadOnlyMemory<byte> cbor);
+        public static Task<byte[]> CreateAsync(ReadOnlyMemory<byte> issuerSigned, ISigningKey deviceKey, byte[] sessionTranscript, CancellationToken ct = default);
+        public bool VerifyDevice(byte[] sessionTranscript);
+        /// <summary>Also covers <see cref="IssuerSigned"/>.</summary>
+        /// <exception cref="ProfileViolationException"></exception>
+        public MdocClaim RequireProfile();
+    }
+
+    public static class SessionTranscript
+    {
+        public static byte[] ForRedirect(string clientId, string nonce, byte[]? jwkThumbprint, string responseUri);
+        public static byte[] ForBrowserApi(string origin, string nonce, byte[]? jwkThumbprint);
+    }
+}
+
+namespace Bareproof.Core.Jose
+{
+    /// <summary>Bad base64url, JSON, JWT or JWK.</summary>
+    public sealed class MalformedJoseException(string message) : Exception(message);
+
+    public static class Base64Url
+    {
+        public static string Encode(ReadOnlySpan<byte> data);
+        public static byte[] Decode(string text);
+    }
+
+    public static class StrictJson
+    {
+        /// <summary>Applies section 5. The root must be an object.</summary>
+        public static System.Text.Json.JsonElement ParseObject(ReadOnlySpan<byte> utf8, int maxBytes);
+    }
+
+    public static class Jwk
+    {
+        public static System.Text.Json.Nodes.JsonObject FromPublicKey(byte[] publicKey);
+        public static byte[] ToPublicKey(System.Text.Json.JsonElement jwk);
+        public static byte[] Thumbprint(byte[] publicKey);
+    }
+
+    /// <summary>A parsed JWT. Nothing in it is trusted until <see cref="Verify"/> returns true.</summary>
+    public sealed class SignedJwt
+    {
+        public System.Text.Json.JsonElement Header { get; }
+        public System.Text.Json.JsonElement Claims { get; }
+        public static SignedJwt Parse(string compact, string requiredType, int maxChars);
+        public bool Verify(byte[] publicKey);
+        /// <summary>Adds typ and alg to the header.</summary>
+        public static Task<string> CreateAsync(ISigningKey key, string type, System.Text.Json.Nodes.JsonObject extraHeader, System.Text.Json.Nodes.JsonObject claims, CancellationToken ct = default);
+    }
+}
+
+namespace Bareproof.Core.Jose
+{
+    /// <summary>Encrypted answers: ECDH-ES on P-256 with A256GCM, and nothing else.</summary>
+    public static class AnswerEncryption
+    {
+        /// <summary>A new key pair. The private key is PKCS#8.</summary>
+        public static AnswerKey CreateKey();
+        public static byte[] Thumbprint(System.Text.Json.JsonElement publicJwk);
+        public static string Encrypt(System.Text.Json.JsonElement publicJwk, ReadOnlySpan<byte> plaintext);
+        /// <exception cref="MalformedJoseException">Anything is wrong. The reason never depends on the plaintext.</exception>
+        public static byte[] Decrypt(byte[] privateKeyPkcs8, string expectedKeyId, string compactJwe, int maxChars);
+    }
+
+    public sealed record AnswerKey(System.Text.Json.Nodes.JsonObject PublicJwk, byte[] PrivateKeyPkcs8);
+}
+
+namespace Bareproof.Core.Keys
+{
+    public sealed class SecretUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+    /// <summary>Reads named secrets from a secret store. Never log what it returns.</summary>
+    public interface ISecretSource
+    {
+        /// <summary>Every usable version, newest first. Never empty.</summary>
+        /// <exception cref="SecretUnavailableException"></exception>
+        ValueTask<IReadOnlyList<byte[]>> GetAsync(string name, CancellationToken ct = default);
+    }
+
+    /// <summary>Secrets given in code, for tests and development.</summary>
+    public sealed class StaticSecretSource : ISecretSource
+    {
+        public StaticSecretSource(IReadOnlyDictionary<string, IReadOnlyList<byte[]>> secrets);
+        public ValueTask<IReadOnlyList<byte[]>> GetAsync(string name, CancellationToken ct = default);
+    }
+
+    /// <summary>Refreshes in the background and keeps working through a short outage of the secret store.</summary>
+    public sealed class CachedSecretSource : ISecretSource
+    {
+        public CachedSecretSource(ISecretSource inner, TimeSpan? refreshAfter = null, TimeSpan? maxAge = null, TimeProvider? clock = null);
+        public ValueTask<IReadOnlyList<byte[]>> GetAsync(string name, CancellationToken ct = default);
+    }
+
+    /// <param name="Keys">Keys that can sign, with their certificates.</param>
+    /// <param name="RetiredCertificates">Still trusted, but their keys no longer sign.</param>
+    public sealed record KeySet(IReadOnlyList<CertifiedKey> Keys, IReadOnlyList<byte[]> RetiredCertificates)
+    {
+        /// <summary>The key whose certificate section 4 calls current.</summary>
+        /// <exception cref="InvalidOperationException">There is none, or its key cannot sign.</exception>
+        public CertifiedKey Current(DateTimeOffset now);
+    }
+
+    public interface IKeyRing
+    {
+        ValueTask<KeySet> GetAsync(CancellationToken ct = default);
+    }
+
+    public sealed class StaticKeyRing : IKeyRing
+    {
+        public StaticKeyRing(params CertifiedKey[] keys);
+        public ValueTask<KeySet> GetAsync(CancellationToken ct = default);
+    }
+
+    /// <summary>Matches 32-byte seeds in a secret store to public certificates. Certificates with no seed count as retired.</summary>
+    public sealed class SecretKeyRing : IKeyRing
+    {
+        public SecretKeyRing(ISecretSource secrets, string secretName, Func<IReadOnlyList<byte[]>> certificates);
+        public ValueTask<KeySet> GetAsync(CancellationToken ct = default);
+    }
+}
+
+namespace Bareproof.Core.Trust
+{
+    using Bareproof.Core;
+
+    public sealed class TrustUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+    public sealed record WalletAttester(string Name, byte[] PublicKey);
+
+    public sealed record TrustSnapshot(IReadOnlyList<TrustedIssuer> Issuers, IReadOnlyList<WalletAttester> WalletAttesters);
+
+    public interface ITrustSource
+    {
+        /// <exception cref="TrustUnavailableException">There is no list that is still valid.</exception>
+        ValueTask<TrustSnapshot> GetAsync(CancellationToken ct = default);
+    }
+
+    public sealed class StaticTrustSource : ITrustSource
+    {
+        public StaticTrustSource(TrustSnapshot snapshot);
+        public ValueTask<TrustSnapshot> GetAsync(CancellationToken ct = default);
+    }
+
+    public static class TrustList
+    {
+        public static Task<string> CreateAsync(ISigningKey signer, string listIssuer, long sequence, TrustSnapshot content, DateTimeOffset issuedAt, DateTimeOffset expiresAt, CancellationToken ct = default);
+        /// <exception cref="MalformedTrustListException">Section 11 does not allow it.</exception>
+        public static TrustListContent Read(string jwt, byte[] signerPublicKey, string listIssuer, DateTimeOffset now);
+    }
+
+    public sealed class MalformedTrustListException(string message) : Exception(message);
+
+    public sealed record TrustListContent(long Sequence, DateTimeOffset ExpiresAt, TrustSnapshot Snapshot);
+
+    /// <summary>Fetches a signed list over HTTPS and applies section 11.</summary>
+    public sealed class TrustListSource : ITrustSource
+    {
+        public TrustListSource(HttpClient http, Uri url, string listIssuer, byte[] signerPublicKey, TimeSpan? refreshAfter = null, TimeProvider? clock = null);
+        public ValueTask<TrustSnapshot> GetAsync(CancellationToken ct = default);
+    }
+}
+
+namespace Bareproof.Core.Rules
+{
+    using Bareproof.Core;
+
+    public enum Truth { False, Unknown, True }
+
+    /// <summary>What the issuer knows about one user. Never leaves the issuer.</summary>
+    public sealed class UserAttributes
+    {
+        public UserAttributes Set(string name, string value);
+        public UserAttributes Set(string name, long value);
+        public UserAttributes Set(string name, bool value);
+        public UserAttributes Set(string name, DateOnly value);
+        /// <summary>Attribute names only, so values are not logged by accident.</summary>
+        public override string ToString();
+    }
+
+    /// <summary>A yes/no question about a user. Section 8. Cannot be changed once made.</summary>
+    public abstract class Rule
+    {
+        private protected Rule() { }
+        public static Rule AgeAtLeast(string attribute, int years);
+        public static Rule AgeUnder(string attribute, int years);
+        public static Rule IsTrue(string attribute);
+        public static Rule Equal(string attribute, string value);
+        public static Rule OneOf(string attribute, params string[] values);
+        public static Rule AtLeast(string attribute, long minimum);
+        public static Rule AtMost(string attribute, long maximum);
+        public static Rule OnOrAfter(string attribute, DateOnly date);
+        public static Rule OnOrBefore(string attribute, DateOnly date);
+        public static Rule StillValid(string attribute);
+        public static Rule All(params Rule[] rules);
+        public static Rule Any(params Rule[] rules);
+        public static Rule Not(Rule rule);
+
+        /// <summary>True only if the rule holds at every moment from <paramref name="from"/> until <paramref name="until"/>.</summary>
+        public Truth Evaluate(UserAttributes attributes, DateTimeOffset from, DateTimeOffset until);
+        public System.Text.Json.Nodes.JsonObject ToJson();
+        /// <exception cref="FormatException">Unknown rule, wrong type, or over the limits.</exception>
+        public static Rule FromJson(System.Text.Json.JsonElement json);
+        /// <summary>SHA-256 of the canonical JSON.</summary>
+        public byte[] Fingerprint();
+    }
+
+    /// <summary>A named rule that can be put in a credential.</summary>
+    public sealed class Fact
+    {
+        /// <summary>The element name, also used as the configuration ID.</summary>
+        public string Id { get; }
+        public string Name { get; }
+        public MdocClaim Claim { get; }
+        public Rule Rule { get; }
+        /// <summary>The EU age fact. Reads the attribute "birth_date".</summary>
+        public static Fact AgeAtLeast(int years);
+        /// <summary>Your own fact. The element is <c>id_vVersion</c>. The document type is also the namespace.</summary>
+        public static Fact Define(string id, int version, string docType, string name, Rule rule);
+    }
+}
+
+namespace Bareproof.Issuer.OpenId
+{
+    using Bareproof.Core;
+    using Bareproof.Core.Keys;
+    using Bareproof.Core.Rules;
+
+    /// <summary>Your user records. Asked again before every batch.</summary>
+    public interface IAttributeSource
+    {
+        /// <summary>Null if the user no longer exists or may not have credentials.</summary>
+        Task<UserAttributes?> GetAsync(string userId, CancellationToken ct = default);
+    }
+
+    public sealed record OpenIdIssuerOptions
+    {
+        public required string IssuerId { get; init; }
+        public required IReadOnlyList<Fact> Facts { get; init; }
+        /// <summary>Secret holding the nonce keys, at least 32 bytes each. Shared by all servers for this issuer.</summary>
+        public string NonceSecretName { get; init; } = "bareproof-nonce-keys";
+        public bool AllowRefills { get; init; } = true;
+        public TimeSpan RefillLifetime { get; init; } = TimeSpan.FromDays(90);
+        /// <summary>For each user and fact.</summary>
+        public int MaxBatchesPerDay { get; init; } = 10;
+        public int LifetimeWeeks { get; init; } = 2;
+        public int MaxBatchSize { get; init; } = 20;
+    }
+
+    /// <param name="TransactionCode">Show or send this separately from the link. Null if turned off.</param>
+    public sealed record CredentialOffer(string Link, string? TransactionCode);
+
+    /// <summary>Why a request was refused. For the app's logs, never for the caller.</summary>
+    public sealed record IssuerRefusal(string Error, string Detail);
+
+    public sealed class OpenIdIssuer
+    {
+        public OpenIdIssuer(OpenIdIssuerOptions options, IKeyRing keys, ISecretSource secrets, IAttributeSource attributes, ITransactionStore store, TimeProvider? clock = null, Action<IssuerRefusal>? onRefused = null);
+        public Task<IssuerDescription> GetDescriptionAsync(CancellationToken ct = default);
+        /// <summary>Call only for the signed-in user. Null if the fact is not true of them, or not known.</summary>
+        public Task<CredentialOffer?> CreateOfferAsync(string userId, string factId, bool requireTransactionCode = true, CancellationToken ct = default);
+        /// <summary>Stops all refills and unfinished offers for a user. Credentials they hold still work until they expire.</summary>
+        public Task StopUserAsync(string userId, CancellationToken ct = default);
+        public ProtocolReply GetIssuerMetadata();
+        public ProtocolReply GetServerMetadata();
+        public Task<ProtocolReply> CreateNonceAsync(CancellationToken ct = default);
+        public Task<ProtocolReply> TokenAsync(string? contentType, ReadOnlyMemory<byte> body, IReadOnlyList<string> dpopHeaders, CancellationToken ct = default);
+        public Task<ProtocolReply> CredentialAsync(string? contentType, ReadOnlyMemory<byte> body, IReadOnlyList<string> authorizationHeaders, IReadOnlyList<string> dpopHeaders, CancellationToken ct = default);
+    }
+}
+
+namespace Bareproof.Verifier.OpenId
+{
+    using Bareproof.Core;
+    using Bareproof.Core.Keys;
+    using Bareproof.Core.Trust;
+
+    public sealed record OpenIdVerifierOptions
+    {
+        /// <summary>The site's host. Must match the certificate and <see cref="ResponseUriBase"/>.</summary>
+        public required string Host { get; init; }
+        /// <summary>The answer ID is added as the last path segment.</summary>
+        public required string ResponseUriBase { get; init; }
+        /// <summary>The request ID is added as the last path segment.</summary>
+        public required string RequestUriBase { get; init; }
+        /// <summary>Where the browser returns after a same-device proof.</summary>
+        public required string ReturnUri { get; init; }
+        public TimeSpan RequestLifetime { get; init; } = TimeSpan.FromMinutes(2);
+        public bool EncryptAnswers { get; init; } = true;
+    }
+
+    /// <summary>What a page needs. Section 9. Two policies are equal if they ask for the same groups.</summary>
+    public sealed class ProofPolicy : IEquatable<ProofPolicy>
+    {
+        public IReadOnlyList<IReadOnlyList<MdocClaim>> Groups { get; }
+        public static ProofPolicy Require(MdocClaim claim);
+        public static ProofPolicy AllOf(params MdocClaim[] claims);
+        public static ProofPolicy AnyOf(params ProofPolicy[] options);
+        public bool Equals(ProofPolicy? other);
+        public override bool Equals(object? obj);
+        public override int GetHashCode();
+    }
+
+    public sealed record ProvedFact(MdocClaim Claim, string IssuerId);
+
+    public enum ProofFlow { SameDevice, OtherDevice }
+
+    public enum ProofFailure
+    {
+        None, NotAnswered, Declined, Malformed, ProfileViolation, WrongClaim, ReusedDeviceKey, TrustUnavailable, UntrustedIssuer,
+        InvalidIssuerSignature, NotValidNow, InvalidDeviceSignature,
+    }
+
+    /// <param name="Failure">Log it, but show users one general message.</param>
+    /// <param name="RelayProtected">False for a proof made on another device.</param>
+    public sealed record ProofResult(ProofFailure Failure, IReadOnlyList<ProvedFact> Facts, bool RelayProtected)
+    {
+        public bool IsValid => Failure == ProofFailure.None;
+    }
+
+    public sealed record ProofRequest(string Link);
+
+    public sealed class OpenIdVerifier
+    {
+        public OpenIdVerifier(OpenIdVerifierOptions options, IKeyRing siteKeys, ITrustSource trust, ITransactionStore store, TimeProvider? clock = null);
+        public Task<ProofRequest> CreateRequestAsync(string sessionId, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default);
+        public Task<ProtocolReply> GetRequestObjectAsync(string requestId, CancellationToken ct = default);
+        public Task<ProtocolReply> ReceiveAnswerAsync(string answerId, string? contentType, ReadOnlyMemory<byte> body, CancellationToken ct = default);
+        /// <summary>NotAnswered also covers a wrong session or code, an expired request, and a result already read.</summary>
+        /// <param name="responseCode">Required for a same-device proof. Null for one from another device.</param>
+        public Task<ProofResult> CompleteAsync(string sessionId, ProofPolicy required, string? responseCode, CancellationToken ct = default);
+    }
+}
+
+namespace Bareproof.Testing
+{
+    using Bareproof.Core;
+    using Bareproof.Core.Trust;
+
+    public sealed class WalletRefusedException(string message) : Exception(message);
+
+    /// <summary>What a consent screen must show.</summary>
+    public sealed record ConsentRequest(string Host, IReadOnlyList<ConsentFact> Facts);
+
+    public sealed record ConsentFact(MdocClaim Claim, string IssuerId);
+
+    /// <summary>A pretend wallet that follows every wallet rule. Keeps keys in memory. Not for real use.</summary>
+    public sealed class TestWallet
+    {
+        /// <param name="http">Must not follow redirects.</param>
+        public TestWallet(HttpMessageHandler http, ITrustSource trust, TimeProvider? clock = null);
+        public int CredentialsLeft(MdocClaim claim);
+        public Task<int> CollectAsync(string offerLink, string? transactionCode, int count = 10, CancellationToken ct = default);
+        /// <summary>Gets another batch without a new offer.</summary>
+        public Task<int> RefillAsync(MdocClaim claim, int count = 10, CancellationToken ct = default);
+        /// <summary>Uses the first group it can satisfy. Returns the page to open next, if any.</summary>
+        public Task<string?> PresentAsync(string requestLink, Func<ConsentRequest, bool> consent, CancellationToken ct = default);
+    }
+}
+```
+
+`CompleteAsync` takes no request ID: each browser session has one outstanding request, and creating a new one replaces it.
+
+## 14. Multipaz notes for the harness
+
+- Use the published `org.multipaz:multipaz-jvm:0.103.0`. Read source at **tag 0.103.0**, not the main branch: it uses `ByteArray` where newer code uses `ByteString`.
+- Add `bcprov-jdk18on` to the test classpath if ML-DSA is reported as unsupported.
+- Set `OpenID4VCIClientPreferences.signingAlgorithms = listOf(Algorithm.ML_DSA_65)` and `DocumentProvisioningSettings(requestUserAuth = false)`. Multipaz then collects at most 5 credentials.
+- Plain HTTP is refused. Give Multipaz an `HttpClient` that trusts our test certificate or passes `https` calls to a local port. It must not follow redirects.
+- Issuer metadata is cached for 5 minutes per URL. Use a new host name for each test.
+- Present with `uriSchemePresentment` and `promptModelSilentConsent`. The default leaves unknown sites untrusted but still answers.
+- Multipaz checks the issuer signature against the certificate sent with it, but not whether that issuer is trusted. Our wallet rules are stricter.

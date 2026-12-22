@@ -10,7 +10,7 @@ Nothing can safely run in parallel until the message formats are fixed.
 |---|---|---|---|
 | What Multipaz expects when collecting a credential | Read-only researcher | sonnet-5.6 | Nothing |
 | What Multipaz expects when presenting one | Read-only researcher | sonnet-5.6 | Nothing |
-| Read the official standards, write the contract, create empty projects | Main session | opus-5.6 | `docs/CONTRACT.md`, `Bareproof.slnx`, new project files |
+| Read the official standards, write the contract, create empty projects | Main session | opus-5.6 | `SPEC.md`, `Bareproof.slnx`, new project files |
 
 The contract fixes exact messages, algorithms, public method signatures, error names and file ownership.
 **Done when:** the contract answers every question the wave 2 and 3 briefs raise, and the empty projects build.
@@ -74,7 +74,7 @@ Then the main session removes the old prototype formats. Milestone 2's Android a
 No skipped tests. A session reports exact pass and fail counts, and anything it could not test.
 
 ## Rules for every session
-- Read PLAN.md, WAVES.md and docs/CONTRACT.md first.
+- Read PLAN.md, WAVES.md and SPEC.md first.
 - Edit only the files you own. If the contract is wrong, stop and report it instead of changing it.
 - Commit to your own branch. Never push, merge or change another branch.
 - Never write your own cryptographic primitives. Use BouncyCastle through the contract's `MlDsa` class. Do not edit the prototype's `MlDsa65`.
