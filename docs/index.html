@@ -154,10 +154,14 @@ if (offer is null)
 <div class="row">
 <div class="prose">
 <div class="eyebrow">Guide</div>
-<h2>Check proofs<span class="pill">In development</span> <a class="anchor" href="#verifier" aria-label="Link to this section">#</a></h2>
+<h2>Check proofs <a class="anchor" href="#verifier" aria-label="Link to this section">#</a></h2>
 <p class="lede">For websites and apps that need a yes or no.</p>
 <p>Create a request for the visitor's browser session, show the link, then complete it when they return. <code>CompleteAsync</code> gives a result once.</p>
 <p>State what the page needs both times. A proof for something weaker then can't be used in its place.</p>
+<h3>Asking for several facts</h3>
+<p><code>ProofPolicy.AllOf(over18, member)</code> needs every fact. <code>ProofPolicy.AnyOf(...)</code> accepts any one of up to four options, and tells you which one was used. Two people could combine their facts, so if it must be one person, ask the issuer for a single rule that covers both.</p>
+<h3>When a proof fails</h3>
+<p><code>result.Failure</code> says why, for your logs. Show visitors one general message.</p>
 <h3>Same device or another device</h3>
 <div class="table-wrap"><table><thead><tr><th>Flow</th><th>How</th><th>Can it be relayed?</th></tr></thead><tbody><tr><td>Same device</td><td>The visitor taps a link and comes back to your page</td><td>No. A code returned to that browser is required</td></tr><tr><td>Another device</td><td>The visitor scans a QR code with a phone</td><td><strong>Yes.</strong> A scammer could show your QR code to someone else. The result says so, in <code>RelayProtected</code></td></tr></tbody></table></div>
 </div>
@@ -242,7 +246,7 @@ gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and
 <div class="eyebrow">Project</div>
 <h2>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
 <p class="lede">What works today.</p>
-<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website and test wallet libraries</td><td>In development</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website library</td><td>Done</td></tr><tr><td>Test wallet library</td><td>In development</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
 </div>
 <div class="rail"></div>
 </div>
