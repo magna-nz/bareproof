@@ -12,6 +12,7 @@ public class ApiTests
             "Jose.Base64Url", "Jose.Jwk", "Jose.MalformedJoseException", "Jose.SignedJwt", "Jose.StrictJson",
             "Mdoc.DeviceResponse", "Mdoc.IssuerSigned", "Mdoc.MalformedMdocException", "Mdoc.MdocItem", "Mdoc.ProfileViolation",
             "Mdoc.ProfileViolationException", "Mdoc.SessionTranscript", "Mdoc.ValidityPeriod",
+            "Rules.Fact", "Rules.Rule", "Rules.Truth", "Rules.UserAttributes",
         ];
         var actual = typeof(MdocClaim).Assembly.GetExportedTypes()
             .Where(t => t.Namespace != "Bareproof.Core").Select(t => t.FullName!["Bareproof.Core.".Length..]);
