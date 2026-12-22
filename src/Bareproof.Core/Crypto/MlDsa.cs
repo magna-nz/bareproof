@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Org.BouncyCastle.Crypto.Digests;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 
@@ -10,6 +11,7 @@ public static class MlDsa
     internal const int SeedSize = 32;
     internal const int PublicKeySize = 1952;
     internal const int SignatureSize = 3309;
+    internal const int DigestSize = 64;
 
     public static byte[] GenerateSeed() => RandomNumberGenerator.GetBytes(SeedSize);
 
@@ -32,6 +34,23 @@ public static class MlDsa
         signer.Init(false, MLDsaPublicKeyParameters.FromEncoding(MLDsaParameters.ml_dsa_65, publicKey));
         signer.BlockUpdate(message);
         return signer.VerifySignature(signature.ToArray());
+    }
+
+    /// <summary>The digest that FIPS 204 calls mu, for the empty context. A key service can sign it without seeing the message.</summary>
+    internal static byte[] GetMessageDigest(byte[] publicKey, ReadOnlySpan<byte> message)
+    {
+        RequirePublicKey(publicKey);
+        var keyHash = new byte[DigestSize];
+        var shake = new ShakeDigest(256);
+        shake.BlockUpdate(publicKey);
+        shake.OutputFinal(keyHash, 0, keyHash.Length);
+
+        var digest = new byte[DigestSize];
+        shake.BlockUpdate(keyHash);
+        shake.BlockUpdate([0, 0]); // Not pre-hashed, and a context of length 0.
+        shake.BlockUpdate(message);
+        shake.OutputFinal(digest, 0, digest.Length);
+        return digest;
     }
 
     internal static void RequirePublicKey(byte[] publicKey)

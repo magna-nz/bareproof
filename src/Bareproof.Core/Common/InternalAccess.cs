@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Bareproof.Core.Tests")]
 
 // These libraries share a few small helpers. They are always released together, with the same version.
+[assembly: InternalsVisibleTo("Bareproof.Aws")]
 [assembly: InternalsVisibleTo("Bareproof.Issuer")]
 [assembly: InternalsVisibleTo("Bareproof.Verifier")]
 [assembly: InternalsVisibleTo("Bareproof.Testing")]

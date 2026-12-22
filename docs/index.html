@@ -213,10 +213,13 @@ await fetch(&quot;/age-check/finish?code=&quot; + code,
 <div class="eyebrow">Operations</div>
 <h2>Keys and storage <a class="anchor" href="#production" aria-label="Link to this section">#</a></h2>
 <p class="lede">What a live service needs, and where it plugs in.</p>
-<div class="table-wrap"><table><thead><tr><th>Need</th><th>What to use today</th><th>Your own</th></tr></thead><tbody><tr><td>Signing keys</td><td><code>SecretKeyRing</code>: a seed kept in your secret store</td><td><code>IKeyRing</code>, <code>ISigningKey</code></td></tr><tr><td>Secrets</td><td><code>TextSecretSource</code>: anything .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager</td><td><code>ISecretSource</code></td></tr><tr><td>Shared storage</td><td><code>RedisTransactionStore</code>: Redis 6.2 or later, or Valkey</td><td><code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td><code>TrustListSource</code>: a signed list. <code>StaticTrustSource</code>: a fixed one</td><td><code>ITrustSource</code></td></tr></tbody></table></div>
-<p>With a seed in a secret store, the signing key is in your server's memory while it runs. A key service that signs without releasing the key is safer. AWS KMS supports ML-DSA, and a package for it is planned.</p>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>What to use today</th><th>Your own</th></tr></thead><tbody><tr><td>Signing keys</td><td><code>KmsKeyRing</code>: a key that never leaves AWS KMS. <code>SecretKeyRing</code>: a seed kept in your secret store</td><td><code>IKeyRing</code>, <code>ISigningKey</code></td></tr><tr><td>Secrets</td><td><code>TextSecretSource</code>: anything .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager</td><td><code>ISecretSource</code></td></tr><tr><td>Shared storage</td><td><code>RedisTransactionStore</code>: Redis 6.2 or later, or Valkey</td><td><code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td><code>TrustListSource</code>: a signed list. <code>StaticTrustSource</code>: a fixed one</td><td><code>ITrustSource</code></td></tr></tbody></table></div>
+<p>With a seed in a secret store, the signing key is in your server's memory while it runs. A key service that signs without releasing the key is safer.</p>
+<h3>Signing in AWS KMS</h3>
+<p>With the <code>Bareproof.Aws</code> package, the private key never leaves AWS. AWS sees only a digest of each credential, not what it says. Create a key with the spec <code>ML_DSA_65</code>, for signing and verifying. Your server needs only the <code>kms:GetPublicKey</code> and <code>kms:Sign</code> permissions on it.</p>
+<p>Use the key's ID or ARN, not an alias. A wrong ID stops signing straight away, so you see the mistake when you make it. Each credential is one signing call, so check that your KMS request limit covers your busiest moment. We have tested this with a stand-in for AWS, not a real account yet.</p>
 <h3>Making a key</h3>
-<p>Do this once, on a trusted computer. Put the seed in your secret store. The certificate is public.</p><h3>Changing keys</h3>
+<p>For a seed, do this once, on a trusted computer, and put the seed in your secret store. With AWS KMS there is no seed: only the certificate is made. The certificate is public.</p><h3>Changing keys</h3>
 <p>Publish the new certificate ahead of time, starting on a later Monday. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
 <p>To stop using a secret, replace it or delete it. Servers notice within about 10 minutes. If the secret store is only unreachable, they keep the last value for up to 24 hours. If .NET configuration loads your secrets, turn on its reload setting, or a change needs a restart.</p>
 <h3>More than one server</h3>
@@ -237,7 +240,18 @@ var store = new RedisTransactionStore(redis);
 
 var issuerKeys = new SecretKeyRing(
     secrets, &quot;bareproof-issuer-seed&quot;,
-    () =&gt; certificates); // DER, from files</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Make a key, once</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var seed = MlDsa.GenerateSeed();
+    () =&gt; certificates); // DER, from files</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Or sign in AWS KMS</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var kms = new AmazonKeyManagementServiceClient();
+
+// Once: make the certificate. It must
+// start on a Monday, as shown below.
+var key = await KmsSigningKey.LoadAsync(kms, keyId);
+var certificate = await Certificates.CreateIssuerAsync(
+    key, &quot;Example Bank&quot;,
+    start, start.AddYears(1));
+
+// On the server:
+var issuerKeys = new KmsKeyRing(
+    kms, () =&gt; keyIds, () =&gt; certificates);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Make a key, once</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var seed = MlDsa.GenerateSeed();
 var start = new DateTimeOffset(
     2027, 1, 4, 0, 0, 0, TimeSpan.Zero); // a Monday
 
@@ -263,7 +277,7 @@ appendonly yes</code></pre></div></div>
 <h3>Is this zero-knowledge?</h3>
 <p>No. It uses one-time credentials, which are simpler and already work with standard wallets. The cost is that <strong>an issuer and a website working together can match a proof to a person</strong>. Only a zero-knowledge version would stop that.</p>
 <h3>Report a problem</h3>
-<p>Please don't post details in public. <a href="https://github.com/magna-nz/bareproof/issues/new">Open an issue</a> that says only that you have a security report, and we will arrange a private way to send it.</p>
+<p><a href="https://github.com/magna-nz/bareproof/security/advisories/new">Open a private report</a> on GitHub. Only the maintainers can see it. Please don't use a public issue.</p>
 </div>
 <div class="rail"></div>
 </div>
@@ -298,13 +312,13 @@ gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and
 <div class="eyebrow">Project</div>
 <h2>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
 <p class="lede">What works today.</p>
-<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website library</td><td>Done</td></tr><tr><td>Redis and Valkey storage</td><td>Done</td></tr><tr><td>ASP.NET Core hosting</td><td>Done</td></tr><tr><td>Test wallet library</td><td>Done</td></tr><tr><td>NuGet packages</td><td>Built, not published</td></tr><tr><td>Signing inside AWS KMS</td><td>Planned</td></tr><tr><td>Check for approved wallets</td><td>Planned</td></tr><tr><td>Security review by outside experts</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website library</td><td>Done</td></tr><tr><td>Redis and Valkey storage</td><td>Done</td></tr><tr><td>ASP.NET Core hosting</td><td>Done</td></tr><tr><td>Test wallet library</td><td>Done</td></tr><tr><td>NuGet packages</td><td>Built, not published</td></tr><tr><td>Signing inside AWS KMS</td><td>Done, not yet tried on a real AWS account</td></tr><tr><td>Check for approved wallets</td><td>Planned</td></tr><tr><td>Security review by outside experts</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
 </div>
 <div class="rail"></div>
 </div>
 </section>
 <footer class="site-foot">
-<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>.</p>
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
 </div>
 </div>

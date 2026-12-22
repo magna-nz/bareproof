@@ -381,7 +381,13 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 ## 10. Keys, secrets and shared storage
 
 - **Signing keys** come from an `IKeyRing`, read again regularly, so keys rotate without a restart. Publish a new certificate, starting on a later Monday, at least a day ahead. The switch is then automatic. Keep old ones published until their credentials expire.
-- **Best:** a key service that signs without releasing the key, such as AWS KMS. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
+- **Best:** a key service that signs without releasing the key, such as AWS KMS through `Bareproof.Aws`. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
+- **AWS KMS** (`KmsKeyRing`): the key **must** be `ML_DSA_65` for `SIGN_VERIFY`.
+  - KMS is sent the 64-byte digest that FIPS 204 calls mu (`EXTERNAL_MU`), for an empty context: SHAKE256(SHAKE256(public key, 64) ‖ `00 00` ‖ message, 64). So AWS never sees what a credential says, and its 4096-byte limit on messages does not matter.
+  - Every signature is checked before it is used.
+  - Aliases are refused, because an alias can be moved to a key that the certificate is not for.
+  - The server needs only `kms:GetPublicKey` and `kms:Sign` on that key. Each credential is one `Sign` call, and a batch makes them all at once, so check that your KMS request limit allows it.
+  - A disabled key stops signing at once. A wrong key ID in the list stops all signing until it is corrected, so that the mistake shows when it is made.
 - Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down or the value is damaged. If the store says that the secret no longer exists (`IsMissing`), it is dropped at that refresh. So a configuration that is briefly empty while it reloads stops work until the next try, about 3 seconds later. A seed of the wrong size stops signing until it is removed.
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
@@ -987,6 +993,36 @@ namespace Bareproof.Verifier.AspNetCore
         public BrowserProofs(OpenIdVerifier verifier, Microsoft.Extensions.Logging.ILogger<BrowserProofs> logger);
         public Task<ProofRequest> StartAsync(HttpContext context, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default);
         public Task<ProofResult> FinishAsync(HttpContext context, ProofPolicy policy, string? responseCode, CancellationToken ct = default);
+    }
+}
+```
+
+### AWS package
+
+<!-- api -->
+```csharp
+namespace Bareproof.Aws
+{
+    using Amazon.KeyManagementService;
+    using Bareproof.Core;
+    using Bareproof.Core.Keys;
+
+    /// <summary>An ML-DSA-65 key in AWS KMS. The private key never leaves KMS, and KMS gets only a digest of what it signs.</summary>
+    public sealed class KmsSigningKey : ISigningKey
+    {
+        /// <param name="keyId">A key ID or key ARN. Not an alias.</param>
+        public static Task<KmsSigningKey> LoadAsync(IAmazonKeyManagementService kms, string keyId, CancellationToken ct = default);
+        public string KeyArn { get; }
+        public byte[] PublicKey { get; }
+        public Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default);
+    }
+
+    /// <summary>Matches keys in AWS KMS to public certificates. Certificates with no key in the list count as retired.</summary>
+    public sealed class KmsKeyRing : IKeyRing
+    {
+        /// <summary>Both lists are asked for on every call, so keys can be added without a restart.</summary>
+        public KmsKeyRing(IAmazonKeyManagementService kms, Func<IReadOnlyList<string>> keyIds, Func<IReadOnlyList<byte[]>> certificates);
+        public ValueTask<KeySet> GetAsync(CancellationToken ct = default);
     }
 }
 ```

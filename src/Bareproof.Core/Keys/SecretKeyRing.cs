@@ -32,7 +32,7 @@ public sealed class SecretKeyRing : IKeyRing
         lock (_lock)
         {
             // Making a key and checking a certificate are slow, so both happen only when something changed.
-            if (_loaded is null || !Same(_loaded.Seeds, seeds) || !Same(_loaded.Certificates, certificates)) _loaded = Load(seeds, certificates);
+            if (_loaded is null || !SecretVersions.Same(_loaded.Seeds, seeds) || !SecretVersions.Same(_loaded.Certificates, certificates)) _loaded = Load(seeds, certificates);
             return _loaded.Keys;
         }
     }
@@ -43,23 +43,7 @@ public sealed class SecretKeyRing : IKeyRing
             throw new SecretUnavailableException($"A version of the secret '{_secretName}' is not a 32-byte seed.");
 
         byte[][] seedCopies = SecretVersions.Copy(seeds), certificateCopies = SecretVersions.Copy(certificates);
-        var infos = CertificateSchedule.ReadAll(certificateCopies);
-        var signers = new Dictionary<string, ISigningKey>();
-        foreach (var seed in seedCopies)
-        {
-            var signer = new SoftwareSigningKey(seed);
-            signers[Convert.ToHexString(signer.PublicKey)] = signer;
-        }
-
-        var (keys, retired) = (new List<CertifiedKey>(), new List<byte[]>());
-        foreach (var (der, info) in certificateCopies.Zip(infos))
-        {
-            if (signers.TryGetValue(Convert.ToHexString(info.PublicKey), out var signer)) keys.Add(new CertifiedKey(signer, der));
-            else retired.Add(der);
-        }
-        return new Loaded(seedCopies, certificateCopies, new KeySet(keys.AsReadOnly(), retired.AsReadOnly()));
+        var keys = KeySet.Match(seedCopies.Select(seed => new SoftwareSigningKey(seed)), certificateCopies);
+        return new Loaded(seedCopies, certificateCopies, keys);
     }
-
-    private static bool Same(byte[][] old, IReadOnlyList<byte[]> current) =>
-        old.Length == current.Count && old.Zip(current).All(pair => pair.First.AsSpan().SequenceEqual(pair.Second));
 }

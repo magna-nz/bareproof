@@ -20,7 +20,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Web hosting (ASP.NET Core) | Done | 26 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
 | Redis and Valkey storage | Done | 35 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
-| Signing in AWS KMS, so the key never reaches the server | Not started | |
+| Signing in AWS KMS, so the key never reaches the server | Done | 34 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. 24 protections broken on purpose: all caught but one, which the signature check covers. Not run against a real AWS account |
 | Approved-wallet check | Not started | |
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
@@ -39,3 +39,4 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 - **2026-12-23:** The published Multipaz wallet collected credentials from our issuer and proved facts to our site. It worked without changing either library.
 - **2026-12-23:** Web hosting, Redis storage and whole-system attack tests finished. The first prototype was removed, because everything it did now exists on the standard formats.
 - **2026-12-23:** Two separate AI reviewers checked all the code. The main fixes: the Redis store no longer needs admin rights, one link or token can no longer fill the storage, and a deleted secret stops being used within minutes.
+- **2026-12-23:** AWS KMS signing added. The repo is now under the MIT licence, and security problems can be reported privately on GitHub.

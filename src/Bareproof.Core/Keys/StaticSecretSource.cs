@@ -30,4 +30,7 @@ internal static class SecretVersions
 
     /// <summary>So that a caller who changes or wipes a secret does not change everyone's.</summary>
     public static byte[][] Copy(IReadOnlyList<byte[]> versions) => [.. versions.Select(v => (byte[])[.. v])];
+
+    public static bool Same(byte[][] old, IReadOnlyList<byte[]> current) =>
+        old.Length == current.Count && old.Zip(current).All(pair => pair.First.AsSpan().SequenceEqual(pair.Second));
 }

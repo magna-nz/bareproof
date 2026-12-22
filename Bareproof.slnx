@@ -3,6 +3,7 @@
     <Project Path="samples/Over18/Over18.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Bareproof.Aws/Bareproof.Aws.csproj" />
     <Project Path="src/Bareproof.Core/Bareproof.Core.csproj" />
     <Project Path="src/Bareproof.Issuer.AspNetCore/Bareproof.Issuer.AspNetCore.csproj" />
     <Project Path="src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
@@ -12,6 +13,7 @@
     <Project Path="src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Bareproof.Aws.Tests/Bareproof.Aws.Tests.csproj" />
     <Project Path="tests/Bareproof.AspNetCore.Tests/Bareproof.AspNetCore.Tests.csproj" />
     <Project Path="tests/Bareproof.Attacks.Tests/Bareproof.Attacks.Tests.csproj" />
     <Project Path="tests/Bareproof.Core.Tests/Bareproof.Core.Tests.csproj" />

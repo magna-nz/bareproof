@@ -27,6 +27,23 @@ public sealed record KeySet(IReadOnlyList<CertifiedKey> Keys, IReadOnlyList<byte
         return Keys[index];
     }
 
+    /// <summary>Pairs each certificate with the key it is for. Certificates with no key count as retired.</summary>
+    /// <exception cref="FormatException">A certificate is not allowed, or two start together.</exception>
+    internal static KeySet Match(IEnumerable<ISigningKey> signers, IReadOnlyList<byte[]> certificates)
+    {
+        var infos = CertificateSchedule.ReadAll(certificates);
+        var byPublicKey = new Dictionary<string, ISigningKey>();
+        foreach (var signer in signers) byPublicKey[Convert.ToHexString(signer.PublicKey)] = signer;
+
+        var (keys, retired) = (new List<CertifiedKey>(), new List<byte[]>());
+        foreach (var (der, info) in certificates.Zip(infos))
+        {
+            if (byPublicKey.TryGetValue(Convert.ToHexString(info.PublicKey), out var signer)) keys.Add(new CertifiedKey(signer, der));
+            else retired.Add(der);
+        }
+        return new KeySet(keys.AsReadOnly(), retired.AsReadOnly());
+    }
+
     internal static bool IsPair(CertifiedKey key, CertificateInfo certificate) => certificate.PublicKey.AsSpan().SequenceEqual(key.Key.PublicKey);
 }
 

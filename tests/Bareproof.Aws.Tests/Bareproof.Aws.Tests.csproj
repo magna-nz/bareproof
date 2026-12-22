@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1051;xUnit1031</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/Bareproof.Aws/Bareproof.Aws.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
+    <Compile Include="../Bareproof.Core.Tests/Support/TestKeys.cs" LinkBase="CoreSupport" />
+    <Compile Include="../Bareproof.Testing.Tests/Support/Net.cs" LinkBase="TestingSupport" />
+    <None Update="openssl-mu-signature.bin" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

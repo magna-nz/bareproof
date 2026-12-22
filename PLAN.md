@@ -105,8 +105,8 @@ Each ends with an independent review, and with a check that removing any protect
 **Done when:** our issuer and verifier pass, and a deliberately bad issuer, verifier and wallet each fail. Someone who did not write the specification can follow it without asking us questions.
 
 ### 4. Server side and guidelines
-- **Done:** ASP.NET Core packages for issuer and verifier. Redis store for several servers. Signed list of trusted issuers, and the claims each may make.
-- Issuer keys in AWS KMS or Google Cloud KMS.
+- **Done:** ASP.NET Core packages for issuer and verifier. Redis store for several servers. Signed list of trusted issuers, and the claims each may make. Issuer keys in AWS KMS.
+- Try AWS KMS signing with a real account. Google Cloud KMS, if someone needs it.
 - Signed list of approved wallets.
 - **Governance guidelines:** who can join, what checks they must do before issuing, how they are removed, and who signs the list.
 

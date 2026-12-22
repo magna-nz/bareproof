@@ -26,6 +26,7 @@ It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signa
 | `Bareproof.Issuer.AspNetCore` | Running an issuer in ASP.NET Core | Built and tested |
 | `Bareproof.Verifier` | Websites that need a yes or no | Built and tested |
 | `Bareproof.Verifier.AspNetCore` | Checking proofs in ASP.NET Core | Built and tested |
+| `Bareproof.Aws` | Signing keys that never leave AWS KMS | Built and tested against a stand-in, not a real AWS account |
 | `Bareproof.Redis` | Shared storage for more than one server, in Redis or Valkey | Built and tested |
 | `Bareproof.Testing` | A pretend wallet for your tests | Built and tested |
 
@@ -57,3 +58,8 @@ The issuer and site libraries are also tested with [Multipaz](https://github.com
 - [SPEC.md](SPEC.md): exact messages, checks and public types
 - [STATUS.md](STATUS.md): what is built and tested
 - [PLAN.md](PLAN.md): where it is going
+- [SECURITY.md](SECURITY.md): how to report a security problem privately
+
+## Licence
+
+[MIT](LICENSE)

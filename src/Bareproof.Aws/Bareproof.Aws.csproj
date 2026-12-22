@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Bareproof signing keys that never leave AWS KMS.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bareproof.Core/Bareproof.Core.csproj" />
+    <PackageReference Include="AWSSDK.KeyManagementService" Version="4.1.100.1" />
+  </ItemGroup>
+</Project>
