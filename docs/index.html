@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bareproof Documentation</title>
+<meta name="description" content="Prove one fact about yourself without revealing the rest. .NET libraries for issuers and websites, built on open wallet standards.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#introduction">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<span class="title">Bareproof</span>
+<span class="sub">Prove one fact, reveal nothing else</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Sections">
+<div class="nav-group"><ul><li><a href="#introduction">Introduction</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rules">Your own rules</a></li><li><a href="#issuer">Issue credentials</a></li><li><a href="#verifier">Check proofs</a></li><li><a href="#production">Keys and storage</a></li><li><a href="#security">Security</a></li><li><a href="#wallets">Wallets</a></li><li><a href="#limits">Limits</a></li><li><a href="#status">Status</a></li></ul></div>
+</nav>
+<div class="main">
+<section class="section" id="introduction">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Overview</div>
+<h2>Introduction <a class="anchor" href="#introduction" aria-label="Link to this section">#</a></h2>
+<p class="lede">Let someone prove one fact, such as being over 18, without telling you anything else about them.</p>
+<p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives their phone wallet a batch of one-time credentials. A <strong>website</strong> asks a yes/no question. The <strong>wallet</strong> asks its owner, then sends a signed "yes".</p>
+<p>The website doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
+<figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
+<div class="note"><p><strong>Not ready for real identities.</strong> The libraries are being built in the open and have had no outside security review. <a href="#status">See what works today.</a></p></div>
+<h3>Why not just upload an ID?</h3>
+<p>An ID scan gives a site everything on the card, and that copy can leak. With Bareproof there is nothing personal for the site to store, so there is nothing personal to steal.</p>
+<h3>Built on open standards</h3>
+<p>Credentials use ISO mdoc, the format behind mobile driving licences. They are collected with OpenID4VCI and shown with OpenID4VP. Any wallet that supports these with post-quantum signatures can take part, so there is no Bareproof app to install.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Get the code</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
+cd bareproof
+dotnet test --solution Bareproof.slnx</code></pre></div><p class="rail-note">Needs the .NET 10 SDK. NuGet packages are not published yet.</p></div>
+</div>
+</section>
+<section class="section" id="how-it-works">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Concepts</div>
+<h2>How it works <a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<p class="lede">Three parties, two short conversations, and one-time credentials.</p>
+<h3>1. Collecting</h3>
+<p>The user signs in to the issuer, which checks your <a href="#rules">rule</a> against its own records. If the answer is yes, it shows a link or QR code. The wallet makes a fresh key for every credential, and the issuer signs a batch of them, 20 at most by default.</p>
+<h3>2. Proving</h3>
+<p>The website shows a request. The wallet checks who is asking, shows its owner exactly what will be shared, and signs an answer with one of the one-time keys. It then deletes that credential.</p>
+<h3>3. Checking</h3>
+<p>The website checks that a trusted issuer signed the credential, that it is in date, and that the wallet signed <em>this</em> request. A copied answer is useless anywhere else.</p>
+<h3>What keeps people anonymous</h3>
+<ul>
+<li><strong>Each credential is used once</strong>, so two visits have nothing in common.</li>
+<li><strong>Everyone gets the same dates.</strong> They are rounded to the week, so they don't show when someone signed up.</li>
+<li><strong>Unknown fields are refused.</strong> An issuer can't slip a hidden tag into a credential.</li>
+<li><strong>Only a yes is ever issued.</strong> A "no" is never written down anywhere.</li>
+</ul>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the website receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
+  &quot;element&quot;: &quot;age_over_18&quot;,
+  &quot;value&quot;: true
+}</code></pre></div><p class="rail-note">Simplified. The real message is binary, and also holds the signatures, a one-time key and the week it is valid.</p></div>
+</div>
+</section>
+<section class="section" id="rules">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h2>Your own rules<span class="pill">In development</span> <a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
+<p class="lede">"Over 18" is built in. You can define any other yes/no fact from what you know about a user.</p>
+<p>A rule is evaluated by the issuer, against its own records. The attributes never leave the issuer. Only the answer goes into a credential.</p>
+<div class="table-wrap"><table><thead><tr><th>Rule</th><th>True when</th></tr></thead><tbody><tr><td><code>AgeAtLeast</code>, <code>AgeUnder</code></td><td>The date of birth gives that age</td></tr><tr><td><code>IsTrue</code>, <code>Equal</code>, <code>OneOf</code></td><td>The value matches exactly</td></tr><tr><td><code>AtLeast</code>, <code>AtMost</code></td><td>A whole number is in range</td></tr><tr><td><code>OnOrAfter</code>, <code>OnOrBefore</code></td><td>A stored date is on that side of a fixed date</td></tr><tr><td><code>StillValid</code></td><td>A stored end date is after the credential expires</td></tr><tr><td><code>All</code>, <code>Any</code>, <code>Not</code></td><td>Combinations of other rules</td></tr></tbody></table></div>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Define facts</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var over21 = Fact.AgeAtLeast(21);
+
+var localAdult = Fact.Define(
+    id: &quot;local_adult&quot;,
+    version: 1,
+    docType: &quot;example.city.facts.1&quot;,
+    name: &quot;Adult resident&quot;,
+    Rule.All(
+        Rule.AgeAtLeast(&quot;birth_date&quot;, 18),
+        Rule.OneOf(&quot;city&quot;, &quot;Wellington&quot;, &quot;Auckland&quot;)));</code></pre></div></div>
+</div>
+<div class="row">
+<div class="prose">
+<h3>Missing data is never a yes</h3>
+<p>Each rule gives true, false or <strong>unknown</strong>. A missing or badly typed attribute is unknown, and so is <code>Not</code> of an unknown. Only true issues a credential.</p>
+<p>A rule must also hold until the credential expires. Someone who stops qualifying next week doesn't get a credential that lasts three.</p>
+<h3>Changing a rule</h3>
+<p>Give it a new version. The version is part of the fact's name, so an old credential can't pass under a new meaning.</p>
+<h3>What a website can ask for</h3>
+<p>Only facts that an issuer offers. A site can combine up to 8 of them. Two separate facts don't prove they belong to one person, so use a single <code>All</code> rule when that matters.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Combine facts on a website</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// Every fact is needed.
+var both = ProofPolicy.AllOf(over18, member);
+
+// Either will do.
+var either = ProofPolicy.AnyOf(
+    ProofPolicy.Require(over65),
+    ProofPolicy.Require(student));</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="issuer">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h2>Issue credentials<span class="pill">In development</span> <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h2>
+<p class="lede">For organisations that already know their users.</p>
+<p>You supply four things: the facts you offer, where your keys are, where your user records are, and shared storage. The library handles the wallet protocol.</p>
+<p>Create an offer only for the person who is signed in. The result is empty if the fact isn't true of them.</p>
+<p>The 8-digit code stops somebody who photographs the QR code from using it. Show it separately from the link.</p>
+<h3>Refills and stopping access</h3>
+<p>Wallets collect new batches without the user signing in again. Your user records are read before every batch, so when a user leaves or a rule stops being true, refills stop. <code>StopUserAsync</code> stops them at once.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var issuer = new OpenIdIssuer(
+    new OpenIdIssuerOptions
+    {
+        IssuerId = &quot;https://id.example&quot;,
+        Facts = [Fact.AgeAtLeast(18), localAdult],
+    },
+    keys,        // IKeyRing
+    secrets,     // ISecretSource
+    userRecords, // IAttributeSource: yours
+    store);      // ITransactionStore
+
+var offer = await issuer.CreateOfferAsync(
+    userId, &quot;age_over_18&quot;);
+
+if (offer is null)
+{
+    // Not true of this user, or not known.
+}
+// Show offer.Link as a QR code or button,
+// and offer.TransactionCode as text.</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="verifier">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h2>Check proofs<span class="pill">In development</span> <a class="anchor" href="#verifier" aria-label="Link to this section">#</a></h2>
+<p class="lede">For websites and apps that need a yes or no.</p>
+<p>Create a request for the visitor's browser session, show the link, then complete it when they return. <code>CompleteAsync</code> gives a result once.</p>
+<p>State what the page needs both times. A proof for something weaker then can't be used in its place.</p>
+<h3>Same device or another device</h3>
+<div class="table-wrap"><table><thead><tr><th>Flow</th><th>How</th><th>Can it be relayed?</th></tr></thead><tbody><tr><td>Same device</td><td>The visitor taps a link and comes back to your page</td><td>No. A code returned to that browser is required</td></tr><tr><td>Another device</td><td>The visitor scans a QR code with a phone</td><td><strong>Yes.</strong> A scammer could show your QR code to someone else. The result says so, in <code>RelayProtected</code></td></tr></tbody></table></div>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Website</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var policy = ProofPolicy.Require(MdocClaim.AgeOver18);
+
+// 1. When the visitor needs to prove it
+var request = await verifier.CreateRequestAsync(
+    sessionId, policy, ProofFlow.SameDevice);
+// Show request.Link as a button.
+
+// 2. When they come back
+var result = await verifier.CompleteAsync(
+    sessionId, policy, responseCode);
+
+if (result.IsValid)
+{
+    // They are over 18. That is all you know.
+}</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="production">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Operations</div>
+<h2>Keys and storage<span class="pill">In development</span> <a class="anchor" href="#production" aria-label="Link to this section">#</a></h2>
+<p class="lede">What a live service needs, and where it plugs in.</p>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Interface</th><th>Planned packages</th></tr></thead><tbody><tr><td>Signing keys</td><td><code>IKeyRing</code>, <code>ISigningKey</code></td><td>AWS KMS, or a seed in a secret store</td></tr><tr><td>Secrets</td><td><code>ISecretSource</code></td><td>Azure Key Vault, AWS Secrets Manager, .NET configuration</td></tr><tr><td>Shared storage</td><td><code>ITransactionStore</code></td><td>Redis and Valkey</td></tr><tr><td>Who to trust</td><td><code>ITrustSource</code></td><td>A signed trust list, or a fixed list</td></tr></tbody></table></div><h3>Changing keys</h3>
+<p>Publish the new certificate ahead of time, starting on a later Monday. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
+<h3>More than one server</h3>
+<p>One-time use only works if every server sees the same storage. Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again.</p>
+<h3>Logging</h3>
+<p>The libraries never log codes, tokens, attributes, keys or credentials.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">redis.conf</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># Never drop used codes to make room
+maxmemory-policy noeviction
+
+# Survive a restart
+appendonly yes</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="security">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Reference</div>
+<h2>Security <a class="anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<p class="lede">What is checked, and with which algorithms.</p>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Choice</th></tr></thead><tbody><tr><td>Signatures</td><td>ML-DSA-65 (FIPS 204), designed to resist quantum computers</td></tr><tr><td>Hashes</td><td>SHA-256</td></tr><tr><td>Encrypted answers</td><td>ECDH on P-256 with AES-256-GCM, inside HTTPS</td></tr><tr><td>P-256 signatures</td><td>Never accepted</td></tr></tbody></table></div><p>P-256 appears once, as an extra layer around the answer. The wallet standards have no post-quantum option there yet. If P-256 were broken, answers would still have HTTPS around them, and nobody could forge a proof.</p>
+<h3>Is this zero-knowledge?</h3>
+<p>No. It uses one-time credentials, which are simpler and already work with standard wallets. The cost is that <strong>an issuer and a website working together can match a proof to a person</strong>. Only a zero-knowledge version would stop that.</p>
+<h3>Report a problem</h3>
+<p>Please don't post details in public. <a href="https://github.com/magna-nz/bareproof/issues/new">Open an issue</a> that says only that you have a security report, and we will arrange a private way to send it.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="wallets">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Reference</div>
+<h2>Wallets <a class="anchor" href="#wallets" aria-label="Link to this section">#</a></h2>
+<p class="lede">Bareproof is not an app. It works with wallets that follow the same standards.</p>
+<p>We test with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library for Android and iPhone from the OpenWallet Foundation.</p><div class="table-wrap"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td>Multipaz reads our credentials and proofs</td><td>Works, on desktop Java</td></tr><tr><td>We read credentials and proofs from Multipaz</td><td>Works, on desktop Java</td></tr><tr><td>Collecting and proving over HTTPS</td><td>Being built</td></tr><tr><td>Android and iPhone</td><td>Not tested yet</td></tr><tr><td>Apple Wallet and Google Wallet</td><td>Not supported. We know of no ML-DSA credential support in either</td></tr></tbody></table></div>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Run the wallet checks</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">cd interop/multipaz
+gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and Gradle 8.14. Uses the published Multipaz 0.103.0.</p></div>
+</div>
+</section>
+<section class="section" id="limits">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Reference</div>
+<h2>Limits <a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<p class="lede">What the design can't do, and what helps.</p>
+<div class="table-wrap"><table><thead><tr><th>Limit</th><th>What helps</th></tr></thead><tbody><tr><td>An issuer and a website together can identify a user</td><td>Only zero-knowledge proofs fix this. The issuer library never stores the values that would make it possible</td></tr><tr><td>Someone can lend their phone, or answer for a friend</td><td>Wallets can ask for a fingerprint or face first</td></tr><tr><td>A QR code proof can be relayed</td><td>Use the same-device flow for anything important</td></tr><tr><td>An issued credential can't be recalled</td><td>Credentials last two to three weeks by default, and refills stop at once</td></tr><tr><td>IP addresses, cookies and accounts still identify people</td><td>Outside what this library controls</td></tr></tbody></table></div>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="status">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Project</div>
+<h2>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
+<p class="lede">What works today.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>In development</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>In development</td></tr><tr><td>Issuer, website and test wallet libraries</td><td>Next</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>.</p>
+</footer>
+</div>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

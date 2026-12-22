@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104" width="104" height="104" role="img" aria-label="Bareproof mark">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3E5470"/>
+      <stop offset="1" stop-color="#1B2431"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="96" height="96" rx="22" fill="url(#g)"/>
+  <!-- a card whose details are blank, with one fact shown -->
+  <rect x="20" y="28" width="64" height="48" rx="8" fill="none" stroke="#E6E9EE" stroke-width="4"/>
+  <line x1="30" y1="42" x2="52" y2="42" stroke="#7C8899" stroke-width="4" stroke-linecap="round"/>
+  <line x1="30" y1="52" x2="46" y2="52" stroke="#7C8899" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="70" cy="66" r="17" fill="#1B2431"/>
+  <circle cx="70" cy="66" r="13" fill="#4FB8A6"/>
+  <path d="M64 66.5l4.5 4.5 8-9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="The issuer gives the wallet one-time credentials. The website asks the wallet for a fact and gets only yes. The issuer and the website never talk to each other." font-family="Inter, Segoe UI, system-ui, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3e5470"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker>
+  </defs>
+  <rect width="760" height="300" rx="8" fill="#f6f8fa"/>
+  <g fill="#fff" stroke="#d3d9e1">
+    <rect x="30" y="70" width="180" height="110" rx="8"/>
+    <rect x="550" y="70" width="180" height="110" rx="8"/>
+  </g>
+  <rect x="290" y="70" width="180" height="110" rx="8" fill="#e6f2f0" stroke="#1f7a6d"/>
+  <g text-anchor="middle" fill="#0d1421" font-size="15" font-weight="600">
+    <text x="120" y="102">Issuer</text><text x="380" y="102">Wallet</text><text x="640" y="102">Website</text>
+  </g>
+  <g text-anchor="middle" fill="#5b6b7f" font-size="12">
+    <text x="120" y="126">Knows the birthday</text><text x="120" y="144">Checks your rule</text><text x="120" y="162">Signs only a "yes"</text>
+    <text x="380" y="126">On the user's phone</text><text x="380" y="144">Asks before sharing</text><text x="380" y="162">Uses each proof once</text>
+    <text x="640" y="126">Asks "over 18?"</text><text x="640" y="144">Checks the signatures</text><text x="640" y="162">Learns nothing else</text>
+  </g>
+  <g fill="none" stroke-width="1.8">
+    <line x1="212" y1="125" x2="286" y2="125" stroke="#3e5470" marker-end="url(#a)"/>
+    <line x1="548" y1="108" x2="474" y2="108" stroke="#3e5470" marker-end="url(#a)"/>
+    <line x1="472" y1="144" x2="546" y2="144" stroke="#1f7a6d" marker-end="url(#t)"/>
+    <path d="M120 184V236H640V184" stroke="#c0392b" stroke-dasharray="5 5"/>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <text x="249" y="115" fill="#3e5470">batch</text><text x="511" y="98" fill="#3e5470">ask</text><text x="509" y="163" fill="#1f7a6d" font-weight="600">yes</text>
+    <text x="380" y="258" fill="#c0392b">The issuer is never told where a proof is used</text>
+  </g>
+</svg>
