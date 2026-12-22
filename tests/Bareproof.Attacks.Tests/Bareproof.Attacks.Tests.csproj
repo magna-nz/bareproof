@@ -6,10 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
+    <!-- The wallet is tested against the real issuer and verifier, with hostile changes made on the way. -->
     <ProjectReference Include="../../src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
-    <ProjectReference Include="../../src/Bareproof.Client/Bareproof.Client.csproj" />
     <ProjectReference Include="../../src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
-    <None Include="vectors/*" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Bareproof.Core.Tests/Support/*.cs" LinkBase="CoreSupport" />
+    <Compile Include="../Bareproof.Testing.Tests/Support/Net.cs" LinkBase="CoreSupport" />
+    
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

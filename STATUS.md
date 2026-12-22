@@ -17,15 +17,16 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Test wallet | Done | 130 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
-| Web hosting (ASP.NET Core) | Done | 24 tests on a real HTTPS server |
-| Redis storage, Azure Key Vault, AWS keys | Not started | |
+| Web hosting (ASP.NET Core) | Done | 26 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
+| Redis and Valkey storage | Done | 33 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
+| Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
+| Signing in AWS KMS, so the key never reaches the server | Not started | |
 | Approved-wallet check | Not started | |
-| Attack tests | Not started | |
+| Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
+| NuGet packages | Built, not published | A new project using only the packages runs the sample |
 | Independent review | Not started | |
 | Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux, Windows and macOS |
 | Android and iPhone runs | Not started | |
-
-The older prototype still works and passes its 78 tests. It uses its own message format and will be removed once the standard version replaces it.
 
 ## Log
 - **2026-12-22:** Waves 1 and 2 started. Multipaz makes and accepts our ML-DSA-65 credentials on desktop Java. Overnight work began on rules and production features.
@@ -35,3 +36,4 @@ The older prototype still works and passes its 78 tests. It uses its own message
 - **2026-12-23:** Verifier library finished: policies, signed requests, encrypted answers and one-time results.
 - **2026-12-23:** Test wallet finished. The whole flow works in .NET, from issuer to wallet to site.
 - **2026-12-23:** The published Multipaz wallet collected credentials from our issuer and proved facts to our site. It worked without changing either library.
+- **2026-12-23:** Web hosting, Redis storage and whole-system attack tests finished. The first prototype was removed, because everything it did now exists on the standard formats.

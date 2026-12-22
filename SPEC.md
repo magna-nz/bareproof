@@ -379,8 +379,13 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 - **Signing keys** come from an `IKeyRing`, read again regularly, so keys rotate without a restart. Publish a new certificate, starting on a later Monday, at least a day ahead. The switch is then automatic. Keep old ones published until their credentials expire.
 - **Best:** a key service that signs without releasing the key, such as AWS KMS. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
 - Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down. A seed of the wrong size stops signing until it is removed.
+- Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
-- **Shared storage** (`ITransactionStore`) must be atomic across servers. Redis is supported. It must not evict keys under memory pressure (`noeviction`), or used marks could vanish. The library checks this at startup.
+- **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
+  - Redis **must** have the `noeviction` policy, or used marks could vanish under memory pressure. The store checks this on first use and every 5 minutes, and refuses to work otherwise. When Redis is full, new entries fail but existing ones can still be used up.
+  - A failover to a replica that is a moment behind could forget the last few marks. Turn on persistence, and prefer a service that waits for its replica.
+  - All keys share one hash tag, so a cluster keeps them on one node.
+  - Stored values include user IDs and the private keys of answers still on their way. Use TLS and a password.
 - Codes and tokens are stored only as SHA-256 hashes. Session IDs too.
 - **Never logged:** codes, tokens, attributes, device keys, credentials, session IDs or full messages.
 
@@ -637,6 +642,13 @@ namespace Bareproof.Core.Keys
     public sealed class StaticSecretSource : ISecretSource
     {
         public StaticSecretSource(IReadOnlyDictionary<string, IReadOnlyList<byte[]>> secrets);
+        public ValueTask<IReadOnlyList<byte[]>> GetAsync(string name, CancellationToken ct = default);
+    }
+
+    /// <summary>Reads secrets already loaded as text, such as from .NET configuration. Base64, newest first, separated by spaces, commas or new lines.</summary>
+    public sealed class TextSecretSource : ISecretSource
+    {
+        public TextSecretSource(Func<string, string?> read);
         public ValueTask<IReadOnlyList<byte[]>> GetAsync(string name, CancellationToken ct = default);
     }
 
@@ -970,6 +982,34 @@ namespace Bareproof.Verifier.AspNetCore
 }
 ```
 
+### Redis package
+
+<!-- api -->
+```csharp
+namespace Bareproof.Redis
+{
+    using Bareproof.Core;
+
+    public sealed record RedisStoreOptions
+    {
+        public string KeyPrefix { get; init; } = "bareproof";
+        /// <summary>Only if your Redis cannot report its policy and you have checked it yourself.</summary>
+        public bool SkipEvictionCheck { get; init; }
+    }
+
+    public sealed class RedisTransactionStore : ITransactionStore
+    {
+        public RedisTransactionStore(StackExchange.Redis.IConnectionMultiplexer redis, RedisStoreOptions? options = null);
+        public Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default);
+        public Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default);
+        public Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default);
+        public Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default);
+        public Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default);
+    }
+}
+```
+
+### Hosting rules
 - Every reply has `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. A 401 also has `WWW-Authenticate: DPoP algs="ML-DSA-65"`.
 - A body over the library's limit gets 413, without being read to the end.
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.

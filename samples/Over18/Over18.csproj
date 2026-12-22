@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
-    <ProjectReference Include="../../src/Bareproof.Client/Bareproof.Client.csproj" />
-    <ProjectReference Include="../../src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/Bareproof.Issuer.AspNetCore/Bareproof.Issuer.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Verifier.AspNetCore/Bareproof.Verifier.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
   </ItemGroup>
 </Project>

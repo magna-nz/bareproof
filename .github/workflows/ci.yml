@@ -29,6 +29,32 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test --solution Bareproof.slnx
+      - name: Sample
+        run: dotnet run --project samples/Over18
+      - name: Packages build
+        run: dotnet pack Bareproof.slnx -c Release -o packages
+
+  redis:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["redis:6.2-alpine", "redis:8.2-alpine", "valkey/valkey:8.1-alpine"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: ${{ matrix.image }}
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test --project tests/Bareproof.Redis.Tests
+        env:
+          BAREPROOF_REDIS: localhost:6379
 
   multipaz:
     runs-on: ubuntu-latest

@@ -105,9 +105,8 @@ Each ends with an independent review, and with a check that removing any protect
 **Done when:** our issuer and verifier pass, and a deliberately bad issuer, verifier and wallet each fail. Someone who did not write the specification can follow it without asking us questions.
 
 ### 4. Server side and guidelines
-- ASP.NET Core packages for issuer and verifier, with rate limiting.
-- Redis store for multiple servers. Issuer keys in AWS KMS or Google Cloud KMS.
-- Signed list of trusted issuers, and the claims each may make.
+- **Done:** ASP.NET Core packages for issuer and verifier. Redis store for several servers. Signed list of trusted issuers, and the claims each may make.
+- Issuer keys in AWS KMS or Google Cloud KMS.
 - Signed list of approved wallets.
 - **Governance guidelines:** who can join, what checks they must do before issuing, how they are removed, and who signs the list.
 
@@ -138,23 +137,3 @@ Covers the profile, .NET libraries, wallet library and use of BouncyCastle.
 One low-risk age check, with an issuer and a published wallet app that are not ours. That tests whether it is really universal.
 
 **Order:** start 1, do 2 as soon as one credential works, then finish 1. Then 3. After that 4 and 5 can run in parallel. 6 needs 4. 7 and 8 come last.
-
-## What happens to the prototype
-
-| Keep | Replace |
-|---|---|
-| Security rules and attack tests | Message formats (`Wire.cs`, `Messages.cs`) |
-| Single-use request store | Enrollment and presentation messages |
-| Issuer trust rules and key rotation | `Bareproof.Client` as a product. It becomes `Bareproof.Testing`, and phones use the wallet library |
-| ML-DSA wrapper, with the context field left empty as RFC 9964 expects | The old `zkid/v1` signing labels |
-
-## Left out of the first release
-- **Zero-knowledge proofs.** Choosing mdoc keeps this open: Longfellow already works with mdoc and is bundled with Multipaz. It needs a production-ready ML-DSA version.
-- **Government IDs.** The formats now match, so this is easier later.
-- **Revoking one credential.** Short expiry covers it for now.
-
-## Biggest risks
-1. **Issuer and site working together can still identify a user**, until zero-knowledge ships.
-2. **We depend on Multipaz**, which is changing quickly. Pin versions and contribute fixes back.
-3. **We depend on others to publish a wallet.** Find the first partner during milestone 3, not at the end.
-4. **Standard encrypted responses use P-256 key exchange.** Move to a post-quantum option when wallets support one.

@@ -1,63 +1,96 @@
-// Issuer, phone and shop in one process, with made-up data. In real use each runs on its own machine.
-using System.Diagnostics;
+// An issuer and a shop in one web server, and a pretend wallet that visits both. The people are made up.
+// In real use the issuer, the shop and the wallet belong to different organisations and run on different machines.
 using System.Security.Cryptography;
-using Bareproof.Client;
 using Bareproof.Core;
-using Bareproof.Issuer;
-using Bareproof.Verifier;
+using Bareproof.Core.Crypto;
+using Bareproof.Core.Keys;
+using Bareproof.Core.Mdoc;
+using Bareproof.Core.Rules;
+using Bareproof.Core.Trust;
+using Bareproof.Issuer.AspNetCore;
+using Bareproof.Issuer.OpenId;
+using Bareproof.Testing;
+using Bareproof.Verifier.AspNetCore;
+using Bareproof.Verifier.OpenId;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Over18;
 
-const string claim = "age_over_18", shopOrigin = "https://shop.example";
-var folder = Directory.CreateTempSubdirectory("bareproof-demo-");
-try
+// The issuer's own rule, beside the standard "over 18": a resident who is at least 60.
+var over18 = Fact.AgeAtLeast(18);
+var seniorResident = Fact.Define("senior_resident", version: 1, docType: "example.city.facts.1", name: "Resident aged 60 or over",
+    Rule.All(Rule.AgeAtLeast("birth_date", 60), Rule.Equal("city", "Springfield")));
+
+// Keys. In production the seeds live in a secret store: see "Keys and storage" in the docs.
+var monday = ValidityPeriod.For(DateTimeOffset.UtcNow, 2).ValidFrom;
+var issuerKey = new SoftwareSigningKey(MlDsa.GenerateSeed());
+var issuerCertificate = await Certificates.CreateIssuerAsync(issuerKey, "Example City", monday, monday.AddYears(1));
+var shopKey = new SoftwareSigningKey(MlDsa.GenerateSeed());
+var shopCertificate = await Certificates.CreateSiteAsync(shopKey, "shop.example", monday, monday.AddYears(1));
+var trust = new StaticTrustSource(new TrustSnapshot(
+    [new TrustedIssuer(new IssuerDescription("https://id.example", 2, [issuerCertificate]), new HashSet<MdocClaim> { over18.Claim, seniorResident.Claim })], []));
+
+var builder = LocalNetwork.CreateBuilder("id.example", "shop.example");
+builder.Services.AddSingleton<ITransactionStore>(new InMemoryTransactionStore()); // One server only. Use Redis for more.
+
+// The issuer.
+builder.Services.AddSingleton<ISecretSource>(new StaticSecretSource(new Dictionary<string, IReadOnlyList<byte[]>> { ["bareproof-nonce-keys"] = [RandomNumberGenerator.GetBytes(32)] }));
+builder.Services.AddBareproofIssuer<CityRecords>(new() { IssuerId = "https://id.example", Facts = [over18, seniorResident] }, _ => new StaticKeyRing(new CertifiedKey(issuerKey, issuerCertificate)));
+
+// The shop.
+builder.Services.AddSingleton<ITrustSource>(trust);
+builder.Services.AddBareproofVerifier(new()
 {
-    // Issuer: its own database holds the private details. They never leave it.
-    var alice = new { Name = "Alice Example", Born = new DateOnly(1990, 4, 12) };
-    using var signingKey = SoftwareIssuerSigningKey.Generate(DateTimeOffset.UtcNow.AddYears(1));
-    var issuer = new CredentialIssuer(new IssuerOptions { IssuerId = "https://id.example" }, [signingKey], new InMemorySingleUseStore());
+    Host = "shop.example", RequestUriBase = "https://shop.example/proof/request", ResponseUriBase = "https://shop.example/proof/response", ReturnUri = "https://shop.example/wine",
+}, _ => new StaticKeyRing(new CertifiedKey(shopKey, shopCertificate)));
 
-    // Phone.
-    var vault = new EncryptedFileVault(Path.Combine(folder.FullName, "vault.bin"), new DemoVaultKey());
-    var phone = new CredentialClient(vault, vault);
+var app = builder.Build();
+app.MapBareproofIssuer();
+app.MapBareproofVerifier();
 
-    // Shop: trusts this issuer for this claim only.
-    var shop = new CredentialVerifier(new VerifierOptions { Audience = shopOrigin },
-        [new TrustedIssuer(issuer.PublicKeys, new HashSet<string> { claim })], new InMemorySingleUseStore());
+var needsOver18 = ProofPolicy.Require(over18.Claim);
+app.MapPost("/wine/start", async (HttpContext http, BrowserProofs proofs) => (await proofs.StartAsync(http, needsOver18, ProofFlow.SameDevice)).Link);
+app.MapPost("/wine/finish", async (HttpContext http, BrowserProofs proofs, string code) => (await proofs.FinishAsync(http, needsOver18, code)).IsValid ? "Welcome to the wine section." : "We could not check your age.");
+await app.StartAsync();
 
-    Console.WriteLine("1. Alice signs in to the issuer, which checks her age and gives her phone 10 credentials.");
-    if (alice.Born.AddYears(18) > DateOnly.FromDateTime(DateTime.UtcNow)) throw new InvalidOperationException("Not over 18.");
-    var timer = Stopwatch.StartNew();
-    var challenge = await issuer.BeginAsync("alice-session", claim);
-    await phone.EnrollAsync(issuer.PublicKeys, challenge, claim, 10, (request, ct) => issuer.CompleteAsync("alice-session", request, ct));
-    Console.WriteLine($"   Stored encrypted: {await phone.CountAsync(claim)} credentials ({timer.ElapsedMilliseconds} ms)\n");
+var network = new LocalNetwork(app);
+var issuer = app.Services.GetRequiredService<OpenIdIssuer>();
+var wallet = new TestWallet(network.CreateHandler(), trust);
+using var browser = new HttpClient(network.CreateHandler());
 
-    Console.WriteLine("2. The shop asks for proof, and Alice agrees.");
-    var ask = await shop.CreateRequestAsync("visit-1", claim);
-    timer.Restart();
-    var answer = await phone.PresentAsync(ask, shopOrigin, (consent, _) =>
+Console.WriteLine("1. Alice signs in to the city's website, which gives her wallet some credentials.");
+var offer = await issuer.CreateOfferAsync("alice", over18.Id) ?? throw new InvalidOperationException("Not over 18.");
+Console.WriteLine($"   Collected {await wallet.CollectAsync(offer.Link, offer.TransactionCode)}.");
+
+Console.WriteLine("2. She is 36, so the city will not say she is a senior resident.");
+Console.WriteLine($"   Offered: {await issuer.CreateOfferAsync("alice", seniorResident.Id) is not null}.");
+
+Console.WriteLine("3. She visits the shop's wine section, twice.");
+for (var visit = 1; visit <= 2; visit++)
+{
+    var link = await PostAsync("https://shop.example/wine/start");
+    var next = await wallet.PresentAsync(link, ask =>
     {
-        Console.WriteLine($"   Phone shows: \"Share '{consent.Claim}' with {consent.Audience}?\" -> Yes");
-        return Task.FromResult(true);
+        Console.WriteLine($"   Wallet: tell {ask.Host} \"{ask.Facts.Single().Claim.Element}\"? Alice taps yes.");
+        return true;
     });
-    var presentMs = timer.ElapsedMilliseconds;
-    timer.Restart();
-    var result = await shop.VerifyAsync("visit-1", claim, answer);
-    Console.WriteLine($"   Shop learns: {result.Claim} = {result.IsValid}, vouched for by {result.IssuerId}");
-    Console.WriteLine($"   Response {answer.Length:N0} bytes, answered in {presentMs} ms, checked in {timer.ElapsedMilliseconds} ms\n");
-
-    Console.WriteLine("3. Someone copies that response and sends it again.");
-    Console.WriteLine($"   Shop says: {(await shop.VerifyAsync("visit-1", claim, answer)).Failure}\n");
-
-    Console.WriteLine("4. A fake site passes the shop's request on to Alice.");
-    try { await phone.PresentAsync(await shop.CreateRequestAsync("visit-2", claim), "https://evil.example", (_, _) => Task.FromResult(true)); }
-    catch (RequestRejectedException e) { Console.WriteLine($"   Phone refuses: {e.Message}\n"); }
-
-    Console.WriteLine($"Credentials left: {await phone.CountAsync(claim)}. The used one and its key are gone.");
+    // In a browser, a small script on the return page reads the code after the #.
+    Console.WriteLine($"   Shop: {await PostAsync("https://shop.example/wine/finish?code=" + next!.Split("#response_code=")[1])}");
 }
-finally { folder.Delete(recursive: true); }
+Console.WriteLine($"   Each proof used up one credential. {wallet.CredentialsLeft(over18.Claim)} left. Nothing in the two proofs shows they came from the same person.");
+await app.StopAsync();
 
-/// <summary>Demo only. A real app keeps this key in the iOS Keychain or Android Keystore.</summary>
-sealed class DemoVaultKey : IVaultKeyProvider
+async Task<string> PostAsync(string url)
 {
-    private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
-    public Task CopyKeyAsync(Memory<byte> destination, CancellationToken ct = default) { _key.CopyTo(destination); return Task.CompletedTask; }
+    using var reply = await browser.PostAsync(url, null);
+    return await reply.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+}
+
+/// <summary>The issuer's own user records. Never sent anywhere.</summary>
+internal sealed class CityRecords : IAttributeSource
+{
+    public Task<UserAttributes?> GetAsync(string userId, CancellationToken ct = default) => Task.FromResult(userId == "alice"
+        ? new UserAttributes().Set("birth_date", new DateOnly(1990, 4, 12)).Set("city", "Springfield")
+        : null);
 }

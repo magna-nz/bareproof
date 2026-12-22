@@ -26,9 +26,18 @@ It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signa
 | `Bareproof.Issuer.AspNetCore` | Running an issuer in ASP.NET Core | Built and tested |
 | `Bareproof.Verifier` | Websites that need a yes or no | Built and tested |
 | `Bareproof.Verifier.AspNetCore` | Checking proofs in ASP.NET Core | Built and tested |
+| `Bareproof.Redis` | Shared storage for more than one server, in Redis or Valkey | Built and tested |
 | `Bareproof.Testing` | A pretend wallet for your tests | Built and tested |
 
-None are on NuGet yet. `Bareproof.Client`, `samples/Over18` and the older classes in the other packages are the first prototype. It works, but uses its own message format and will be removed.
+None are on NuGet yet. Always use the same version of all of them.
+
+## Try it
+
+The sample runs an issuer, a shop and a pretend wallet on your computer, over HTTPS:
+
+```bash
+dotnet run --project samples/Over18
+```
 
 ## Build and test
 
@@ -37,6 +46,8 @@ Needs the .NET 10 SDK.
 ```bash
 dotnet test --solution Bareproof.slnx
 ```
+
+The Redis tests are skipped unless `BAREPROOF_REDIS` holds the address of an empty Redis, such as `localhost:6379`.
 
 The issuer and site libraries are also tested with [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library, over HTTPS. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md).
 

@@ -112,6 +112,22 @@ public class HostingTests
         Assert.Equal($$"""{"error":"{{error}}"}""", await reply.Content.ReadAsStringAsync());
     }
 
+    /// <summary>As two header lines, which HttpClient cannot send.</summary>
+    [Theory]
+    [InlineData("application/x-www-form-urlencoded", "unsupported_grant_type")]
+    [InlineData("text/plain", "invalid_request")]
+    public async Task The_content_type_may_come_on_two_lines(string second, string error)
+    {
+        await using var app = await LiveApp.StartAsync();
+        using var socket = new System.Net.Sockets.TcpClient();
+        await socket.ConnectAsync(IPAddress.Loopback, app.Port);
+        await using var tls = new System.Net.Security.SslStream(socket.GetStream(), false, (_, _, _, _) => true);
+        await tls.AuthenticateAsClientAsync("id.example");
+        await tls.WriteAsync(Encoding.ASCII.GetBytes("POST /token HTTP/1.1\r\nHost: id.example\r\nConnection: close\r\nContent-Length: 12\r\n"
+            + $"Content-Type: application/x-www-form-urlencoded\r\nContent-Type: {second}\r\n\r\ngrant_type=x"));
+        Assert.Contains($$"""{"error":"{{error}}"}""", await new StreamReader(tls).ReadToEndAsync());
+    }
+
     [Fact]
     public async Task Refusals_are_logged()
     {
@@ -219,6 +235,10 @@ public class HostingTests
         using var browser = app.Browser();
         await wallet.PresentAsync(await LiveApp.PostAsync(browser, "/ask?flow=OtherDevice"), _ => true);
         Assert.Equal("None", await LiveApp.PostAsync(browser, "/finish"));
+
+        // Ours says why in JSON. An address that is not ours has an empty reply.
+        Assert.NotEmpty(await (await browser.GetAsync(address + "/request/x")).Content.ReadAsStringAsync());
+        Assert.Empty(await (await browser.GetAsync("/a%20b/other/request/x")).Content.ReadAsStringAsync());
     }
 
     [Fact]

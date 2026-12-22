@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1051;xUnit1031</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/Bareproof.Redis/Bareproof.Redis.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
+    <!-- What every store must do. -->
+    <Compile Include="../Bareproof.Core.Tests/StoreContract.cs" LinkBase="CoreSupport" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -12,7 +12,7 @@ public class ApiTests
             "Jose.AnswerEncryption", "Jose.AnswerKey",
             "Jose.Base64Url", "Jose.Jwk", "Jose.MalformedJoseException", "Jose.SignedJwt", "Jose.StrictJson",
             "Keys.CachedSecretSource", "Keys.IKeyRing", "Keys.ISecretSource", "Keys.KeySet", "Keys.SecretKeyRing",
-            "Keys.SecretUnavailableException", "Keys.StaticKeyRing", "Keys.StaticSecretSource",
+            "Keys.SecretUnavailableException", "Keys.StaticKeyRing", "Keys.StaticSecretSource", "Keys.TextSecretSource",
             "Mdoc.DeviceResponse", "Mdoc.IssuerSigned", "Mdoc.MalformedMdocException", "Mdoc.MdocItem", "Mdoc.ProfileViolation",
             "Mdoc.ProfileViolationException", "Mdoc.SessionTranscript", "Mdoc.ValidityPeriod",
             "Rules.Fact", "Rules.Rule", "Rules.Truth", "Rules.UserAttributes",

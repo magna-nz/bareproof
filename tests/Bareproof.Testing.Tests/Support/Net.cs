@@ -27,7 +27,9 @@ internal sealed class Net : HttpMessageHandler, IAttributeSource, ITrustSource
 
     public TestClock Clock { get; } = new(TestKeys.Now);
     public OpenIdIssuer Issuer { get; }
-    public OpenIdVerifier Site { get; private set; }
+    public OpenIdVerifier Site { get; }
+    /// <summary>A second, honest site with its own key. It shares the store, as two sites of one company might.</summary>
+    public OpenIdVerifier Bank { get; }
     public TestWallet Wallet { get; }
     public UserAttributes? User { get; set; } = new UserAttributes().Set("birth_date", new DateOnly(1990, 1, 1)).Set("member", true);
     public TrustSnapshot Trust { get; set; } = Trusting(TestKeys.IssuerCertificate, Over18.Claim, Member.Claim);
@@ -36,24 +38,25 @@ internal sealed class Net : HttpMessageHandler, IAttributeSource, ITrustSource
     /// <summary>Gets the path and the honest reply, and may return another. </summary>
     public Func<string, HttpResponseMessage, HttpResponseMessage>? Change { get; set; }
     private readonly InMemoryTransactionStore _store;
-    private readonly OpenIdVerifierOptions _siteOptions = new()
-    {
-        Host = "shop.example", ResponseUriBase = "https://shop.example/response", RequestUriBase = "https://shop.example/request", ReturnUri = "https://shop.example/back",
-    };
 
     public Net(bool encrypt = true, OpenIdIssuerOptions? issuerOptions = null, params CertifiedKey[] issuerKeys)
     {
         _store = new InMemoryTransactionStore(Clock);
         var secrets = new StaticSecretSource(new Dictionary<string, IReadOnlyList<byte[]>> { ["bareproof-nonce-keys"] = [new byte[32]] });
         Issuer = new OpenIdIssuer(issuerOptions ?? new() { IssuerId = IssuerId, Facts = [Over18, Member] }, new StaticKeyRing(issuerKeys is [] ? [TestKeys.CertifiedIssuer] : issuerKeys), secrets, this, _store, Clock, Refusals.Add);
-        Site = MakeSite(encrypt);
+        Site = MakeSite("shop.example", TestKeys.Site, encrypt);
+        Bank = MakeSite("bank.example", new SoftwareSigningKey(TestKeys.Seed(70)), encrypt);
         Wallet = new TestWallet(this, this, Clock);
     }
 
-    private OpenIdVerifier MakeSite(bool encrypt)
+    private OpenIdVerifier MakeSite(string host, ISigningKey key, bool encrypt)
     {
-        var certificate = Certificates.CreateSiteAsync(TestKeys.Site, "shop.example", TestKeys.NotBefore, TestKeys.NotAfter).Result;
-        return new OpenIdVerifier(_siteOptions with { EncryptAnswers = encrypt }, new StaticKeyRing(new CertifiedKey(TestKeys.Site, certificate)), this, _store, Clock);
+        var certificate = Certificates.CreateSiteAsync(key, host, TestKeys.NotBefore, TestKeys.NotAfter).Result;
+        var options = new OpenIdVerifierOptions
+        {
+            Host = host, ResponseUriBase = $"https://{host}/response", RequestUriBase = $"https://{host}/request", ReturnUri = $"https://{host}/back", EncryptAnswers = encrypt,
+        };
+        return new OpenIdVerifier(options, new StaticKeyRing(new CertifiedKey(key, certificate)), this, _store, Clock);
     }
 
     public static TrustSnapshot Trusting(byte[] certificate, params MdocClaim[] claims) =>
@@ -79,13 +82,15 @@ internal sealed class Net : HttpMessageHandler, IAttributeSource, ITrustSource
             ("POST", "id.example", "/nonce") => await Issuer.CreateNonceAsync(ct),
             ("POST", "id.example", "/token") => await Issuer.TokenAsync(type, body, Header("DPoP"), ct),
             ("POST", "id.example", "/credential") => await Issuer.CredentialAsync(type, body, Header("Authorization"), Header("DPoP"), ct),
-            ("GET", "shop.example", _) when path.StartsWith("/request/") => await Site.GetRequestObjectAsync(path["/request/".Length..], ct),
-            ("POST", "shop.example", _) when path.StartsWith("/response/") => await Site.ReceiveAnswerAsync(path["/response/".Length..], type, body, ct),
+            ("GET", "shop.example" or "bank.example", _) when path.StartsWith("/request/") => await At(request.RequestUri.Host).GetRequestObjectAsync(path["/request/".Length..], ct),
+            ("POST", "shop.example" or "bank.example", _) when path.StartsWith("/response/") => await At(request.RequestUri.Host).ReceiveAnswerAsync(path["/response/".Length..], type, body, ct),
             _ => throw new InvalidOperationException($"Nobody is at {url}."),
         };
         var message = new HttpResponseMessage((HttpStatusCode)reply.Status) { Content = Content(reply.Body, reply.ContentType), RequestMessage = request };
         return Change?.Invoke(path, message) ?? message;
     }
+
+    private OpenIdVerifier At(string host) => host == "shop.example" ? Site : Bank;
 
     public static StringContent Content(string body, string type = "application/json") =>
         new(body, Encoding.UTF8, System.Net.Http.Headers.MediaTypeHeaderValue.Parse(type));

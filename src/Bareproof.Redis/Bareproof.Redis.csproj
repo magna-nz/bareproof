@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Shared Bareproof storage in Redis or Valkey, for more than one server.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bareproof.Core/Bareproof.Core.csproj" />
+    <PackageReference Include="StackExchange.Redis" Version="3.2.0" />
+  </ItemGroup>
+</Project>

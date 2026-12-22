@@ -43,7 +43,7 @@
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Get the code</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
 cd bareproof
-dotnet test --solution Bareproof.slnx</code></pre></div><p class="rail-note">Needs the .NET 10 SDK. NuGet packages are not published yet.</p></div>
+dotnet run --project samples/Over18</code></pre></div><p class="rail-note">Runs an issuer, a shop and a pretend wallet on your computer. Needs the .NET 10 SDK. NuGet packages are not published yet.</p></div>
 </div>
 </section>
 <section class="section" id="how-it-works">
@@ -164,6 +164,8 @@ if (offer is null)
 <p>State what the page needs both times. A proof for something weaker then can't be used in its place.</p>
 <h3>Asking for several facts</h3>
 <p><code>ProofPolicy.AllOf(over18, member)</code> needs every fact. <code>ProofPolicy.AnyOf(...)</code> accepts any one of up to four options, and tells you which one was used. Two people could combine their facts, so if it must be one person, ask the issuer for a single rule that covers both.</p>
+<h3>Testing your site</h3>
+<p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone. The sample shows how.</p>
 <h3>When a proof fails</h3>
 <p><code>result.Failure</code> says why, for your logs. Show visitors one general message.</p>
 <h3>Same device or another device</h3>
@@ -208,18 +210,40 @@ await fetch(&quot;/age-check/finish?code=&quot; + code,
 <div class="row">
 <div class="prose">
 <div class="eyebrow">Operations</div>
-<h2>Keys and storage<span class="pill">In development</span> <a class="anchor" href="#production" aria-label="Link to this section">#</a></h2>
+<h2>Keys and storage <a class="anchor" href="#production" aria-label="Link to this section">#</a></h2>
 <p class="lede">What a live service needs, and where it plugs in.</p>
-<div class="table-wrap"><table><thead><tr><th>Need</th><th>Interface</th><th>Planned packages</th></tr></thead><tbody><tr><td>Signing keys</td><td><code>IKeyRing</code>, <code>ISigningKey</code></td><td>AWS KMS, or a seed in a secret store</td></tr><tr><td>Secrets</td><td><code>ISecretSource</code></td><td>Azure Key Vault, AWS Secrets Manager, .NET configuration</td></tr><tr><td>Shared storage</td><td><code>ITransactionStore</code></td><td>Redis and Valkey</td></tr><tr><td>Who to trust</td><td><code>ITrustSource</code></td><td>A signed trust list, or a fixed list</td></tr></tbody></table></div><h3>Changing keys</h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>What to use today</th><th>Your own</th></tr></thead><tbody><tr><td>Signing keys</td><td><code>SecretKeyRing</code>: a seed kept in your secret store</td><td><code>IKeyRing</code>, <code>ISigningKey</code></td></tr><tr><td>Secrets</td><td><code>TextSecretSource</code>: anything .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager</td><td><code>ISecretSource</code></td></tr><tr><td>Shared storage</td><td><code>RedisTransactionStore</code>: Redis 6.2 or later, or Valkey</td><td><code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td><code>TrustListSource</code>: a signed list. <code>StaticTrustSource</code>: a fixed one</td><td><code>ITrustSource</code></td></tr></tbody></table></div>
+<p>With a seed in a secret store, the signing key is in your server's memory while it runs. A key service that signs without releasing the key is safer. AWS KMS supports ML-DSA, and a package for it is planned.</p>
+<h3>Making a key</h3>
+<p>Do this once, on a trusted computer. Put the seed in your secret store. The certificate is public.</p><h3>Changing keys</h3>
 <p>Publish the new certificate ahead of time, starting on a later Monday. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
 <h3>More than one server</h3>
-<p>One-time use only works if every server sees the same storage. Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again.</p>
+<p>One-time use only works if every server sees the same storage. Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again. The store checks this and stops if it's wrong.</p>
+<p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>
 <h3>Health and rate limits</h3>
 <p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage all work now. Add a rate limit to the wallet addresses, because anyone can call them.</p>
 <h3>Logging</h3>
 <p>The libraries never log codes, tokens, attributes, keys or credentials.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">redis.conf</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># Never drop used codes to make room
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var secrets = new TextSecretSource(
+    name =&gt; builder.Configuration[name]);
+
+var redis = await ConnectionMultiplexer
+    .ConnectAsync(redisSettings);
+var store = new RedisTransactionStore(redis);
+
+var issuerKeys = new SecretKeyRing(
+    secrets, &quot;bareproof-issuer-seed&quot;,
+    () =&gt; certificates); // DER, from files</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Make a key, once</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var seed = MlDsa.GenerateSeed();
+var start = new DateTimeOffset(
+    2027, 1, 4, 0, 0, 0, TimeSpan.Zero); // a Monday
+
+var certificate = await Certificates.CreateIssuerAsync(
+    new SoftwareSigningKey(seed), &quot;Example Bank&quot;,
+    start, start.AddYears(1));
+
+// Secret: Convert.ToBase64String(seed)
+// Public: certificate</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">redis.conf</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># Never drop used codes to make room
 maxmemory-policy noeviction
 
 # Survive a restart
@@ -271,7 +295,7 @@ gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and
 <div class="eyebrow">Project</div>
 <h2>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
 <p class="lede">What works today.</p>
-<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website library</td><td>Done</td></tr><tr><td>ASP.NET Core hosting</td><td>Done</td></tr><tr><td>Test wallet library</td><td>Done</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website library</td><td>Done</td></tr><tr><td>Redis and Valkey storage</td><td>Done</td></tr><tr><td>ASP.NET Core hosting</td><td>Done</td></tr><tr><td>Test wallet library</td><td>Done</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
 </div>
 <div class="rail"></div>
 </div>
