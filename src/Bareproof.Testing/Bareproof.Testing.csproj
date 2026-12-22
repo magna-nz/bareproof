@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>A pretend wallet for testing issuers and verifiers. Not for real wallets.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bareproof.Core/Bareproof.Core.csproj" />
+  </ItemGroup>
+</Project>

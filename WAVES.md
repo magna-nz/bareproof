@@ -19,7 +19,7 @@ The contract fixes exact messages, algorithms, public method signatures, error n
 
 | Piece | Runs as | Model | Owns |
 |---|---|---|---|
-| Core: CBOR, COSE signatures, ISO mdoc, ML-DSA with an empty context, issuer certificates | Session | opus-5.6 | `src/Bareproof.Core/Mdoc/`, `tests/Bareproof.Core.Tests/` |
+| Core: ISO mdoc, ML-DSA with an empty context, certificates, strict JSON and JWTs, transaction store | Session | opus-5.6 | New folders `Crypto/`, `Mdoc/`, `Jose/` and `Stores/` in `src/Bareproof.Core/`, and `tests/Bareproof.Core.Tests/` |
 | Multipaz test harness on desktop Java, no emulator | Session | sonnet-5.6 | `interop/multipaz/` |
 
 **Done when:** Core reads an ML-DSA mdoc made by Multipaz, and Multipaz reads one made by Core.
@@ -77,10 +77,10 @@ No skipped tests. A session reports exact pass and fail counts, and anything it 
 - Read PLAN.md, WAVES.md and docs/CONTRACT.md first.
 - Edit only the files you own. If the contract is wrong, stop and report it instead of changing it.
 - Commit to your own branch. Never push, merge or change another branch.
-- Never write your own cryptographic primitives. Use BouncyCastle through `MlDsa65`.
+- Never write your own cryptographic primitives. Use BouncyCastle through the contract's `MlDsa` class. Do not edit the prototype's `MlDsa65`.
 - Ask before downloading anything that is not listed below.
 
-## Downloads (none approved yet)
+## Downloads (only the first is approved)
 
 | What | Source | Size | Needed for |
 |---|---|---|---|
@@ -88,3 +88,4 @@ No skipped tests. A session reports exact pass and fail counts, and anything it 
 | Java kit, Temurin 21.0.13.1+2 | Adoptium's GitHub releases | 200 MB | Wave 2 |
 | Gradle 8.14.9 | services.gradle.org | 137 MB | Wave 2 |
 | multipaz-jvm 0.103.0 | Maven Central | 6.7 MB, plus its dependencies (size not measured) | Wave 2 |
+| Single Multipaz source files at tag 0.103.0, to read only | GitHub | Under 5 MB in total | Wave 2 |

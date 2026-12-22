@@ -1,0 +1,14 @@
+{
+  "source": "OpenID4VP 1.0, Appendix B.2.6",
+  "nonce": "exc7gBkxjx1rdc9udRrveKvSsJIq80avlXeLHhGwqtA",
+  "jwkThumbprintHex": "4283ec927ae0f208daaa2d026a814f2b22dca52cf85ffa8f3f8626c6bd669047",
+  "redirect": {
+    "clientId": "x509_san_dns:example.com",
+    "responseUri": "https://example.com/response",
+    "sessionTranscriptHex": "83f6f682714f70656e494434565048616e646f7665725820048bc053c00442af9b8eed494cefdd9d95240d254b046b11b68013722aad38ac"
+  },
+  "digitalCredentialsApi": {
+    "origin": "https://example.com",
+    "sessionTranscriptHex": "83f6f682764f70656e4944345650444341504948616e646f7665725820fbece366f4212f9762c74cfdbf83b8c69e371d5d68cea09cb4c48ca6daab761a"
+  }
+}
