@@ -36,7 +36,8 @@ public sealed class RedisStoreContract() : StoreContract(async () =>
     return new StoreUnderTest(new RedisTransactionStore(redis, new() { KeyPrefix = Server.NewPrefix() }), () => tests, async step =>
     {
         tests += step;
-        while (Now() < tests) await Task.Delay(5);
+        // Redis counts in milliseconds, and marks are rounded up so that they never end early.
+        while (Now() < tests + TimeSpan.FromMilliseconds(5)) await Task.Delay(5);
     });
 })
 {
