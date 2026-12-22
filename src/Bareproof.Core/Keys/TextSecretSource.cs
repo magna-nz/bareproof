@@ -27,7 +27,7 @@ public sealed class TextSecretSource : ISecretSource
         ArgumentException.ThrowIfNullOrEmpty(name);
         ct.ThrowIfCancellationRequested();
         var parts = (_read(name) ?? "").Split(Separators, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0) throw new SecretUnavailableException($"There is no secret named '{name}'.");
+        if (parts.Length == 0) throw new SecretUnavailableException($"There is no secret named '{name}'.") { IsMissing = true };
         if (parts.Length > MaxVersions) throw new SecretUnavailableException($"The secret '{name}' has more than {MaxVersions} versions.");
         return ValueTask.FromResult<IReadOnlyList<byte[]>>([.. parts.Select(part => Decode(part, name))]);
     }

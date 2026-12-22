@@ -128,6 +128,7 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
         var certificates = new[] { now, now - ClockAllowance, now + ClockAllowance }.Select(trusted.Issuer.CurrentCertificate).ToArray();
 
         var checkedOnes = new List<WalletCredential>();
+        var randoms = new HashSet<string>();
         foreach (var (entry, key) in list.EnumerateArray().Zip(keys))
         {
             byte[] bytes;
@@ -149,6 +150,7 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
             Json.Require(certificates.Any(c => c is not null && c.AsSpan().SequenceEqual(credential.CertificateDer)), "A credential is not signed under the issuer's current certificate.");
             Json.Require(credential.VerifyIssuer(), "A credential's signature is wrong.");
             Json.Require(credential.Validity.IsExpectedAt(now, trusted.Issuer.LifetimeWeeks), "A credential has unexpected dates, which could be used to recognise the user.");
+            Json.Require(credential.Items.All(item => randoms.Add(Convert.ToHexString(item.Random))), "Two credentials have the same random value, so sites could link them.");
             checkedOnes.Add(new WalletCredential(bytes, key, claim, IssuerId, credential.Validity));
         }
         return checkedOnes;

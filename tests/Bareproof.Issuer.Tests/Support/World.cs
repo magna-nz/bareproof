@@ -42,7 +42,15 @@ internal sealed class World : IAttributeSource, ISecretSource, IKeyRing
     public OpenIdIssuer Issuer => _issuer ??= NewIssuer();
     private OpenIdIssuer? _issuer;
 
-    public World() => Store = new SpyStore(new InMemoryTransactionStore(Clock));
+    /// <summary>How far the store's clock is ahead of the servers'.</summary>
+    public TimeSpan StoreIsAhead { get; set; }
+
+    public World() => Store = new SpyStore(new InMemoryTransactionStore(new StoreClock(this)));
+
+    private sealed class StoreClock(World world) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => world.Clock.Now + world.StoreIsAhead;
+    }
 
     /// <summary>Another server for the same issuer, with the same store.</summary>
     public OpenIdIssuer NewIssuer() => new(Options, this, this, this, Store, Clock, Refusals.Enqueue);
@@ -66,6 +74,8 @@ internal sealed class World : IAttributeSource, ISecretSource, IKeyRing
     public IssuerRefusal LastRefusal => Refusals.Last();
 }
 
+public enum WhenCancelled { Carry_on, Stop_before_the_work, Do_the_work_and_lose_the_reply }
+
 /// <summary>Records what is stored, and can run something just before a chosen call.</summary>
 internal sealed class SpyStore(ITransactionStore inner) : ITransactionStore
 {
@@ -76,47 +86,35 @@ internal sealed class SpyStore(ITransactionStore inner) : ITransactionStore
     /// <summary>Gets the number of the call, from 1.</summary>
     public Func<int, Task>? Before { get; set; }
 
-    public void Reset()
-    {
-        _calls = 0;
-        Before = null;
-    }
+    public int Marks { get; private set; }
+    public WhenCancelled WhenCancelled { get; set; }
 
-    private async Task Enter(params byte[][] data)
+    public void Reset() => (_calls, Before, WhenCancelled) = (0, null, WhenCancelled.Carry_on);
+
+    private async Task<T> RunAsync<T>(Func<Task<T>> work, CancellationToken ct, params byte[][] data)
     {
         foreach (var item in data) Written.Enqueue(item);
         var call = Interlocked.Increment(ref _calls);
         if (Before is { } before) await before(call);
+        if (WhenCancelled == WhenCancelled.Stop_before_the_work) ct.ThrowIfCancellationRequested();
+        var result = await work();
+        if (WhenCancelled == WhenCancelled.Do_the_work_and_lose_the_reply) ct.ThrowIfCancellationRequested();
+        return result;
     }
 
-    public async Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default)
-    {
-        await Enter(owner, key, value);
-        return await inner.TryAddAsync(owner, key, value, expiresAt, ownerLimit, ct);
-    }
+    public Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default) =>
+        RunAsync(() => inner.TryAddAsync(owner, key, value, expiresAt, ownerLimit), ct, owner, key, value);
 
-    public async Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default)
-    {
-        await Enter(owner);
-        await inner.RemoveOwnerAsync(owner, ct);
-    }
+    public Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default) => RunAsync(async () => { await inner.RemoveOwnerAsync(owner); return true; }, ct, owner);
 
-    public async Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default)
-    {
-        await Enter(key);
-        return await inner.GetAsync(key, ct);
-    }
+    public Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default) => RunAsync(() => inner.GetAsync(key), ct, key);
 
-    public async Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default)
-    {
-        await Enter(key);
-        return await inner.TakeAsync(key, ct);
-    }
+    public Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default) => RunAsync(() => inner.TakeAsync(key), ct, key);
 
-    public async Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default)
+    public Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default)
     {
-        await Enter(key);
-        return await inner.TryMarkUsedAsync(key, expiresAt, ct);
+        Marks++;
+        return RunAsync(() => inner.TryMarkUsedAsync(key, expiresAt), ct, key);
     }
 
     public string AllText => string.Join("\n", Written.Select(w => Encoding.UTF8.GetString(w)));

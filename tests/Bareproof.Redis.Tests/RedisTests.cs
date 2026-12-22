@@ -16,9 +16,16 @@ internal static class Server
         return Shared.Value;
     }
 
-    public static async Task<ConnectionMultiplexer> ConnectAsync() => await ConnectionMultiplexer.ConnectAsync(Address + ",allowAdmin=true");
+    /// <summary>As a customer would connect. The store must not need admin rights.</summary>
+    public static async Task<ConnectionMultiplexer> ConnectAsync() => await ConnectionMultiplexer.ConnectAsync(Address!);
 
-    public static async Task<IServer> AdminAsync() => (await GetAsync()).GetServers().Single();
+    private static readonly Lazy<Task<ConnectionMultiplexer>> Admin = new(async () => await ConnectionMultiplexer.ConnectAsync(Address + ",allowAdmin=true"));
+
+    public static async Task<IServer> AdminAsync()
+    {
+        await GetAsync();
+        return (await Admin.Value).GetServers().Single();
+    }
 
     public static string NewPrefix() => "test-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
 

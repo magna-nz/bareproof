@@ -130,41 +130,47 @@ internal sealed class SpyStore(ITransactionStore inner) : ITransactionStore
     /// <summary>Gets the number of the call, from 1.</summary>
     public Func<int, Task>? Before { get; set; }
 
-    /// <summary>Stops when the caller has gone, as a store over a network would.</summary>
+    /// <summary>When the caller has gone, does the work but loses the reply, as a store over a network may.</summary>
     public bool HonoursCancel { get; set; }
 
     public void Reset() => (_calls, Before) = (0, null);
 
-    private async Task Enter(CancellationToken ct, params byte[][] data)
+    private async Task Enter(params byte[][] data)
     {
         foreach (var item in data) Written.Enqueue(item);
         var call = Interlocked.Increment(ref _calls);
         if (Before is { } before) await before(call);
+    }
+
+    private T Leave<T>(T result, CancellationToken ct)
+    {
         if (HonoursCancel) ct.ThrowIfCancellationRequested();
+        return result;
     }
 
     public async Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default)
     {
-        await Enter(ct, owner, key, value);
-        return await inner.TryAddAsync(owner, key, value, expiresAt, ownerLimit, ct);
+        await Enter(owner, key, value);
+        return Leave(await inner.TryAddAsync(owner, key, value, expiresAt, ownerLimit), ct);
     }
 
     public async Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default)
     {
-        await Enter(ct, owner);
-        await inner.RemoveOwnerAsync(owner, ct);
+        await Enter(owner);
+        await inner.RemoveOwnerAsync(owner);
+        Leave(true, ct);
     }
 
     public async Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default)
     {
-        await Enter(ct, key);
-        return await inner.GetAsync(key, ct);
+        await Enter(key);
+        return Leave(await inner.GetAsync(key), ct);
     }
 
     public async Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default)
     {
-        await Enter(ct, key);
-        return await inner.TakeAsync(key, ct);
+        await Enter(key);
+        return Leave(await inner.TakeAsync(key), ct);
     }
 
     public Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default) => throw new NotSupportedException("The verifier needs no marks.");

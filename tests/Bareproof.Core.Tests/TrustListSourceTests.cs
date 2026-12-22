@@ -145,6 +145,26 @@ public class TrustListSourceTests
         Assert.Equal("b", await InUse());
     }
 
+    [Fact]
+    public async Task Nobody_gets_the_old_list_while_a_due_refresh_runs_even_if_the_last_one_was_slow()
+    {
+        var first = await List(1, "removed");
+        _server.Answer = (request, _) =>
+        {
+            _clock.Now += TimeSpan.FromSeconds(8);
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(first), RequestMessage = request });
+        };
+        Assert.Equal("removed", await InUse());
+
+        var second = await List(2, "b");
+        var release = new TaskCompletionSource();
+        _server.Answer = async (request, _) => { await release.Task; return new HttpResponseMessage { Content = new StringContent(second), RequestMessage = request }; };
+        _clock.Now += Hour - TimeSpan.FromSeconds(4); // An hour since the last one began, but not since it ended.
+        var caller = InUse();
+        release.SetResult();
+        Assert.Equal("b", await caller);
+    }
+
     public static TheoryData<string> BadLists => ["older", "same sequence", "wrong signer", "wrong issuer", "expired", "damaged", "empty", "bad entry", "oversize"];
 
     private static async Task<string> BadList(string kind)

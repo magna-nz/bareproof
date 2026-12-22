@@ -6,6 +6,7 @@ namespace Bareproof.Core.Keys;
 /// <remarks>
 /// The old value is served while a refresh runs. After a quiet spell of twice <c>refreshAfter</c>, callers wait for the
 /// refresh instead, so that a key removed long ago is not used once more. One refresh may take 30 seconds.
+/// If the store says that the secret no longer exists, the old value is dropped at once.
 /// </remarks>
 public sealed class CachedSecretSource : ISecretSource
 {
@@ -37,7 +38,8 @@ public sealed class CachedSecretSource : ISecretSource
     {
         ArgumentNullException.ThrowIfNull(name);
         var cache = _caches.GetOrAdd(name, n => new RefreshingCache<byte[][]>(
-            token => LoadAsync(n, token), (_, loadedAt, now) => now - loadedAt < _maxAge, _times, _clock));
+            token => LoadAsync(n, token), (_, loadedAt, now) => now - loadedAt < _maxAge, _times, _clock,
+            isGone: failure => failure is SecretUnavailableException { IsMissing: true }));
 
         var (versions, failure) = await cache.GetAsync(ct).ConfigureAwait(false);
         return versions is not null ? SecretVersions.Copy(versions) : throw Unavailable(name, failure);
@@ -46,12 +48,13 @@ public sealed class CachedSecretSource : ISecretSource
     private async Task<byte[][]> LoadAsync(string name, CancellationToken ct)
     {
         var versions = await _inner.GetAsync(name, ct).ConfigureAwait(false);
+        if (versions is { Count: 0 }) throw new SecretUnavailableException("The secret store has no version of it.") { IsMissing = true };
         return SecretVersions.AreValid(versions) ? SecretVersions.Copy(versions)
-            : throw new SecretUnavailableException("The secret store returned no version, or an empty one.");
+            : throw new SecretUnavailableException("The secret store returned an empty version, or nothing.");
     }
 
     /// <summary>Other exceptions could quote the secret, for example one about bad base64. Only their type is passed on.</summary>
-    private static SecretUnavailableException Unavailable(string name, Exception? failure) => failure is SecretUnavailableException
-        ? new($"The secret '{name}' is unavailable: {failure.Message}", failure)
+    private static SecretUnavailableException Unavailable(string name, Exception? failure) => failure is SecretUnavailableException known
+        ? new($"The secret '{name}' is unavailable: {known.Message}", known) { IsMissing = known.IsMissing }
         : new($"The secret '{name}' is unavailable: {failure?.GetType().Name ?? "it is too old"}.");
 }

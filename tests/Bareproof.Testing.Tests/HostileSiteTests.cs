@@ -68,6 +68,9 @@ public class HostileSiteTests
             { "two sets", j => j["dcql_query"]!["credential_sets"] = JsonNode.Parse("""[{"options":[["proof"]]},{"options":[["proof"]]}]"""), "one credential set" },
             { "empty option", j => j["dcql_query"]!["credential_sets"] = JsonNode.Parse("""[{"options":[[]]}]"""), "empty option" },
             { "unknown option", j => j["dcql_query"]!["credential_sets"] = JsonNode.Parse("""[{"options":[["x"]]}]"""), "not there" },
+            { "repeated in an option", j => j["dcql_query"]!["credential_sets"] = JsonNode.Parse("""[{"options":[["proof","proof"]]}]"""), "same entry twice" },
+            { "same fact twice", j => { var e = Entry(j).DeepClone(); e["id"] = "again"; j["dcql_query"]!["credentials"]!.AsArray().Add(e); }, "same fact twice" },
+            { "transaction data", j => j["transaction_data"] = new JsonArray("e30"), "transaction_data" },
             { "another fact", j => Entry(j)["claims"]![0]!["path"]![1] = "age_over_21", "not enough unused" },
         };
     }

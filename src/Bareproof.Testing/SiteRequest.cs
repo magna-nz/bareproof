@@ -60,6 +60,7 @@ internal sealed record SiteRequest(string ClientId, string Host, string Response
         Json.Require(certificate.NotBefore <= now && now <= certificate.NotAfter, "The site's certificate is not valid now.");
 
         var claims = jwt.Claims;
+        Json.Require(!claims.Has("transaction_data"), "transaction_data is not supported, and must not be ignored.");
         var clientId = claims.RequiredText("client_id", Where);
         Json.Require(certificate.Host is not null && clientId == ClientIdPrefix + certificate.Host && clientId == linkClientId,
             "client_id must be x509_san_dns: and the certificate's host, both in the link and in the request.");
@@ -99,14 +100,22 @@ internal sealed record SiteRequest(string ClientId, string Host, string Response
         var facts = query.Required("credentials", JsonValueKind.Array, Where).EnumerateArray().Select(ReadFact).ToArray();
         Json.Require(facts.Length is >= 1 and <= MaxFacts, $"{Where} must ask for 1 to {MaxFacts} facts.");
         Json.Require(facts.DistinctBy(f => f.Id).Count() == facts.Length, "Two entries have the same id.");
-        if (!query.Has("credential_sets")) return [facts];
+        if (!query.Has("credential_sets")) return [RequireDistinct(facts)];
 
         var sets = query.Required("credential_sets", JsonValueKind.Array, Where);
         Json.Require(sets.GetArrayLength() == 1, "Only one credential set is supported.");
         var options = sets[0].Required("options", JsonValueKind.Array, Where);
         Json.Require(options.GetArrayLength() > 0 && options.EnumerateArray().All(o => o.ValueKind == JsonValueKind.Array && o.GetArrayLength() > 0), "A credential set has an empty option.");
-        return [.. options.EnumerateArray().Select(option => option.Texts("An option").Select(id =>
-            facts.FirstOrDefault(f => f.Id == id) ?? throw Json.Refuse("An option names an entry that is not there.")).ToArray())];
+        return [.. options.EnumerateArray().Select(option => RequireDistinct(option.Texts("An option").Select(id =>
+            facts.FirstOrDefault(f => f.Id == id) ?? throw Json.Refuse("An option names an entry that is not there.")).ToArray()))];
+    }
+
+    /// <summary>Otherwise one request could use up many credentials.</summary>
+    private static AskedFact[] RequireDistinct(AskedFact[] group)
+    {
+        Json.Require(group.DistinctBy(f => f.Id).Count() == group.Length, "An option names the same entry twice.");
+        Json.Require(group.DistinctBy(f => f.Claim).Count() == group.Length, "It asks for the same fact twice.");
+        return group;
     }
 
     private static AskedFact ReadFact(JsonElement entry)

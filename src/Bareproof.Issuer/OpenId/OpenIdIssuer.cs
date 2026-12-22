@@ -57,7 +57,7 @@ public sealed class OpenIdIssuer
     /// <summary>For health checks. Throws if credentials could not be issued now.</summary>
     public async Task CheckReadyAsync(CancellationToken ct = default)
     {
-        (await _keys.GetAsync(ct).ConfigureAwait(false)).Current(_clock.GetUtcNow());
+        FindSigner(await _keys.GetAsync(ct).ConfigureAwait(false), ValidityPeriod.For(_clock.GetUtcNow(), _options.LifetimeWeeks));
         await _nonces.CreateAsync(ct).ConfigureAwait(false);
         await _grants.CheckReadyAsync(ct).ConfigureAwait(false);
     }
@@ -167,9 +167,10 @@ public sealed class OpenIdIssuer
         var grant = isRefill ? await _grants.FindRefreshTokenAsync(secret, ct).ConfigureAwait(false) : await _grants.FindOfferAsync(secret, ct).ConfigureAwait(false);
         if (grant is null || !_facts.TryGetValue(grant.FactId, out var fact)) throw RefusedException.InvalidGrant($"The {secretField} is unknown, used or expired.");
         if (isRefill && grant.KeyId != dpop.KeyId) throw RefusedException.InvalidGrant("The refresh token belongs to another key.");
-        if (!await _grants.MarkUsedAsync(dpop, ct).ConfigureAwait(false)) throw new RefusedException("invalid_dpop_proof", "The DPoP proof was used before.");
-        if (!isRefill) await CheckTransactionCodeAsync(secret, grant, form.GetValueOrDefault("tx_code"), ct).ConfigureAwait(false);
         if (requestedFact is not null && requestedFact != fact.Id) throw RefusedException.InvalidRequest("authorization_details asks for another credential.");
+        // Before the proof is marked, so that someone who has the link but not the code cannot fill the store either.
+        if (!isRefill) await CheckTransactionCodeAsync(secret, grant, form.GetValueOrDefault("tx_code"), ct).ConfigureAwait(false);
+        await UseProofAsync(dpop, secret, 400, ct).ConfigureAwait(false);
 
         if (await FindValidityAsync(grant.UserId, fact, ct).ConfigureAwait(false) is null)
         {
@@ -200,6 +201,13 @@ public sealed class OpenIdIssuer
         return reply;
     }
 
+    private async Task UseProofAsync(CheckedDpop dpop, string secret, int failureStatus, CancellationToken ct)
+    {
+        if (!await _grants.TryCountRequestAsync(secret, dpop, ct).ConfigureAwait(false))
+            throw new RefusedException("temporarily_unavailable", "There were too many requests with one code or token.", 429);
+        if (!await _grants.MarkUsedAsync(dpop, ct).ConfigureAwait(false)) throw new RefusedException("invalid_dpop_proof", "The DPoP proof was used before.", failureStatus);
+    }
+
     private async Task CheckTransactionCodeAsync(string code, Grant offer, string? transactionCode, CancellationToken ct)
     {
         if (offer.CodeHash is null != transactionCode is null) throw RefusedException.InvalidRequest("tx_code is missing, or was not asked for.");
@@ -210,7 +218,7 @@ public sealed class OpenIdIssuer
         var isRight = CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(_grants.HashTransactionCode(code, transactionCode)), Encoding.ASCII.GetBytes(offer.CodeHash!));
         if (!isRight) throw RefusedException.InvalidGrant("The tx_code is wrong.");
-        await _grants.GiveBackAsync(attempt, ct).ConfigureAwait(false);
+        await _grants.GiveBackAsync(attempt).ConfigureAwait(false);
     }
 
     private async Task<JsonObject> CreateCredentialsAsync(string? contentType, ReadOnlyMemory<byte> body, IReadOnlyList<string> authorizationHeaders,
@@ -225,7 +233,7 @@ public sealed class OpenIdIssuer
         var grant = await _grants.FindTokenAsync(token, ct).ConfigureAwait(false);
         if (grant is null || !_facts.TryGetValue(grant.FactId, out var fact)) throw RefusedException.InvalidToken("The token is unknown, used or expired.");
         if (grant.KeyId != dpop.KeyId) throw RefusedException.InvalidToken("The token belongs to another key.");
-        if (!await _grants.MarkUsedAsync(dpop, ct).ConfigureAwait(false)) throw new RefusedException("invalid_dpop_proof", "The DPoP proof was used before.", 401);
+        await UseProofAsync(dpop, token, 401, ct).ConfigureAwait(false);
 
         if (!HttpText.IsType(contentType, HttpText.Json)) throw RefusedException.InvalidCredentialRequest("The body must be JSON.");
         var request = CredentialRequest.Read(body.Span, MaxCredentialRequestBytes, fact.Id);
@@ -272,12 +280,7 @@ public sealed class OpenIdIssuer
         var keys = await _keys.GetAsync(ct).ConfigureAwait(false);
         try
         {
-            var signer = keys.Current(validity.Signed);
-            var certificate = Certificates.Read(signer.CertificateDer);
-            if (certificate.Host is not null) throw new InvalidOperationException("A site's certificate cannot be used by an issuer.");
-            if (certificate.NotBefore > validity.Signed || certificate.NotAfter < validity.ValidUntil)
-                throw new InvalidOperationException("The current certificate ends before the credentials would.");
-            return signer;
+            return FindSigner(keys, validity);
         }
         catch (InvalidOperationException e)
         {
@@ -285,12 +288,22 @@ public sealed class OpenIdIssuer
         }
     }
 
+    private static CertifiedKey FindSigner(KeySet keys, ValidityPeriod validity)
+    {
+        var signer = keys.Current(validity.Signed);
+        var certificate = Certificates.Read(signer.CertificateDer);
+        if (certificate.Host is not null) throw new InvalidOperationException("A site's certificate cannot be used by an issuer.");
+        if (certificate.NotBefore > validity.Signed || certificate.NotAfter < validity.ValidUntil)
+            throw new InvalidOperationException("The current certificate ends before the credentials would.");
+        return signer;
+    }
+
     /// <summary>If this fails too, the user can get one batch fewer today.</summary>
     private async Task GiveBackQuietlyAsync(byte[] batch)
     {
         try
         {
-            await _grants.GiveBackAsync(batch, CancellationToken.None).ConfigureAwait(false);
+            await _grants.GiveBackAsync(batch).ConfigureAwait(false);
         }
         catch (Exception) { }
     }

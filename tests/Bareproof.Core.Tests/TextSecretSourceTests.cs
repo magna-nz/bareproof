@@ -52,4 +52,14 @@ public class TextSecretSourceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await source.GetAsync("a", new CancellationToken(true)));
         Assert.Throws<ArgumentNullException>(() => new TextSecretSource(null!));
     }
+
+    [Fact]
+    public async Task Only_a_missing_secret_counts_as_deleted()
+    {
+        async Task<bool> IsMissing(string? text) =>
+            (await Assert.ThrowsAsync<SecretUnavailableException>(async () => await new TextSecretSource(_ => text).GetAsync("x"))).IsMissing;
+        Assert.True(await IsMissing(null));
+        Assert.True(await IsMissing(" "));
+        Assert.False(await IsMissing("not base64!"));
+    }
 }

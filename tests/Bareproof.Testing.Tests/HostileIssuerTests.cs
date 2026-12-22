@@ -105,6 +105,23 @@ public class HostileIssuerTests
         else await AssertRefusedAsync(net, message);
     }
 
+    /// <summary>With one random value in a whole batch, sites could link a user's visits by themselves.</summary>
+    [Fact]
+    public async Task Two_credentials_with_the_same_random_value_are_refused()
+    {
+        using var net = new Net();
+        net.ChangeJson("/credential", json =>
+        {
+            foreach (var entry in json["credentials"]!.AsArray().Take(2))
+            {
+                var builder = new CredentialBuilder();
+                builder.DeviceKey.Set(-1, Bytes(IssuerSigned.Parse(Base64Url.Decode((string)entry!["credential"]!)).DevicePublicKey));
+                entry["credential"] = Base64Url.Encode(builder.Build());
+            }
+        });
+        await AssertRefusedAsync(net, "same random value");
+    }
+
     [Theory]
     [InlineData(-299)] // The issuer's clock is just into the next week.
     [InlineData(299)]

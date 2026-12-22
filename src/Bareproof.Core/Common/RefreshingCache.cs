@@ -1,14 +1,19 @@
 namespace Bareproof.Core;
 
 /// <param name="RefreshAfter">When a value is due to be loaded again.</param>
-/// <param name="WaitAfter">Callers wait for a refresh if nothing has been tried for this long. Otherwise it runs in the background.</param>
+/// <param name="WaitAfter">
+/// Callers wait for a refresh if the value is this old, or, after a failure, if nothing has been tried for this long.
+/// Otherwise it runs in the background.
+/// </param>
 /// <param name="Timeout">For one refresh, even if the loader ignores cancellation.</param>
 internal sealed record RefreshTimes(TimeSpan RefreshAfter, TimeSpan WaitAfter, TimeSpan Timeout);
 
 /// <summary>Keeps one value fresh. However many callers ask, one refresh runs at a time, and a failed one keeps the old value.</summary>
 /// <param name="isUsable">Given the value, when its load began, and now.</param>
+/// <param name="isGone">Whether a failure means that the old value must not be used any more.</param>
 internal sealed class RefreshingCache<T>(
-    Func<CancellationToken, Task<T>> load, Func<T, DateTimeOffset, DateTimeOffset, bool> isUsable, RefreshTimes times, TimeProvider clock) where T : class
+    Func<CancellationToken, Task<T>> load, Func<T, DateTimeOffset, DateTimeOffset, bool> isUsable, RefreshTimes times, TimeProvider clock,
+    Func<Exception, bool>? isGone = null) where T : class
 {
     private static readonly TimeSpan RetryWithValue = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RetryWithoutValue = TimeSpan.FromSeconds(3);
@@ -31,7 +36,7 @@ internal sealed class RefreshingCache<T>(
             var value = UsableValue(now);
             if (_refresh is null && IsDue(now, value is not null)) _refresh = Task.Run(RefreshAsync, CancellationToken.None);
 
-            if (value is not null && (_refresh is null || !HasPassed(_lastTried, times.WaitAfter, now))) return (value, null);
+            if (value is not null && (_refresh is null || !HasPassed(_failure is null ? _loadedAt : _lastTried, times.WaitAfter, now))) return (value, null);
             if (_refresh is null) return (null, _failure); // It failed a moment ago.
             refresh = _refresh;
         }
@@ -62,6 +67,7 @@ internal sealed class RefreshingCache<T>(
         lock (_lock)
         {
             if (value is not null) (_value, _loadedAt) = (value, startedAt);
+            else if (failure is not null && isGone?.Invoke(failure) == true) _value = null;
             _failure = failure;
             _lastTried = clock.GetUtcNow();
             _refresh = null;

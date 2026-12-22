@@ -24,6 +24,10 @@ internal sealed class Grants(string issuerId, ITransactionStore store, TimeProvi
     public static readonly TimeSpan OfferLifetime = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(10);
     public const int MaxCodeAttempts = 3;
+    /// <summary>Per code or token, in any 5 to 10 minutes. Each leaves a mark behind, so without a limit one holder could fill the store.</summary>
+    public const int MaxRequestsPerGrant = 20;
+
+    private static readonly TimeSpan ClockAllowance = TimeSpan.FromMinutes(5);
 
     // The oldest is dropped at the limit. High enough for someone with several devices and facts.
     private const int MaxOffers = 10;
@@ -72,24 +76,35 @@ internal sealed class Grants(string issuerId, ITransactionStore store, TimeProvi
         return await TakeSlotAsync(Hash("batches", userId, factId, day), maxPerDay, expiresAt, ct).ConfigureAwait(false);
     }
 
-    public Task GiveBackAsync(byte[] slot, CancellationToken ct) => store.TakeAsync(slot, ct);
+    /// <summary>Cannot be cancelled, for the same reason as taking one.</summary>
+    public Task GiveBackAsync(byte[] slot) => store.TakeAsync(slot, CancellationToken.None);
+
+    /// <summary>Counts a request made with a code or token. False if there were too many lately.</summary>
+    public async Task<bool> TryCountRequestAsync(string secret, CheckedDpop proof, CancellationToken ct) =>
+        await TakeSlotAsync(Hash("requests", secret), MaxRequestsPerGrant, MarkEnd(proof.ExpiresAt), ct).ConfigureAwait(false) is not null;
 
     /// <summary>False if this DPoP proof was used before.</summary>
-    public Task<bool> MarkUsedAsync(CheckedDpop proof, CancellationToken ct) => store.TryMarkUsedAsync(Hash("dpop", proof.KeyId, proof.Id), proof.ExpiresAt, ct);
+    public Task<bool> MarkUsedAsync(CheckedDpop proof, CancellationToken ct) =>
+        store.TryMarkUsedAsync(Hash("dpop", proof.KeyId, proof.Id), MarkEnd(proof.ExpiresAt), ct);
 
     /// <summary>False if this nonce was used before.</summary>
     public Task<bool> MarkUsedAsync(CheckedNonce nonce, CancellationToken ct) =>
-        store.TryMarkUsedAsync(Hash("nonce", Convert.ToHexString(nonce.Id)), nonce.ExpiresAt, ct);
+        store.TryMarkUsedAsync(Hash("nonce", Convert.ToHexString(nonce.Id)), MarkEnd(nonce.ExpiresAt), ct);
+
+    /// <summary>Longer than the thing itself works, because the store's clock may be ahead of ours.</summary>
+    private static DateTimeOffset MarkEnd(DateTimeOffset expiresAt) => expiresAt + ClockAllowance;
 
     /// <summary>Includes the offer's own code, which is not stored. The few possible values cannot be tried out by someone who reads the store.</summary>
     public string HashTransactionCode(string code, string transactionCode) => Convert.ToHexString(Hash("tx_code", code, transactionCode));
 
+    /// <summary>A caller who hangs up here could leave a slot taken with nobody to give it back, so the store is not told.</summary>
     private async Task<byte[]?> TakeSlotAsync(byte[] group, int count, DateTimeOffset expiresAt, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         for (var i = 0; i < count; i++)
         {
             var slot = Hash("slot", Convert.ToHexString(group), i.ToString(CultureInfo.InvariantCulture));
-            if (await store.TryAddAsync(group, slot, [1], expiresAt, count, ct).ConfigureAwait(false)) return slot;
+            if (await store.TryAddAsync(group, slot, [1], expiresAt, count, CancellationToken.None).ConfigureAwait(false)) return slot;
         }
         return null;
     }

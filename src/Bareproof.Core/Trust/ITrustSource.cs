@@ -20,9 +20,12 @@ public sealed class StaticTrustSource : ITrustSource
 {
     private readonly TrustSnapshot _snapshot;
 
+    /// <exception cref="ArgumentException">Two issuers share a key.</exception>
+    /// <exception cref="FormatException">An issuer's certificate is not allowed.</exception>
     public StaticTrustSource(TrustSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (TrustList.ShareKey(snapshot.Issuers)) throw new ArgumentException("Two issuers share a key.", nameof(snapshot));
         _snapshot = snapshot;
     }
 

@@ -190,7 +190,8 @@ app.MapBareproofVerifier()
 // proofs is an injected BrowserProofs
 app.MapPost(&quot;/age-check/start&quot;, async (HttpContext http) =&gt;
     (await proofs.StartAsync(
-        http, policy, ProofFlow.SameDevice)).Link);
+        http, policy, ProofFlow.SameDevice)).Link)
+    .RequireRateLimiting(&quot;visitors&quot;);
 
 app.MapPost(&quot;/age-check/finish&quot;,
     async (HttpContext http, string code) =&gt;
@@ -217,11 +218,13 @@ await fetch(&quot;/age-check/finish?code=&quot; + code,
 <h3>Making a key</h3>
 <p>Do this once, on a trusted computer. Put the seed in your secret store. The certificate is public.</p><h3>Changing keys</h3>
 <p>Publish the new certificate ahead of time, starting on a later Monday. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
+<p>To stop using a secret, replace it or delete it. Servers notice within about 10 minutes. If the secret store is only unreachable, they keep the last value for up to 24 hours. If .NET configuration loads your secrets, turn on its reload setting, or a change needs a restart.</p>
 <h3>More than one server</h3>
 <p>One-time use only works if every server sees the same storage. Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again. The store checks this and stops if it's wrong.</p>
+<p>A normal connection is enough. It needs permission to run scripts and <code>INFO</code>, but no admin rights.</p>
 <p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>
 <h3>Health and rate limits</h3>
-<p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage all work now. Add a rate limit to the wallet addresses, because anyone can call them.</p>
+<p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage all work now. Add a rate limit to the wallet addresses <strong>and to your own page that starts a proof</strong>, because anyone can call them. Without one, someone could fill your storage and stop proofs for everyone.</p>
 <h3>Logging</h3>
 <p>The libraries never log codes, tokens, attributes, keys or credentials.</p>
 </div>

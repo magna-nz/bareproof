@@ -58,6 +58,8 @@ MSO = { "version": "1.0", "digestAlgorithm": "SHA-256", "docType": tstr,
         "validityInfo": { "signed": 0(tstr), "validFrom": 0(tstr), "validUntil": 0(tstr) } }
 ```
 
+`random` **must** be new for every credential. A wallet refuses a batch that repeats one, because sites could then link the user's visits by themselves.
+
 Dates are tag 0 text such as `2026-12-21T00:00:00Z`, with no fractions.
 
 Signed bytes: `["Signature1", protected bstr, h'', payload]`.
@@ -174,7 +176,9 @@ The issuer **must** check: the signature; `htm`; `htu` equal to the endpoint URL
 Form fields: `grant_type`, `pre-authorized_code`, `tx_code`, `refresh_token` and `authorization_details`. Ignore others, such as `client_id`, `resource` and `redirect_uri`, but reject repeated fields. Accept any `charset` on the content type. Multipaz may send the content type twice, so accept identical repeats.
 
 - The code lasts 5 minutes and **must** work once.
-- `tx_code` is on by default. It **must** stop working after 3 wrong attempts, including parallel ones.
+- `tx_code` is on by default. It **must** stop working after 3 wrong attempts, including parallel ones. It is checked before the DPoP proof is marked as used.
+- Each code, access token and refresh token allows 20 requests in about 10 minutes, then 429 `temporarily_unavailable`. Every request leaves a mark in the store, so without a limit one holder could fill it.
+- Marks for DPoP proofs and nonces **must** be kept 5 minutes longer than the thing itself works, because the store's clock may be ahead of the server's.
 
 ```json
 {"access_token":"...","token_type":"DPoP","expires_in":600,
@@ -191,7 +195,7 @@ With refills on, the token reply also has `refresh_token`. The wallet later send
 - On **every** refill the issuer **must** ask the app for the user's current attributes and evaluate the rule again. If the user is gone or the rule is no longer true, reply `invalid_grant` and delete the token. This is how one person's access is ended: they get no more credentials, and the ones they hold expire.
 - The app can also stop a user at once with `StopUserAsync`. It **must** also beat a request that is half done. A request therefore saves the tokens it will hand out **before** it uses up, or looks again at, the grant that allows them. Stopping deletes offers, then refresh tokens, then access tokens.
 - The app should change its own user records before it stops a user, so that they cannot start again with a new offer.
-- A user gets at most 10 batches of each fact in a UTC day by default, to limit reselling. After that, reply 429 `temporarily_unavailable`. Refused and failed requests do not count.
+- A user gets at most 10 batches of each fact in a UTC day by default, to limit reselling. After that, reply 429 `temporarily_unavailable`. Refused and failed requests do not count, even if the wallet hangs up. If the store itself fails half way, one may be lost.
 - A user has at most 10 open offers, 20 access tokens and 50 refresh tokens. The oldest goes first.
 - Wallets refill at a random time while they still have credentials left, not straight after using one. Otherwise the timing tells the issuer when the user visits sites.
 
@@ -303,7 +307,7 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 The result never includes the device key, certificate, dates or any other identifier.
 
 ### The wallet must check before asking the user
-The JWT signature against its `x5c` certificate; `client_id` in the link, JWT and certificate; `response_uri` is HTTPS with the same host as `client_id`; `request_uri` is HTTPS; `aud`; `exp`; and exactly one claim in each entry. It follows no redirects.
+The JWT signature against its `x5c` certificate; `client_id` in the link, JWT and certificate; `response_uri` is HTTPS with the same host as `client_id`; `request_uri` is HTTPS; `aud`; `exp`; exactly one claim in each entry; and no entry or fact twice in one group, which would use up extra credentials. It refuses a request with `transaction_data`. It follows no redirects.
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
@@ -378,11 +382,11 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 
 - **Signing keys** come from an `IKeyRing`, read again regularly, so keys rotate without a restart. Publish a new certificate, starting on a later Monday, at least a day ahead. The switch is then automatic. Keep old ones published until their credentials expire.
 - **Best:** a key service that signs without releasing the key, such as AWS KMS. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
-- Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down. A seed of the wrong size stops signing until it is removed.
+- Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down or the value is damaged. If the store says that the secret no longer exists (`IsMissing`), it is dropped at that refresh. A seed of the wrong size stops signing until it is removed.
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
-  - Redis **must** have the `noeviction` policy, or used marks could vanish under memory pressure. The store checks this on first use and every 5 minutes, and refuses to work otherwise. When Redis is full, new entries fail but existing ones can still be used up.
+  - Redis **must** have the `noeviction` policy, or used marks could vanish under memory pressure. The store checks this on first use and every 5 minutes, and refuses to work otherwise. It needs permission to run scripts and `INFO`, but no admin rights. When Redis is full, new entries fail but existing ones can still be used up.
   - A failover to a replica that is a moment behind could forget the last few marks. Turn on persistence, and prefer a service that waits for its replica.
   - All keys share one hash tag, so a cluster keeps them on one node.
   - Stored values include user IDs and the private keys of answers still on their way. Use TLS and a password.
@@ -403,7 +407,8 @@ A JWT with `typ` `bareproof-trust-list+jwt`, signed by a pinned ML-DSA-65 key:
 ```
 
 - A reader **must** check the signature, `iss`, `exp`, that `iat` is at most 5 minutes ahead, and that `sequence` (from 0) never goes down. Two different lists may not share a sequence.
-- It **must** refuse the whole list if any entry is bad: an issuer ID that is not a plain HTTPS address, no certificate, no fact, anything repeated, two issuers sharing a certificate, or an unknown EU age fact.
+- It **must** refuse the whole list if any entry is bad: an issuer ID that is not a plain HTTPS address, no certificate, no fact, anything repeated, two issuers sharing a key (even in different certificates), or any name under `eu.europa.ec.av` that is not a known EU age fact.
+- Sharing a key matters because no signature covers the certificate in a credential. A holder could swap one issuer's certificate for the other's.
 - If a new list cannot be fetched, the old one is used until its `exp`, and then **nothing is trusted**.
 - Removing an issuer takes effect at the next refresh, one hour by default.
 - Everyone gets the same list, so an issuer cannot show one user a special certificate without it being public.
@@ -628,7 +633,11 @@ namespace Bareproof.Core.Jose
 
 namespace Bareproof.Core.Keys
 {
-    public sealed class SecretUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+    public sealed class SecretUnavailableException(string message, Exception? inner = null) : Exception(message, inner)
+    {
+        /// <summary>The store answered, and has no such secret. A cached copy is dropped.</summary>
+        public bool IsMissing { get; init; }
+    }
 
     /// <summary>Reads named secrets from a secret store. Never log what it returns.</summary>
     public interface ISecretSource
@@ -1015,8 +1024,9 @@ namespace Bareproof.Redis
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
-- Health replies name only the exception's type.
-- Once a wallet's answer is used up, the verifier records the result even if the wallet disconnects.
+- Health replies name only the exception's type. An issuer is ready only if its certificate outlasts a credential issued now.
+- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for up to 4 minutes.
+- From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.
 
 ## 14. Multipaz notes for the harness
 

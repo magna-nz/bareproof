@@ -235,7 +235,15 @@ public class TrustListTests
 
     [Fact]
     public Task Refuses_one_certificate_under_two_issuers() =>
-        AssertRefused("share a certificate", c => c["issuers"]![1]!["certificates"]!.AsArray().Add(Convert.ToBase64String(TestTrust.NextCertificate)));
+        AssertRefused("share a key", c => c["issuers"]![1]!["certificates"]!.AsArray().Add(Convert.ToBase64String(TestTrust.NextCertificate)));
+
+    /// <summary>The certificate is not signed over, so a holder could swap one issuer's for the other's.</summary>
+    [Fact]
+    public async Task Refuses_one_key_under_two_issuers_even_with_different_certificates()
+    {
+        var other = await Certificates.CreateIssuerAsync(Issuer, "Someone else", NotBefore.AddDays(70), NotAfter);
+        await AssertRefused("share a key", c => c["issuers"]![1]!["certificates"]!.AsArray().Add(Convert.ToBase64String(other)));
+    }
 
     [Theory]
     [InlineData("doctype", null)]
@@ -276,6 +284,22 @@ public class TrustListTests
         var jwt = await TestTrust.Sign(claims);
         if (allowed) Read(jwt);
         else Assert.Contains("EU age", Refused(jwt).Message);
+    }
+
+    [Theory]
+    [InlineData("eu.europa.ec.av", "x", "anything")]
+    [InlineData("eu.europa.ec.av.2", "eu.europa.ec.av.2", "age_over_18")]
+    [InlineData("x.y", "eu.europa.ec.av.1", "age_over_18")]
+    [InlineData("x.y", "eu.europa.ec.av", "age_over_18")]
+    public Task Names_kept_for_the_EU_are_refused(string docType, string ns, string element) => AssertRefused("EU age", c =>
+        c["issuers"]![1]!["facts"]![0] = new JsonObject { ["doctype"] = docType, ["namespace"] = ns, ["element"] = element });
+
+    [Fact]
+    public async Task A_name_that_only_looks_like_the_EU_one_is_fine()
+    {
+        var claims = TestTrust.Claims();
+        claims["issuers"]![1]!["facts"]![0] = new JsonObject { ["doctype"] = "eu.europa.ec.avx.1", ["namespace"] = "eu.europa.ec.avx.1", ["element"] = "a" };
+        Read(await TestTrust.Sign(claims));
     }
 
     [Fact]
@@ -345,6 +369,15 @@ public class TrustListTests
         var snapshot = Read(await TestTrust.Create()).Snapshot;
         Assert.Throws<NotSupportedException>(() => ((IList<TrustedIssuer>)snapshot.Issuers).Clear());
         Assert.Throws<NotSupportedException>(() => ((ICollection<MdocClaim>)snapshot.Issuers[0].AllowedClaims).Add(new("a", "b", "c")));
+    }
+
+    [Fact]
+    public async Task A_static_source_refuses_one_key_under_two_issuers()
+    {
+        var other = await Certificates.CreateIssuerAsync(Issuer, "Someone else", NotBefore.AddDays(70), NotAfter);
+        TrustedIssuer With(string id, params byte[][] certificates) => new(new IssuerDescription(id, 2, certificates), new HashSet<MdocClaim> { MdocClaim.AgeOver18 });
+        _ = new StaticTrustSource(new TrustSnapshot([With("https://a.example", IssuerCertificate, other)], []));
+        Assert.Throws<ArgumentException>(() => new StaticTrustSource(new TrustSnapshot([With("https://a.example", IssuerCertificate), With("https://b.example", other)], [])));
     }
 
     [Fact]

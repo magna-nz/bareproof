@@ -243,8 +243,8 @@ public class ProtocolTests
 
     [Theory]
     [InlineData(1, false)]
-    [InlineData(2, false)]
-    [InlineData(3, true)] // The answer is used up by now, so the user would have to start again.
+    [InlineData(2, true)] // The answer may be used up from here on, so the user would have to start again.
+    [InlineData(3, true)]
     [InlineData(4, true)]
     public async Task A_wallet_that_hangs_up_does_not_lose_the_users_proof(int at, bool isFinished)
     {
@@ -266,6 +266,18 @@ public class ProtocolTests
 
         if (!isFinished) Assert.Equal(200, (await _site.Verifier.ReceiveAnswerAsync(asked.AnswerId, "application/x-www-form-urlencoded", body)).Status);
         Assert.True((await _site.CompleteAsync(null)).IsValid);
+    }
+
+    [Fact]
+    public async Task A_browser_that_hangs_up_does_not_lose_the_result()
+    {
+        var asked = await _site.AskAsync();
+        var code = Asked.Code(await asked.SendAsync(await asked.ProveAsync()));
+        using var caller = new CancellationTokenSource();
+        _site.Store.Reset();
+        _site.Store.HonoursCancel = true;
+        _site.Store.Before = call => call == 2 ? caller.CancelAsync() : Task.CompletedTask;
+        Assert.True((await _site.Verifier.CompleteAsync(Site.Session, Site.Over18, code, caller.Token)).IsValid);
     }
 
     /// <summary>The new request comes before each store call of the old answer in turn.</summary>

@@ -33,7 +33,7 @@ public static class VerifierHosting
 
     /// <summary>
     /// Maps the two addresses that wallets use, taken from <see cref="OpenIdVerifierOptions.RequestUriBase"/> and
-    /// <see cref="OpenIdVerifierOptions.ResponseUriBase"/>. They must be public and served over HTTPS. Add a rate limit to what it returns.
+    /// <see cref="OpenIdVerifierOptions.ResponseUriBase"/>. They must be public and served over HTTPS. Add a rate limit to what it returns, and to your page that starts a proof.
     /// </summary>
     /// <exception cref="ArgumentException">An option is not allowed.</exception>
     public static IEndpointConventionBuilder MapBareproofVerifier(this IEndpointRouteBuilder endpoints)

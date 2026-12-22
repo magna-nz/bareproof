@@ -105,13 +105,14 @@ public static class Certificates
         }
 
         var keyUsage = extensions.GetExtension(X509Extensions.KeyUsage);
-        Require(keyUsage is not null && DerBitString.GetInstance(keyUsage.GetParsedValue()).GetBytes() is [DigitalSignatureOnly], "key usage must be digitalSignature only");
+        Require(keyUsage is not null && keyUsage.Value.GetOctets() is [0x03, 0x02, 0x07, DigitalSignatureOnly], "key usage must be digitalSignature only");
 
         var constraints = extensions.GetExtension(X509Extensions.BasicConstraints);
-        Require(constraints is not null && !BasicConstraints.GetInstance(constraints.GetParsedValue()).IsCA(), "must not be a CA");
+        Require(constraints is not null && constraints.Value.GetOctets() is [0x30, 0x00], "must not be a CA"); // DER leaves out the default, "no".
 
         var alternativeName = extensions.GetExtension(X509Extensions.SubjectAlternativeName);
         if (alternativeName is null) return null;
+        Require(alternativeName.GetParsedValue().GetDerEncoded().AsSpan().SequenceEqual(alternativeName.Value.GetOctets()), "not DER");
         var names = GeneralNames.GetInstance(alternativeName.GetParsedValue()).GetNames();
         Require(names is [{ TagNo: GeneralName.DnsName }], "must have exactly one host");
         var host = DerIA5String.GetInstance(names[0].Name).GetString();
@@ -122,7 +123,7 @@ public static class Certificates
     private static bool IsMlDsa65(AlgorithmIdentifier algorithm) =>
         algorithm.Algorithm.Equals(NistObjectIdentifiers.id_ml_dsa_65) && algorithm.Parameters is null;
 
-    internal static bool IsHost(string? host) => Uri.CheckHostName(host) == UriHostNameType.Dns;
+    internal static bool IsHost(string? host) => Uri.CheckHostName(host) == UriHostNameType.Dns && !host!.EndsWith('.');
 
     private static void Require(bool condition, string problem)
     {

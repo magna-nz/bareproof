@@ -68,7 +68,9 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         return found[1]
         """;
 
-    private readonly IConnectionMultiplexer _redis;
+    // In a script, because the client allows INFO itself only on connections with admin rights. The key picks the server in a cluster.
+    private const string ReadMemoryInfo = "return redis.call('INFO', 'memory')";
+
     private readonly IDatabase _database;
     private readonly bool _skipEvictionCheck;
     private readonly TimeProvider _clock;
@@ -86,7 +88,7 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         ArgumentNullException.ThrowIfNull(redis);
         options ??= new();
         if (options.KeyPrefix is null || !AllowedPrefix().IsMatch(options.KeyPrefix)) throw new ArgumentException("The key prefix is not allowed.", nameof(options));
-        (_redis, _database, _skipEvictionCheck, _clock) = (redis, redis.GetDatabase(), options.SkipEvictionCheck, clock);
+        (_database, _skipEvictionCheck, _clock) = (redis.GetDatabase(), options.SkipEvictionCheck, clock);
         var tag = $"{{{options.KeyPrefix}}}";
         (_entries, _owners, _marks) = ($"{tag}:e:", $"{tag}:o:", $"{tag}:m:");
     }
@@ -143,10 +145,17 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         var now = _clock.GetUtcNow().Ticks;
         if (Volatile.Read(ref _policyCheckedAt) is var checkedAt && checkedAt != long.MinValue && now - checkedAt < PolicyCheckedFor.Ticks) return;
 
-        var endpoint = await _database.IdentifyEndpointAsync(_marks, CommandFlags.DemandMaster).WaitAsync(ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("Redis has no server for Bareproof's keys.");
-        var memory = await _redis.GetServer(endpoint).InfoAsync("memory").WaitAsync(ct).ConfigureAwait(false);
-        var policy = memory.SelectMany(section => section).FirstOrDefault(line => line.Key == "maxmemory_policy").Value;
+        RedisResult memory;
+        try
+        {
+            memory = await _database.ScriptEvaluateAsync(ReadMemoryInfo, [_marks], flags: CommandFlags.DemandMaster).WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (RedisServerException e)
+        {
+            throw new InvalidOperationException("Redis does not let Bareproof read its maxmemory-policy. Allow the INFO command, or check that it is noeviction and set SkipEvictionCheck.", e);
+        }
+        const string field = "maxmemory_policy:";
+        var policy = ((string?)memory)?.Split('\n').FirstOrDefault(line => line.StartsWith(field, StringComparison.Ordinal))?[field.Length..].Trim();
         if (policy != "noeviction")
             throw new InvalidOperationException(policy is null
                 ? "Redis does not say what its maxmemory-policy is. Check that it is noeviction, then set SkipEvictionCheck."

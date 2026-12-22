@@ -87,8 +87,7 @@ public static class TrustList
 
         var issuers = Items(claims, "issuers").Select(ReadIssuer).ToArray();
         RequireDistinct(issuers.Select(i => i.Issuer.IssuerId), "an issuer is listed twice");
-        // Otherwise a credential could count as either issuer's, with the facts of both.
-        RequireDistinct(issuers.SelectMany(i => i.Issuer.Certificates).Select(Convert.ToHexString), "two issuers share a certificate");
+        Require(!ShareKey(issuers), "two issuers share a key");
 
         var attesters = claims.TryGetProperty("wallet_attesters", out _) ? Items(claims, "wallet_attesters").Select(ReadAttester).ToArray() : [];
         RequireDistinct(attesters.Select(a => Convert.ToHexString(a.PublicKey)), "a wallet maker's key is listed twice");
@@ -126,7 +125,8 @@ public static class TrustList
     private static MdocClaim ReadFact(JsonElement json)
     {
         var fact = new MdocClaim(Text(json, "doctype"), Text(json, "namespace"), Text(json, "element"));
-        if (fact.DocType == EuAgeType) Require(fact.Namespace == EuAgeType && IsEuAge(fact.Element), "it has an unknown EU age fact");
+        if (Rules.Fact.IsKeptForEuAge(fact.DocType) || Rules.Fact.IsKeptForEuAge(fact.Namespace))
+            Require(fact.DocType == EuAgeType && fact.Namespace == EuAgeType && IsEuAge(fact.Element), "it has an unknown EU age fact");
         return fact;
     }
 
@@ -135,6 +135,16 @@ public static class TrustList
         var name = Text(json, "name", allowSpaces: true);
         Require(json.TryGetProperty("jwk", out var jwk), "a wallet maker has no key");
         return new WalletAttester(name, Jwk.ToPublicKey(jwk));
+    }
+
+    /// <summary>
+    /// If two did, a holder could swap one's certificate for the other's, which no signature covers, and the credential would count
+    /// as either issuer's. One issuer may use a key again in a new certificate.
+    /// </summary>
+    internal static bool ShareKey(IEnumerable<TrustedIssuer> issuers)
+    {
+        var keys = issuers.SelectMany(i => i.Issuer.Certificates.Select(c => Convert.ToHexString(Crypto.Certificates.Read(c).PublicKey)).Distinct()).ToArray();
+        return keys.Distinct().Count() != keys.Length;
     }
 
     /// <summary>Section 6, with no path. Only the usual spelling, so that one issuer cannot appear under two names.</summary>

@@ -330,6 +330,7 @@ public class NonceTests
         var nonce = Base64Url.Decode(await wallet.NonceAsync());
         for (var i = 0; i < nonce.Length; i++)
         {
+            if (i % 15 == 14) wallet = await Wallet.ReadyAsync(_world); // One token allows 20 requests.
             byte[] changed = [.. nonce];
             changed[i] ^= 1;
             await SendAsync(wallet, Base64Url.Encode(changed), false);

@@ -115,9 +115,11 @@ public sealed class OpenIdVerifier
             var request = SavedRequest.Read(bytes);
             if (ReadAnswer(request, body.Span) is not { } answer) return Error(400, "invalid_request");
 
+            // From here on the answer may be used up, so finish even if the wallet hangs up.
+            ct.ThrowIfCancellationRequested();
+            ct = CancellationToken.None;
             // Only one answer gets past this line, and it is used up whatever it proves.
             if (await _store.TakeAsync(answerKey, ct).ConfigureAwait(false) is null) return Error(400, "invalid_request");
-            ct = CancellationToken.None; // The answer is used up, so finish even if the wallet hangs up.
             await _store.TakeAsync(Convert.FromHexString(request.RequestKey), ct).ConfigureAwait(false);
 
             var result = answer.IsError
@@ -153,8 +155,9 @@ public sealed class OpenIdVerifier
         if (!session.Policy.Equals(required)) return NotAnswered;
         if (session.Flow == ProofFlow.SameDevice != responseCode is not null) return NotAnswered;
 
-        // The code is part of the key, so a wrong one finds nothing.
-        return await _store.TakeAsync(ResultKey(session.RequestId, responseCode), ct).ConfigureAwait(false) is { } result ? SavedResult.Read(result) : NotAnswered;
+        // The code is part of the key, so a wrong one finds nothing. Not cancelled half way, because the result can be read only once.
+        ct.ThrowIfCancellationRequested();
+        return await _store.TakeAsync(ResultKey(session.RequestId, responseCode), CancellationToken.None).ConfigureAwait(false) is { } result ? SavedResult.Read(result) : NotAnswered;
     }
 
     private sealed record Answer(bool IsError, JsonElement? VpToken);

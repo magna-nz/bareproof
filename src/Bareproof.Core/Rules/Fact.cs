@@ -48,12 +48,14 @@ public sealed class Fact
         if (version is < 1 or > 9999) throw new ArgumentOutOfRangeException(nameof(version), "The version is 1 to 9999.");
         if (!IsDocType(docType))
             throw new ArgumentException("The document type is 3 to 100 characters, like example.city.facts.1.", nameof(docType));
-        if (docType == EuAgeProofs || docType.StartsWith(EuAgeProofs + ".", StringComparison.Ordinal))
+        if (IsKeptForEuAge(docType))
             throw new ArgumentException("EU age proofs cannot be redefined. Use Fact.AgeAtLeast.", nameof(docType));
         if (!IsPrintable(name)) throw new ArgumentException("The name is 1 to 64 printable characters.", nameof(name));
 
         return new(string.Create(CultureInfo.InvariantCulture, $"{id}_v{version}"), docType, name, rule);
     }
+
+    internal static bool IsKeptForEuAge(string name) => name == EuAgeProofs || name.StartsWith(EuAgeProofs + ".", StringComparison.Ordinal);
 
     private static bool IsDocType(string text)
     {

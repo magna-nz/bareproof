@@ -8,13 +8,13 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 |---|---|---|
 | Specification | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 445 tests, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 943 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Done | 250 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 155 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
-| Test wallet | Done | 130 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Issuer (OpenID4VCI) | Done | 257 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
+| Verifier (OpenID4VP) | Done | 156 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
+| Test wallet | Done | 134 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 26 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -24,7 +24,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Approved-wallet check | Not started | |
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
-| Independent review | Not started | |
+| Independent review | First round done, by two separate AI reviewers | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs |
+| Review by outside security experts | Not started | Needed before real identities |
 | Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux, Windows and macOS |
 | Android and iPhone runs | Not started | |
 
@@ -37,3 +38,4 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 - **2026-12-23:** Test wallet finished. The whole flow works in .NET, from issuer to wallet to site.
 - **2026-12-23:** The published Multipaz wallet collected credentials from our issuer and proved facts to our site. It worked without changing either library.
 - **2026-12-23:** Web hosting, Redis storage and whole-system attack tests finished. The first prototype was removed, because everything it did now exists on the standard formats.
+- **2026-12-23:** Two separate AI reviewers checked all the code. The main fixes: the Redis store no longer needs admin rights, one link or token can no longer fill the storage, and a deleted secret stops being used within minutes.

@@ -35,6 +35,8 @@ public class CertificateTests
 
         public void AddNames(params GeneralName[] names) => Extensions.Add((X509Extensions.SubjectAlternativeName, false, new DerSequence(names)));
 
+        private static DerOctetString Octets(Asn1Encodable value) => value is Loose loose ? new(loose.Bytes) : new(value);
+
         public byte[] Build()
         {
             var body = new Asn1EncodableVector();
@@ -45,8 +47,8 @@ public class CertificateTests
             {
                 // Built by hand, because the library refuses to write a repeated extension.
                 var list = Extensions.Select(e => e.Critical
-                    ? new DerSequence(e.Oid, DerBoolean.True, new DerOctetString(e.Value))
-                    : new DerSequence(e.Oid, new DerOctetString(e.Value)));
+                    ? new DerSequence(e.Oid, DerBoolean.True, Octets(e.Value))
+                    : new DerSequence(e.Oid, Octets(e.Value)));
                 body.Add(new DerTaggedObject(true, 3, new DerSequence(list.ToArray<Asn1Encodable>())));
             }
             var signedPart = new DerSequence(body);
@@ -112,6 +114,7 @@ public class CertificateTests
     [InlineData("")]
     [InlineData("https://shop.example")]
     [InlineData("shop.example/path")]
+    [InlineData("shop.example.")]
     [InlineData("shop.example:443")]
     [InlineData("*.shop.example")]
     [InlineData("shop example")]
@@ -178,6 +181,18 @@ public class CertificateTests
     [Fact] public void An_authority() => AssertRefused("CA", b => b.Replace(X509Extensions.BasicConstraints, new BasicConstraints(true)));
     [Fact] public void Unknown_critical_extension() => AssertRefused("critical", b => b.Extensions.Add((new DerObjectIdentifier("1.2.3.4"), true, DerNull.Instance)));
     [Fact] public void Repeated_extension() => AssertRefused("", b => b.Extensions.Add(b.Extensions[1]));
+    [Fact] public void Constraints_that_spell_out_the_default() => AssertRefused("CA", b => b.Replace(X509Extensions.BasicConstraints, new DerSequence(DerBoolean.False)));
+    [Fact] public void Constraints_with_a_path_length() => AssertRefused("CA", b => b.Replace(X509Extensions.BasicConstraints, new DerSequence(DerInteger.ValueOf(0))));
+    [Fact] public void Key_usage_with_a_spare_byte() => AssertRefused("key usage", b => b.Replace(X509Extensions.KeyUsage, new DerBitString([0x80, 0], 7)));
+    [Fact] public void Host_in_a_loose_encoding() => AssertRefused("not DER", b => b.Extensions.Add((X509Extensions.SubjectAlternativeName, false, new Loose([0x30, 0x80, 0x82, 12, .. "shop.example"u8, 0, 0]))));
+
+    /// <summary>Goes into the certificate exactly as given.</summary>
+    private sealed class Loose(byte[] bytes) : Asn1Encodable
+    {
+        public byte[] Bytes => bytes;
+        public override Asn1Object ToAsn1Object() => Asn1Object.FromByteArray(bytes);
+    }
+
     [Fact] public void Two_hosts() => AssertRefused("exactly one host", b => b.AddNames(new(GeneralName.DnsName, "a.example"), new(GeneralName.DnsName, "b.example")));
     [Fact] public void Host_and_email() => AssertRefused("exactly one host", b => b.AddNames(new(GeneralName.DnsName, "a.example"), new(GeneralName.Rfc822Name, "a@b.example")));
     [Fact] public void Address_and_not_a_host() => AssertRefused("exactly one host", b => b.AddNames(new GeneralName(GeneralName.IPAddress, "127.0.0.1")));

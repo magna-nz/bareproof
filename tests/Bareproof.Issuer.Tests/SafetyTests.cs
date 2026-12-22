@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Bareproof.Core;
+using Bareproof.Core.Crypto;
 using Bareproof.Core.Jose;
 using Bareproof.Issuer.OpenId;
 using Bareproof.Issuer.Tests.Support;
@@ -174,6 +175,106 @@ public class SafetyTests
         Assert.Empty(_world.Refusals);
     }
 
+    /// <summary>The wallet hangs up three times, at each store call in turn, and one later each time because an attempt may still be taken. That may cost it a token, but never one of the user's few attempts or batches.</summary>
+    [Theory]
+    [InlineData("code", WhenCancelled.Stop_before_the_work)]
+    [InlineData("code", WhenCancelled.Do_the_work_and_lose_the_reply)]
+    [InlineData("credential", WhenCancelled.Stop_before_the_work)]
+    [InlineData("credential", WhenCancelled.Do_the_work_and_lose_the_reply)]
+    public async Task Hanging_up_never_counts_against_the_user(string flow, WhenCancelled when)
+    {
+        _world.Options = _world.Options with { MaxBatchesPerDay = 1 };
+        var (_, count) = await CountCallsAsync(flow);
+        for (var at = 1; at <= count; at++)
+        {
+            _world.Clock.Now += TimeSpan.FromDays(1);
+            var wallet = flow == "code" ? new Wallet(_world) : await Wallet.ReadyAsync(_world);
+            var offer = await wallet.OfferAsync();
+            var body = Encoding.UTF8.GetBytes((await wallet.BodyAsync()).ToJsonString());
+            for (var i = 0; i < 3; i++)
+            {
+                using var caller = new CancellationTokenSource();
+                _world.Store.Reset();
+                _world.Store.WhenCancelled = when;
+                _world.Store.Before = call => call == at + i ? caller.CancelAsync() : Task.CompletedTask;
+                try
+                {
+                    if (flow == "code") await _world.Issuer.TokenAsync(Wallet.FormType, Wallet.Encode(Wallet.CodeForm(offer)), [await wallet.TokenDpop().SignAsync(wallet.DpopKey)], caller.Token);
+                    else await _world.Issuer.CredentialAsync("application/json", body, [$"DPoP {wallet.AccessToken}"], [await wallet.CredentialDpop().SignAsync(wallet.DpopKey)], caller.Token);
+                }
+                catch (OperationCanceledException) { }
+            }
+            _world.Store.Reset();
+            if (flow == "code")
+            {
+                await wallet.RedeemAsync(offer); // The offer itself may be gone by now.
+                Assert.DoesNotContain(_world.Refusals, r => r.Detail.Contains("too many"));
+            }
+            else if (!_world.Refusals.Any(r => r.Detail.StartsWith("The token was used", StringComparison.Ordinal)))
+            {
+                (await (await Wallet.ReadyAsync(_world)).SendCredentialAsync()).AssertOk();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_store_with_a_faster_clock_does_not_let_a_proof_or_nonce_be_used_twice()
+    {
+        _world.StoreIsAhead = TimeSpan.FromSeconds(30);
+        var wallet = await Wallet.ReadyAsync(_world);
+        var (token, dpop, nonce) = (new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = wallet.RefreshToken! }, wallet.TokenDpop(), await wallet.NonceAsync());
+        _world.Clock.Now += TimeSpan.FromSeconds(290);
+        (await wallet.SendTokenAsync(token, dpop)).AssertOk();
+        (await wallet.SendTokenAsync(token, dpop)).AssertError("invalid_dpop_proof");
+
+        for (var i = 0; i < 2; i++)
+        {
+            wallet = await Wallet.ReadyAsync(_world);
+            var reply = await wallet.SendCredentialAsync(Wallet.BodyFor([await wallet.Proof(nonce).SignAsync(Wallet.NewKey())]));
+            if (i == 0) reply.AssertOk();
+            else reply.AssertError("invalid_nonce");
+        }
+    }
+
+    [Fact]
+    public async Task One_link_or_token_cannot_fill_the_store()
+    {
+        var wallet = new Wallet(_world);
+        var offer = await wallet.OfferAsync();
+        var wrong = Wallet.CodeForm(offer);
+        wrong["tx_code"] = "no";
+        for (var i = 0; i < 30; i++) Assert.Equal(400, (await wallet.SendTokenAsync(wrong)).Status);
+        Assert.Equal(0, _world.Store.Marks); // Someone who does not know the code cannot store anything.
+
+        wallet = await Wallet.ReadyAsync(_world);
+        foreach (var send in new Func<Task<ProtocolReply>>[] { () => wallet.RefillAsync(), () => wallet.SendCredentialAsync([]) })
+        {
+            var before = _world.Store.Marks;
+            for (var i = 0; i < 20; i++) Assert.NotEqual(429, (await send()).Status);
+            for (var i = 0; i < 5; i++) (await send()).AssertError("temporarily_unavailable", 429);
+            Assert.Equal(before + 20, _world.Store.Marks);
+        }
+        _world.Clock.Now += TimeSpan.FromMinutes(11);
+        (await wallet.RefillAsync()).AssertOk();
+    }
+
+    [Fact]
+    public async Task The_health_check_fails_when_nothing_can_be_issued()
+    {
+        await _world.Issuer.CheckReadyAsync();
+        async Task FailsAsync() => await Assert.ThrowsAnyAsync<Exception>(() => _world.Issuer.CheckReadyAsync());
+
+        var site = await Certificates.CreateSiteAsync(World.IssuerKey, "shop.example", World.Monday, World.Monday.AddYears(1));
+        var good = _world.Keys;
+        _world.Keys = new([new CertifiedKey(World.IssuerKey, site)], []);
+        await FailsAsync();
+        _world.Keys = good;
+        _world.Clock.Now = World.Monday.AddYears(1).AddDays(-8); // Still valid, but new credentials would outlive it.
+        await FailsAsync();
+        _world.Clock.Now = World.Monday.AddYears(1).AddDays(8);
+        await FailsAsync();
+    }
+
     [Fact]
     public async Task A_failing_log_does_not_change_the_reply()
     {
@@ -248,6 +349,7 @@ public class SafetyTests
         var wallet = await Wallet.ReadyAsync(_world);
         for (var i = 0; i < 500; i++)
         {
+            if (i % 100 == 99) wallet = await Wallet.ReadyAsync(_world); // One token allows 20 requests.
             var body = new byte[random.Next(200)];
             random.NextBytes(body);
             var text = Encoding.Latin1.GetString(body);

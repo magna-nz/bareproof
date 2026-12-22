@@ -292,9 +292,28 @@ public class SecretSourceTests
         }
 
         await First();
-        _inner.Give();
+        _inner.Give(Seed(1), []);
         _clock.Now += 10 * Minute;
-        Assert.Equal(1, await First()); // It does not replace a good value.
+        Assert.Equal(1, await First()); // Damage does not replace a good value.
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_deleted_secret_is_not_used_again_once_the_store_says_so(bool byException)
+    {
+        await First();
+        if (byException) _inner.Fail(new SecretUnavailableException("Gone.") { IsMissing = true });
+        else _inner.Give();
+        _clock.Now += 10 * Minute;
+        Assert.True((await Assert.ThrowsAsync<SecretUnavailableException>(() => First())).IsMissing);
+
+        _inner.Fail(); // A later outage does not bring it back.
+        _clock.Now += 5 * Second;
+        Assert.False((await Assert.ThrowsAsync<SecretUnavailableException>(() => First())).IsMissing);
+        _inner.Give(Seed(2));
+        _clock.Now += 5 * Second;
+        Assert.Equal(2, await First());
     }
 
     [Fact]
