@@ -10,6 +10,8 @@ namespace Bareproof.Core.Tests.Rules;
 
 public class RuleJsonTests
 {
+    private const long MaxNumber = 9_007_199_254_740_991; // 2^53 - 1
+
     /// <summary>
     /// The published form. It is permanent: if this test fails, the code is wrong, not the test.
     /// The fingerprints were made with Python's json and hashlib. Node's JSON.stringify gives the same, except for
@@ -27,10 +29,10 @@ public class RuleJsonTests
             "152e89347822cc6f449765fe0f6b503458a01ea99a74e44a6bb0770148e6fc04"),
         (Rule.OneOf("city", "Wellington", "Auckland"), """{"rule":"one_of","attribute":"city","values":["Auckland","Wellington"]}""",
             "d037dad924b10d1bc2a1d43e07f0e60e705cc009a98f7cb0c272c395981afa22"),
-        (Rule.AtLeast("points", long.MinValue), """{"rule":"at_least","attribute":"points","minimum":-9223372036854775808}""",
-            "ab13b33a59f42c2cddf249449d022f803466ef3407aa2a198ba02d0470a81ad1"),
-        (Rule.AtMost("points", long.MaxValue), """{"rule":"at_most","attribute":"points","maximum":9223372036854775807}""",
-            "faac8794dcef880df7dfe9fcb004189ec9722505a21eb51d4efbfeff9904a7f5"),
+        (Rule.AtLeast("points", -MaxNumber), """{"rule":"at_least","attribute":"points","minimum":-9007199254740991}""",
+            "ffbd1977f83f0f8c3c68d4b1d84cd0bca5efaacad3fe126957f106ca29630350"),
+        (Rule.AtMost("points", MaxNumber), """{"rule":"at_most","attribute":"points","maximum":9007199254740991}""",
+            "88445e5a9544ea45f644e5e4c894b668881aeb657d227d165c5d3ad029231753"),
         (Rule.OnOrAfter("joined", DateOnly.MinValue), """{"rule":"on_or_after","attribute":"joined","date":"0001-01-01"}""",
             "8d137b94d17c96090a7fa371e369656738f3ebda1612d58a53b96df3018e4117"),
         (Rule.OnOrBefore("joined", new(2020, 2, 29)), """{"rule":"on_or_before","attribute":"joined","date":"2020-02-29"}""",
@@ -161,8 +163,8 @@ public class RuleJsonTests
     [InlineData("""{"rule":"age_at_least","attribute":"a","years":"18"}""")] [InlineData("""{"rule":"age_at_least","attribute":"a","years":18.0}""")]
     [InlineData("""{"rule":"age_at_least","attribute":"a","years":18.5}""")] [InlineData("""{"rule":"age_at_least","attribute":"a","years":1.8e1}""")]
     [InlineData("""{"rule":"at_least","attribute":"a","minimum":-0}""")] [InlineData("""{"rule":"at_least","attribute":"a","minimum":1E2}""")]
-    [InlineData("""{"rule":"at_least","attribute":"a","minimum":9223372036854775808}""")]
-    [InlineData("""{"rule":"at_most","attribute":"a","maximum":-9223372036854775809}""")]
+    [InlineData("""{"rule":"at_least","attribute":"a","minimum":9007199254740992}""")]
+    [InlineData("""{"rule":"at_most","attribute":"a","maximum":-9007199254740992}""")]
     [InlineData("""{"rule":"at_most","attribute":"a","minimum":1}""")] [InlineData("""{"rule":"at_least","attribute":"a","maximum":1}""")]
     // Dates in other forms.
     [InlineData("""{"rule":"on_or_after","attribute":"a","date":"2020-1-31"}""")] [InlineData("""{"rule":"on_or_after","attribute":"a","date":"2020-02-30"}""")]

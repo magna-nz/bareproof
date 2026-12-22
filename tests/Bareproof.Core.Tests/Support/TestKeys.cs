@@ -44,8 +44,61 @@ internal sealed class RecordingKey(ISigningKey inner) : ISigningKey
     }
 }
 
+/// <summary>A clock that moves only when told to. Timers made from it fire when it passes them.</summary>
 internal sealed class TestClock(DateTimeOffset now) : TimeProvider
 {
-    public DateTimeOffset Now { get; set; } = now;
+    private readonly Lock _lock = new();
+    private readonly List<Timer> _timers = [];
+    private DateTimeOffset _now = now;
+
+    public DateTimeOffset Now
+    {
+        get { lock (_lock) return _now; }
+        set
+        {
+            Timer[] due;
+            lock (_lock)
+            {
+                _now = value;
+                due = [.. _timers.Where(t => t.DueAt <= value)];
+                _timers.RemoveAll(due.Contains);
+            }
+            foreach (var timer in due) timer.Fire();
+        }
+    }
+
     public override DateTimeOffset GetUtcNow() => Now;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        if (period != Timeout.InfiniteTimeSpan) throw new NotSupportedException("Only one-time timers.");
+        var timer = new Timer(this, callback, state);
+        timer.Change(dueTime, period);
+        return timer;
+    }
+
+    private sealed class Timer(TestClock clock, TimerCallback callback, object? state) : ITimer
+    {
+        public DateTimeOffset DueAt { get; private set; }
+        public void Fire() => callback(state);
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (clock._lock)
+            {
+                clock._timers.Remove(this);
+                if (dueTime == Timeout.InfiniteTimeSpan) return true;
+                DueAt = clock._now + dueTime;
+                clock._timers.Add(this);
+            }
+            return true;
+        }
+
+        public void Dispose() => Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
 }

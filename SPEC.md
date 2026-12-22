@@ -105,7 +105,7 @@ Unknown fields are kept and reported in `UnknownFields`, so credentials from oth
 - **Site:** the same, plus one Subject Alternative Name `dNSName` with the site's host.
 - Trust is by **exact certificate bytes** from a list the app supplies. There is no chain building. A certificate that merely has the right name is not trusted.
 - `IssuerDescription` is what an issuer publishes. Old certificates stay listed until their last credential expires.
-- The **current** certificate is the listed one with the latest start date that is not after `weekStart(now)`. Two may not share a start date. Issuer and wallets apply the same rule, so everyone switches on the same Monday and an issuer cannot tag users by choosing between certificates.
+- The **current** certificate is the listed one with the latest start date that is not after `weekStart(now)`. Two may not share a start date, even in the future. If the current certificate has ended, there is no fallback to an older one. Issuer and wallets apply the same rule, so everyone switches on the same Monday and an issuer cannot tag users by choosing between certificates.
 - A wallet **must** accept new credentials only under the current certificate, with the same 5-minute allowance as section 2. A verifier accepts any listed one.
 - A self-signed site certificate proves nothing about who runs the site. The site's identity comes from the HTTPS `response_uri`, whose host **must** match the certificate.
 
@@ -149,6 +149,7 @@ The issuer ID is an HTTPS URL with no trailing slash, query or fragment. All URL
    "cryptographic_binding_methods_supported":["cose_key"],
    "credential_signing_alg_values_supported":[-49],
    "proof_types_supported":{"jwt":{"proof_signing_alg_values_supported":["ML-DSA-65"]}},
+   "bareproof_rule":"{\"rule\":\"age_at_least\",\"attribute\":\"birth_date\",\"years\":18}",
    "credential_metadata":{"display":[{"name":"Over 18"}],
      "claims":[{"path":["eu.europa.ec.av.1","age_over_18"]}]}}}}
 ```
@@ -268,6 +269,7 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 - To find the request before decrypting, `response_uri` ends with a random answer ID, separate from the request ID.
 - The verifier **must** accept only this `alg`, `enc` and `kid`, reject `zip`, and check that the ephemeral key is a valid P-256 point.
 - `state` inside must still match. The key's thumbprint is part of the signed transcript.
+- The wallet requires the key to have `alg` and `kid`. `use` may be missing, but otherwise must be `enc`.
 - An unencrypted `vp_token` is refused when encryption is on. An unencrypted `error` with `state` is allowed, as the standard says.
 - An app may turn encryption off. `response_mode` is then `direct_post`, without `jwks` or the `enc` list.
 
@@ -319,7 +321,7 @@ var localAdult = Fact.Define("local_adult", version: 1, docType: "example.city.f
 |---|---|
 | `AgeAtLeast(attribute, years)`, `AgeUnder(attribute, years)` | The date of birth gives that age |
 | `IsTrue`, `Equal`, `OneOf` | Exact match. Text is compared exactly, including capitals |
-| `AtLeast`, `AtMost` | A whole number is in range |
+| `AtLeast`, `AtMost` | A whole number is in range. Limits are at most 2^53 - 1 either side of zero, so browsers read them exactly |
 | `OnOrAfter`, `OnOrBefore` | A stored date compared with a fixed date |
 | `StillValid(attribute)` | A stored end date is after the credential expires |
 | `All`, `Any`, `Not` | Combinations, up to 8 levels and 64 rules |
@@ -330,13 +332,32 @@ A credential is used later than it is issued, so a rule **must** hold from the m
 - A missing attribute, or one of the wrong type, is **unknown**. So is a rule that changes during the credential's life.
 - `Not(unknown)` is unknown. `All` is false if any part is false, otherwise unknown if any is unknown. `Any` is true if any part is true, otherwise unknown if any is unknown.
 - **Only true issues a credential.** Missing data can never turn into a yes, even inside `Not`.
+- An answer that depends on where on Earth the user is counts as unknown, for ages and `StillValid`. Otherwise `Not` could turn a doubt into a yes.
+- Empty text, text over 256 characters and invalid Unicode are unknown. So is a date of birth in the future or more than 130 years ago.
 - Ages allow for time zones and leap days, always against the user: `AgeAtLeast` uses the last place on Earth to reach the date (UTC-12) and 1 March for a 29 February birthday in other years. `AgeUnder` uses the first (UTC+14) and 28 February.
 
 ### Names and changes
 - Age facts use the EU names, `age_over_01` to `age_over_99`. Any other fact needs the issuer's own document type.
 - The element name is `<id>_v<version>`, such as `local_adult_v1`. **Changing a rule needs a new version**, so an old credential can never pass under a new meaning.
-- Issuer metadata publishes each fact's rule as JSON in `bareproof_rule`, so sites can read what a yes means. Sites list the exact facts they trust from each issuer.
-- `sha256(canonical rule JSON)` is the rule's fingerprint. A site can pin it. The issuer refuses to start if two facts share a name.
+- Issuer metadata publishes each fact's rule in `bareproof_rule`, so sites can read what a yes means. It is one text value holding the canonical JSON, not nested JSON, so deep rules fit any reader. Sites list the exact facts they trust from each issuer.
+- Document types under `eu.europa.ec.av` are reserved for EU age facts.
+- The SHA-256 of that text is the rule's fingerprint. A site can pin it. The issuer refuses to start if two facts share a name.
+
+### Rules as JSON
+
+| Rule | JSON |
+|---|---|
+| `AgeAtLeast`, `AgeUnder` | `{"rule":"age_at_least","attribute":"birth_date","years":18}`, `age_under` |
+| `IsTrue` | `{"rule":"is_true","attribute":"member"}` |
+| `Equal` | `{"rule":"equal","attribute":"city","value":"Wellington"}` |
+| `OneOf` | `{"rule":"one_of","attribute":"city","values":["Auckland","Wellington"]}` |
+| `AtLeast`, `AtMost` | `{"rule":"at_least","attribute":"points","minimum":100}`, `at_most` with `maximum` |
+| `OnOrAfter`, `OnOrBefore` | `{"rule":"on_or_after","attribute":"joined","date":"2020-01-31"}`, `on_or_before` |
+| `StillValid` | `{"rule":"still_valid","attribute":"licence_ends"}` |
+| `All`, `Any` | `{"rule":"all","rules":[...]}`, `any` |
+| `Not` | `{"rule":"not","of":{...}}` |
+
+Canonical form: fields in this order, no spaces, `values` sorted by UTF-16 code unit, and text escaped as JavaScript's `JSON.stringify` does. Reading refuses unknown, missing or repeated fields.
 
 **What a site cannot do:** invent a rule the issuer never offered. If it needs "over 37", the issuer must offer that fact. Letting sites test hidden attributes directly needs zero-knowledge proofs.
 
@@ -353,6 +374,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 
 - **Signing keys** come from an `IKeyRing`, read again regularly, so keys rotate without a restart. Publish a new certificate, starting on a later Monday, at least a day ahead. The switch is then automatic. Keep old ones published until their credentials expire.
 - **Best:** a key service that signs without releasing the key, such as AWS KMS. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
+- Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down. A seed of the wrong size stops signing until it is removed.
 - **Nonce keys** also rotate: the first signs, all verify.
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. Redis is supported. It must not evict keys under memory pressure (`noeviction`), or used marks could vanish. The library checks this at startup.
 - Codes and tokens are stored only as SHA-256 hashes. Session IDs too.
@@ -371,7 +393,8 @@ A JWT with `typ` `bareproof-trust-list+jwt`, signed by a pinned ML-DSA-65 key:
  "wallet_attesters":[{"name":"Example Wallet","jwk":{"kty":"AKP","alg":"ML-DSA-65","pub":"..."}}]}
 ```
 
-- A reader **must** check the signature, `iss`, `exp` and that `sequence` never goes down.
+- A reader **must** check the signature, `iss`, `exp`, that `iat` is at most 5 minutes ahead, and that `sequence` (from 0) never goes down. Two different lists may not share a sequence.
+- It **must** refuse the whole list if any entry is bad: an issuer ID that is not a plain HTTPS address, no certificate, no fact, anything repeated, two issuers sharing a certificate, or an unknown EU age fact.
 - If a new list cannot be fetched, the old one is used until its `exp`, and then **nothing is trusted**.
 - Removing an issuer takes effect at the next refresh, one hour by default.
 - Everyone gets the same list, so an issuer cannot show one user a special certificate without it being public.
@@ -387,6 +410,7 @@ What the design cannot fix yet, and what lowers the risk:
 | **A proof from another device can be relayed** | Use the same-device flow for anything important. The site is told which it got |
 | **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
 | **IP addresses, cookies and accounts** still identify users | Outside this library |
+| **A restarted server forgets the highest trust list sequence**, so it could accept an older list that has not expired | Keep list lifetimes short, such as a week |
 | **Any wallet can collect credentials** unless wallet attestation is required | Turn on the approved-wallet check |
 
 ## 13. Public C# types
@@ -697,6 +721,7 @@ namespace Bareproof.Core.Rules
     /// <summary>What the issuer knows about one user. Never leaves the issuer.</summary>
     public sealed class UserAttributes
     {
+        /// <summary>Returns a copy with the attribute added. Use the returned value. A name may be set once.</summary>
         public UserAttributes Set(string name, string value);
         public UserAttributes Set(string name, long value);
         public UserAttributes Set(string name, bool value);
@@ -726,6 +751,8 @@ namespace Bareproof.Core.Rules
         /// <summary>True only if the rule holds at every moment from <paramref name="from"/> until <paramref name="until"/>.</summary>
         public Truth Evaluate(UserAttributes attributes, DateTimeOffset from, DateTimeOffset until);
         public System.Text.Json.Nodes.JsonObject ToJson();
+        /// <summary>The text that Fingerprint hashes. Publish exactly this.</summary>
+        public string CanonicalJson();
         /// <exception cref="FormatException">Unknown rule, wrong type, or over the limits.</exception>
         public static Rule FromJson(System.Text.Json.JsonElement json);
         /// <summary>SHA-256 of the canonical JSON.</summary>
@@ -896,4 +923,8 @@ namespace Bareproof.Testing
 - Plain HTTP is refused. Give Multipaz an `HttpClient` that trusts our test certificate or passes `https` calls to a local port. It must not follow redirects.
 - Issuer metadata is cached for 5 minutes per URL. Use a new host name for each test.
 - Present with `uriSchemePresentment` and `promptModelSilentConsent`. The default leaves unknown sites untrusted but still answers.
+- Its silent-consent mode answers sites it doesn't know, and it accepts requests with no `exp` or `aud`. Our own wallet is stricter.
+- With `batch_size` above 5 it still collects 5. **When they are used up it presents a used one again**, so an app built on it must refill in time. Such reuse lets sites link visits, but it is not a forgery.
+- It keeps a refresh token but refills only when the app asks. It handles `credential_sets` and our own document types.
+- After an `invalid_grant` on a code with `tx_code` it asks for the code again.
 - Multipaz checks the issuer signature against the certificate sent with it, but not whether that issuer is trusted. Our wallet rules are stricter.

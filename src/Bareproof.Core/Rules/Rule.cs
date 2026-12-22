@@ -129,7 +129,8 @@ public abstract class Rule
     /// </summary>
     public byte[] Fingerprint() => SHA256.HashData(Encoding.UTF8.GetBytes(CanonicalJson()));
 
-    internal string CanonicalJson()
+    /// <summary>The text that <see cref="Fingerprint"/> hashes. Publish exactly this.</summary>
+    public string CanonicalJson()
     {
         var json = new StringBuilder();
         Write(json);

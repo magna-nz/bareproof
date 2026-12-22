@@ -74,6 +74,8 @@ internal sealed class OneOfRule : AttributeRule<string>
 
 internal sealed class NumberRule(string attribute, long limit, bool atMost) : AttributeRule<long>(attribute)
 {
+    private readonly long limit = RuleLimits.RequireNumber(limit, nameof(limit));
+
     private protected override Truth Check(long value, Period period) => Is(atMost ? value <= limit : value >= limit);
 
     internal override void Write(StringBuilder json) =>

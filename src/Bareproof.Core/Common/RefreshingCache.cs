@@ -1,0 +1,81 @@
+namespace Bareproof.Core;
+
+/// <param name="RefreshAfter">When a value is due to be loaded again.</param>
+/// <param name="WaitAfter">Callers wait for a refresh if nothing has been tried for this long. Otherwise it runs in the background.</param>
+/// <param name="Timeout">For one refresh, even if the loader ignores cancellation.</param>
+internal sealed record RefreshTimes(TimeSpan RefreshAfter, TimeSpan WaitAfter, TimeSpan Timeout);
+
+/// <summary>Keeps one value fresh. However many callers ask, one refresh runs at a time, and a failed one keeps the old value.</summary>
+/// <param name="isUsable">Given the value, when its load began, and now.</param>
+internal sealed class RefreshingCache<T>(
+    Func<CancellationToken, Task<T>> load, Func<T, DateTimeOffset, DateTimeOffset, bool> isUsable, RefreshTimes times, TimeProvider clock) where T : class
+{
+    private static readonly TimeSpan RetryWithValue = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RetryWithoutValue = TimeSpan.FromSeconds(3);
+
+    private readonly Lock _lock = new();
+    private T? _value;
+    private DateTimeOffset _loadedAt;
+    private DateTimeOffset? _lastTried;
+    private Exception? _failure; // From the last attempt. Null if it worked.
+    private Task? _refresh;
+
+    /// <summary>A usable value, or why there is none. Cancelling stops only this caller's wait.</summary>
+    public async ValueTask<(T? Value, Exception? Failure)> GetAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Task refresh;
+        lock (_lock)
+        {
+            var now = clock.GetUtcNow();
+            var value = UsableValue(now);
+            if (_refresh is null && IsDue(now, value is not null)) _refresh = Task.Run(RefreshAsync, CancellationToken.None);
+
+            if (value is not null && (_refresh is null || !HasPassed(_lastTried, times.WaitAfter, now))) return (value, null);
+            if (_refresh is null) return (null, _failure); // It failed a moment ago.
+            refresh = _refresh;
+        }
+
+        await refresh.WaitAsync(ct).ConfigureAwait(false);
+        lock (_lock)
+        {
+            var value = UsableValue(clock.GetUtcNow());
+            return (value, value is null ? _failure : null);
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        var startedAt = clock.GetUtcNow(); // The value may be as old as this.
+        T? value = null;
+        Exception? failure = null;
+        try
+        {
+            using var timeout = new CancellationTokenSource(times.Timeout, clock);
+            value = await load(timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            failure = e;
+        }
+
+        lock (_lock)
+        {
+            if (value is not null) (_value, _loadedAt) = (value, startedAt);
+            _failure = failure;
+            _lastTried = clock.GetUtcNow();
+            _refresh = null;
+        }
+    }
+
+    private T? UsableValue(DateTimeOffset now) => _value is not null && isUsable(_value, _loadedAt, now) ? _value : null;
+
+    private bool IsDue(DateTimeOffset now, bool hasValue)
+    {
+        if (_failure is not null) return HasPassed(_lastTried, !hasValue ? RetryWithoutValue : RetryWithValue < times.RefreshAfter ? RetryWithValue : times.RefreshAfter, now);
+        return !hasValue || HasPassed(_loadedAt, times.RefreshAfter, now);
+    }
+
+    /// <summary>Also true if the clock went back, because the age is then unknown.</summary>
+    private static bool HasPassed(DateTimeOffset? since, TimeSpan time, DateTimeOffset now) => since is null || now < since || now - since >= time;
+}

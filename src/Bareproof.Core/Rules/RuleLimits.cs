@@ -7,6 +7,7 @@ internal static class RuleLimits
     public const int MaxRules = 64;
     public const int MaxYears = 130;
     public const int MaxOneOfValues = 100;
+    public const long MaxNumber = (1L << 53) - 1; // The largest that JavaScript keeps exact, so browsers read the same rule.
     private const int MaxAttributeName = 64;
     private const int MaxText = 256;
 
@@ -16,6 +17,9 @@ internal static class RuleLimits
         if (name.Length is < 1 or > MaxAttributeName || !name.All(IsNameCharacter))
             throw new ArgumentException("Attribute names are 1 to 64 characters of a-z, 0-9 and _.", parameter);
     }
+
+    public static long RequireNumber(long number, string parameter) =>
+        number is >= -MaxNumber and <= MaxNumber ? number : throw new ArgumentOutOfRangeException(parameter, "Numbers in a rule are at most 2^53 - 1 either side of zero.");
 
     public static bool IsNameCharacter(char c) => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_';
 

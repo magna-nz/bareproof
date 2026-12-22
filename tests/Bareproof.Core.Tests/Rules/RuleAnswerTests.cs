@@ -115,18 +115,16 @@ public class RuleAnswerTests
     [InlineData(0)]
     [InlineData(100)]
     [InlineData(-100)]
-    [InlineData(long.MinValue)]
-    [InlineData(long.MaxValue)]
+    [InlineData(-9_007_199_254_740_991)]
+    [InlineData(9_007_199_254_740_991)]
     public void Numbers_include_the_limit(long limit)
     {
         Assert.Equal(Truth.True, Rule.AtLeast("a", limit).Now3Weeks(Number(limit)));
         Assert.Equal(Truth.True, Rule.AtMost("a", limit).Now3Weeks(Number(limit)));
-        if (limit > long.MinValue)
         {
             Assert.Equal(Truth.False, Rule.AtLeast("a", limit).Now3Weeks(Number(limit - 1)));
             Assert.Equal(Truth.True, Rule.AtMost("a", limit).Now3Weeks(Number(limit - 1)));
         }
-        if (limit < long.MaxValue)
         {
             Assert.Equal(Truth.True, Rule.AtLeast("a", limit).Now3Weeks(Number(limit + 1)));
             Assert.Equal(Truth.False, Rule.AtMost("a", limit).Now3Weeks(Number(limit + 1)));

@@ -9,10 +9,15 @@ public class ApiTests
         string[] expected =
         [
             "Crypto.CertificateInfo", "Crypto.Certificates", "Crypto.MlDsa", "Crypto.SoftwareSigningKey",
+            "Jose.AnswerEncryption", "Jose.AnswerKey",
             "Jose.Base64Url", "Jose.Jwk", "Jose.MalformedJoseException", "Jose.SignedJwt", "Jose.StrictJson",
+            "Keys.CachedSecretSource", "Keys.IKeyRing", "Keys.ISecretSource", "Keys.KeySet", "Keys.SecretKeyRing",
+            "Keys.SecretUnavailableException", "Keys.StaticKeyRing", "Keys.StaticSecretSource",
             "Mdoc.DeviceResponse", "Mdoc.IssuerSigned", "Mdoc.MalformedMdocException", "Mdoc.MdocItem", "Mdoc.ProfileViolation",
             "Mdoc.ProfileViolationException", "Mdoc.SessionTranscript", "Mdoc.ValidityPeriod",
             "Rules.Fact", "Rules.Rule", "Rules.Truth", "Rules.UserAttributes",
+            "Trust.ITrustSource", "Trust.MalformedTrustListException", "Trust.StaticTrustSource", "Trust.TrustList", "Trust.TrustListContent",
+            "Trust.TrustListSource", "Trust.TrustSnapshot", "Trust.TrustUnavailableException", "Trust.WalletAttester",
         ];
         var actual = typeof(MdocClaim).Assembly.GetExportedTypes()
             .Where(t => t.Namespace != "Bareproof.Core").Select(t => t.FullName!["Bareproof.Core.".Length..]);

@@ -7,11 +7,11 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Piece | State | Evidence |
 |---|---|---|
 | Specification | Written | C# types compile, JSON examples parse |
-| Multipaz test harness | Done | 45 tests pass, running the published Multipaz 0.103.0 on desktop Java |
+| Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
 | Core: credentials, signatures, certificates, JSON | Done | 445 tests, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
-| Rules | In progress | |
-| Answer encryption, trust lists, secret sources | In progress | |
+| Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
+| Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Not started | |
 | Verifier (OpenID4VP) | Not started | |
 | Test wallet | Not started | |
@@ -28,3 +28,4 @@ The older prototype still works and passes its 78 tests. It uses its own message
 ## Log
 - **2026-12-22:** Waves 1 and 2 started. Multipaz makes and accepts our ML-DSA-65 credentials on desktop Java. Overnight work began on rules and production features.
 - **2026-12-22:** Core merged. The published Multipaz accepts a credential and proof made by our .NET code, and refuses a copy with one bit changed.
+- **2026-12-22:** Repo made public, docs site published. Custom rules, key sources, trust lists and answer encryption merged. 995 .NET tests pass.

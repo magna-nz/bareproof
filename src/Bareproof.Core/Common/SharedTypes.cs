@@ -1,3 +1,5 @@
+using Bareproof.Core.Crypto;
+
 namespace Bareproof.Core;
 
 /// <summary>An HTTP reply for the app to send as it is.</summary>
@@ -9,8 +11,21 @@ public sealed record MdocClaim(string DocType, string Namespace, string Element)
     public static MdocClaim AgeOver18 { get; } = new("eu.europa.ec.av.1", "eu.europa.ec.av.1", "age_over_18");
 }
 
-/// <summary>What an issuer publishes. Current certificate first.</summary>
-public sealed record IssuerDescription(string IssuerId, int LifetimeWeeks, IReadOnlyList<byte[]> Certificates);
+/// <summary>What an issuer publishes. Certificates may be in any order.</summary>
+public sealed record IssuerDescription(string IssuerId, int LifetimeWeeks, IReadOnlyList<byte[]> Certificates)
+{
+    /// <summary>The certificate section 4 calls current. Null if none has started.</summary>
+    /// <exception cref="FormatException">A certificate is not allowed, or two start together.</exception>
+    public byte[]? CurrentCertificate(DateTimeOffset now)
+    {
+        var infos = CertificateSchedule.ReadAll(Certificates);
+        CertificateSchedule.RequireIssuers(infos);
+        return CertificateSchedule.CurrentIndex(infos, now) is { } index ? Certificates[index] : null;
+    }
+}
+
+/// <summary>An issuer, and the only facts it may state.</summary>
+public sealed record TrustedIssuer(IssuerDescription Issuer, IReadOnlySet<MdocClaim> AllowedClaims);
 
 /// <summary>A key that signs with ML-DSA-65 and an empty context. May live in a key service.</summary>
 public interface ISigningKey

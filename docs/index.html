@@ -77,7 +77,7 @@ dotnet test --solution Bareproof.slnx</code></pre></div><p class="rail-note">Nee
 <div class="row">
 <div class="prose">
 <div class="eyebrow">Guide</div>
-<h2>Your own rules<span class="pill">In development</span> <a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
+<h2>Your own rules <a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
 <p class="lede">"Over 18" is built in. You can define any other yes/no fact from what you know about a user.</p>
 <p>A rule is evaluated by the issuer, against its own records. The attributes never leave the issuer. Only the answer goes into a credential.</p>
 <div class="table-wrap"><table><thead><tr><th>Rule</th><th>True when</th></tr></thead><tbody><tr><td><code>AgeAtLeast</code>, <code>AgeUnder</code></td><td>The date of birth gives that age</td></tr><tr><td><code>IsTrue</code>, <code>Equal</code>, <code>OneOf</code></td><td>The value matches exactly</td></tr><tr><td><code>AtLeast</code>, <code>AtMost</code></td><td>A whole number is in range</td></tr><tr><td><code>OnOrAfter</code>, <code>OnOrBefore</code></td><td>A stored date is on that side of a fixed date</td></tr><tr><td><code>StillValid</code></td><td>A stored end date is after the credential expires</td></tr><tr><td><code>All</code>, <code>Any</code>, <code>Not</code></td><td>Combinations of other rules</td></tr></tbody></table></div>
@@ -98,6 +98,7 @@ var localAdult = Fact.Define(
 <h3>Missing data is never a yes</h3>
 <p>Each rule gives true, false or <strong>unknown</strong>. A missing or badly typed attribute is unknown, and so is <code>Not</code> of an unknown. Only true issues a credential.</p>
 <p>A rule must also hold until the credential expires. Someone who stops qualifying next week doesn't get a credential that lasts three.</p>
+<p>An age counts only once the birthday has begun everywhere on Earth, so nobody is approved a few hours early.</p>
 <h3>Changing a rule</h3>
 <p>Give it a new version. The version is part of the fact's name, so an old credential can't pass under a new meaning.</p>
 <h3>What a website can ask for</h3>
@@ -215,7 +216,7 @@ appendonly yes</code></pre></div></div>
 <div class="eyebrow">Reference</div>
 <h2>Wallets <a class="anchor" href="#wallets" aria-label="Link to this section">#</a></h2>
 <p class="lede">Bareproof is not an app. It works with wallets that follow the same standards.</p>
-<p>We test with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library for Android and iPhone from the OpenWallet Foundation.</p><div class="table-wrap"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td>Multipaz reads our credentials and proofs</td><td>Works, on desktop Java</td></tr><tr><td>We read credentials and proofs from Multipaz</td><td>Works, on desktop Java</td></tr><tr><td>Collecting and proving over HTTPS</td><td>Being built</td></tr><tr><td>Android and iPhone</td><td>Not tested yet</td></tr><tr><td>Apple Wallet and Google Wallet</td><td>Not supported. We know of no ML-DSA credential support in either</td></tr></tbody></table></div>
+<p>We test with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library for Android and iPhone from the OpenWallet Foundation.</p><div class="table-wrap"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td>Multipaz reads our credentials and proofs</td><td>Works, on desktop Java</td></tr><tr><td>We read credentials and proofs from Multipaz</td><td>Works, on desktop Java</td></tr><tr><td>Collecting and proving over HTTPS</td><td>Works with stand-in servers. Our own servers are being built</td></tr><tr><td>Android and iPhone</td><td>Not tested yet</td></tr><tr><td>Apple Wallet and Google Wallet</td><td>Not supported. We know of no ML-DSA credential support in either</td></tr></tbody></table></div>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Run the wallet checks</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">cd interop/multipaz
 gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and Gradle 8.14. Uses the published Multipaz 0.103.0.</p></div>
@@ -238,7 +239,7 @@ gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and
 <div class="eyebrow">Project</div>
 <h2>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
 <p class="lede">What works today.</p>
-<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>In development</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>In development</td></tr><tr><td>Issuer, website and test wallet libraries</td><td>Next</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer, website and test wallet libraries</td><td>In development</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
 </div>
 <div class="rail"></div>
 </div>
