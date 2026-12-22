@@ -76,6 +76,7 @@ No skipped tests. A session reports exact pass and fail counts, and anything it 
 ## Rules for every session
 - Read PLAN.md, WAVES.md and SPEC.md first.
 - Edit only the files you own. If the contract is wrong, stop and report it instead of changing it.
+- **Docs:** `README.md`, the site in `docs/`, `SPEC.md` and `STATUS.md` must match the code after every merge. Report anything your change makes out of date. The main session updates them in the same push.
 - Commit to your own branch. Never push, merge or change another branch.
 - Never write your own cryptographic primitives. Use BouncyCastle through the contract's `MlDsa` class. Do not edit the prototype's `MlDsa65`.
 - Ask before downloading anything that is not listed below.

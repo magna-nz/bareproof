@@ -20,6 +20,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Approved-wallet check | Not started | |
 | Attack tests | Not started | |
 | Independent review | Not started | |
+| Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux, Windows and macOS |
 | Android and iPhone runs | Not started | |
 
 The older prototype still works and passes its 78 tests. It uses its own message format and will be removed once the standard version replaces it.

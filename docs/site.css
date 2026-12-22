@@ -453,3 +453,7 @@ figcaption { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
   .row { display: block; }
   .rail { position: static; }
 }
+
+@media (max-width: 640px) {
+  .topbar .sub { display: none; }
+}
