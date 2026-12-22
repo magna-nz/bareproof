@@ -425,7 +425,7 @@ What the design cannot fix yet, and what lowers the risk:
 | **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
 | **IP addresses, cookies and accounts** still identify users | Outside this library |
 | **A restarted server forgets the highest trust list sequence**, so it could accept an older list that has not expired | Keep list lifetimes short, such as a week |
-| **Any wallet can collect credentials** unless wallet attestation is required | Turn on the approved-wallet check |
+| **Any wallet can collect credentials**, including one that breaks the wallet rules | Not solved yet. Trust lists can already name approved wallet makers, but the issuer does not check them |
 
 ## 13. Public C# types
 

@@ -5,7 +5,7 @@
 
 .NET libraries that let someone prove one fact, such as being over 18, without telling a website anything else about them.
 
-> **Not ready for real identities.** The standards-based libraries are still being built, and nobody outside the project has reviewed the security. [STATUS.md](STATUS.md) lists what works today.
+> **Not ready for real identities.** The libraries are built and tested, but no outside security expert has reviewed them, and they have not been used on real phones. [STATUS.md](STATUS.md) lists what works today.
 
 ## How it works
 
@@ -21,7 +21,7 @@ It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signa
 
 | Package | For | State |
 |---|---|---|
-| `Bareproof.Core` | Shared formats, signatures, custom rules, keys and trust lists | Working |
+| `Bareproof.Core` | Shared formats, signatures, custom rules, keys and trust lists | Built and tested |
 | `Bareproof.Issuer` | Organisations that know their users | Built and tested |
 | `Bareproof.Issuer.AspNetCore` | Running an issuer in ASP.NET Core | Built and tested |
 | `Bareproof.Verifier` | Websites that need a yes or no | Built and tested |

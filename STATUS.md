@@ -2,7 +2,7 @@
 
 What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.md) says where it is going.
 
-**Not ready for real identities yet.** The production parts below are still being built, and nobody outside the project has reviewed the security.
+**Not ready for real identities yet.** The libraries are built, but no outside security expert has reviewed them, and they have not been used on real phones.
 
 | Piece | State | Evidence |
 |---|---|---|
@@ -26,7 +26,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
 | Independent review | First round done, by two separate AI reviewers | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs |
 | Review by outside security experts | Not started | Needed before real identities |
-| Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux, Windows and macOS |
+| Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux and Windows on every change, and on macOS when GitHub has a machine free |
 | Android and iPhone runs | Not started | |
 
 ## Log
