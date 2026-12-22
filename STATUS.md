@@ -14,7 +14,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 250 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing. Not yet run with a real wallet |
 | Verifier (OpenID4VP) | Done | 151 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check. Not yet run with a real wallet |
-| Test wallet | Not started | |
+| Test wallet | Done | 130 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. Real Multipaz against our .NET servers is next |
 | Web hosting (ASP.NET Core) | Not started | |
 | Redis storage, Azure Key Vault, AWS keys | Not started | |
 | Approved-wallet check | Not started | |
@@ -31,3 +32,4 @@ The older prototype still works and passes its 78 tests. It uses its own message
 - **2026-12-22:** Repo made public, docs site published. Custom rules, key sources, trust lists and answer encryption merged. 995 .NET tests pass.
 - **2026-12-23:** Issuer library finished: offers, tokens, refills, batches, daily limits and stopping a user.
 - **2026-12-23:** Verifier library finished: policies, signed requests, encrypted answers and one-time results.
+- **2026-12-23:** Test wallet finished. The whole flow works in .NET, from issuer to wallet to site.
