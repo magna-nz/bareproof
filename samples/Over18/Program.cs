@@ -1,6 +1,7 @@
 // An issuer and a shop in one web server, and a pretend wallet that visits both. The people are made up.
 // In real use the issuer, the shop and the wallet belong to different organisations and run on different machines.
 using System.Security.Cryptography;
+using System.Threading.RateLimiting;
 using Bareproof.Core;
 using Bareproof.Core.Crypto;
 using Bareproof.Core.Keys;
@@ -45,12 +46,21 @@ builder.Services.AddBareproofVerifier(new()
     Host = "shop.example", RequestUriBase = "https://shop.example/proof/request", ResponseUriBase = "https://shop.example/proof/response", ReturnUri = "https://shop.example/wine",
 }, _ => new StaticKeyRing(new CertifiedKey(shopKey, shopCertificate)));
 
+// Anyone can call the wallet addresses, and the page that starts a proof, so limit how often each visitor may.
+builder.Services.AddRateLimiter(limits =>
+{
+    limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress,
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
-app.MapBareproofIssuer();
-app.MapBareproofVerifier();
+app.UseRateLimiter();
+app.MapBareproofIssuer().RequireRateLimiting("visitors");
+app.MapBareproofVerifier().RequireRateLimiting("visitors");
 
 var needsOver18 = ProofPolicy.Require(over18.Claim);
-app.MapPost("/wine/start", async (HttpContext http, BrowserProofs proofs) => (await proofs.StartAsync(http, needsOver18, ProofFlow.SameDevice)).Link);
+app.MapPost("/wine/start", async (HttpContext http, BrowserProofs proofs) => (await proofs.StartAsync(http, needsOver18, ProofFlow.SameDevice)).Link).RequireRateLimiting("visitors");
 app.MapPost("/wine/finish", async (HttpContext http, BrowserProofs proofs, string code) => (await proofs.FinishAsync(http, needsOver18, code)).IsValid ? "Welcome to the wine section." : "We could not check your age.");
 await app.StartAsync();
 

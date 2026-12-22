@@ -18,7 +18,7 @@ public sealed class BrowserProofs(OpenIdVerifier verifier, ILogger<BrowserProofs
 
     /// <summary>
     /// Starts a proof, replacing this browser's earlier one. Show the link as a button on a phone, or as a QR code elsewhere.
-    /// Call it from a POST, and not after the response has started. Add a rate limit to that page: each start uses storage for up to 4 minutes,
+    /// Call it from a POST, and not after the response has started. Add a rate limit to that page: each start uses storage for 4 minutes by default,
     /// and anyone can open it.
     /// </summary>
     public Task<ProofRequest> StartAsync(HttpContext context, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default)

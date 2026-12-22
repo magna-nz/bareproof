@@ -24,7 +24,7 @@ internal sealed class Grants(string issuerId, ITransactionStore store, TimeProvi
     public static readonly TimeSpan OfferLifetime = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(10);
     public const int MaxCodeAttempts = 3;
-    /// <summary>Per code or token, in any 5 to 10 minutes. Each leaves a mark behind, so without a limit one holder could fill the store.</summary>
+    /// <summary>Per code or token. Each counts for 5 to 15 minutes, depending on the time in its proof. Each leaves a mark behind, so without a limit one holder could fill the store.</summary>
     public const int MaxRequestsPerGrant = 20;
 
     private static readonly TimeSpan ClockAllowance = TimeSpan.FromMinutes(5);
@@ -79,9 +79,9 @@ internal sealed class Grants(string issuerId, ITransactionStore store, TimeProvi
     /// <summary>Cannot be cancelled, for the same reason as taking one.</summary>
     public Task GiveBackAsync(byte[] slot) => store.TakeAsync(slot, CancellationToken.None);
 
-    /// <summary>Counts a request made with a code or token. False if there were too many lately.</summary>
-    public async Task<bool> TryCountRequestAsync(string secret, CheckedDpop proof, CancellationToken ct) =>
-        await TakeSlotAsync(Hash("requests", secret), MaxRequestsPerGrant, MarkEnd(proof.ExpiresAt), ct).ConfigureAwait(false) is not null;
+    /// <summary>Counts a request made with a code or token, for as long as its mark is kept. Null if there were too many. Give it back if no mark was added.</summary>
+    public Task<byte[]?> TakeRequestAsync(string secret, CheckedDpop proof, CancellationToken ct) =>
+        TakeSlotAsync(Hash("requests", secret), MaxRequestsPerGrant, MarkEnd(proof.ExpiresAt), ct);
 
     /// <summary>False if this DPoP proof was used before.</summary>
     public Task<bool> MarkUsedAsync(CheckedDpop proof, CancellationToken ct) =>

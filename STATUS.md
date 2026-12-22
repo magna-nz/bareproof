@@ -12,19 +12,19 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Done | 257 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
+| Issuer (OpenID4VCI) | Done | 259 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
 | Verifier (OpenID4VP) | Done | 156 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
 | Test wallet | Done | 134 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 26 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
-| Redis and Valkey storage | Done | 33 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
+| Redis and Valkey storage | Done | 35 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
 | Signing in AWS KMS, so the key never reaches the server | Not started | |
 | Approved-wallet check | Not started | |
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
-| Independent review | First round done, by two separate AI reviewers | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs |
+| Independent review | Done by AI reviewers: two on all the code, then a third on the fixes | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs. The third reviewer found that one fix let a captured request lock its owner out for about 10 minutes. That is fixed and tested too |
 | Review by outside security experts | Not started | Needed before real identities |
 | Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux and Windows on every change, and on macOS when GitHub has a machine free |
 | Android and iPhone runs | Not started | |

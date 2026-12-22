@@ -54,7 +54,7 @@ public sealed class OpenIdIssuer
         _nonces = new NonceMaker(_options.IssuerId, _options.NonceSecretName, secrets, _clock);
     }
 
-    /// <summary>For health checks. Throws if credentials could not be issued now.</summary>
+    /// <summary>For health checks. Throws if keys, secrets or storage would stop credentials being issued now. Does not notice a store that is full.</summary>
     public async Task CheckReadyAsync(CancellationToken ct = default)
     {
         FindSigner(await _keys.GetAsync(ct).ConfigureAwait(false), ValidityPeriod.For(_clock.GetUtcNow(), _options.LifetimeWeeks));
@@ -203,9 +203,13 @@ public sealed class OpenIdIssuer
 
     private async Task UseProofAsync(CheckedDpop dpop, string secret, int failureStatus, CancellationToken ct)
     {
-        if (!await _grants.TryCountRequestAsync(secret, dpop, ct).ConfigureAwait(false))
-            throw new RefusedException("temporarily_unavailable", "There were too many requests with one code or token.", 429);
-        if (!await _grants.MarkUsedAsync(dpop, ct).ConfigureAwait(false)) throw new RefusedException("invalid_dpop_proof", "The DPoP proof was used before.", failureStatus);
+        var request = await _grants.TakeRequestAsync(secret, dpop, ct).ConfigureAwait(false)
+            ?? throw new RefusedException("temporarily_unavailable", "There were too many requests with one code or token.", 429);
+        if (await _grants.MarkUsedAsync(dpop, ct).ConfigureAwait(false)) return;
+
+        // Not counted. Otherwise someone who captured one request could send it again and again to lock its owner out.
+        await _grants.GiveBackAsync(request).ConfigureAwait(false);
+        throw new RefusedException("invalid_dpop_proof", "The DPoP proof was used before.", failureStatus);
     }
 
     private async Task CheckTransactionCodeAsync(string code, Grant offer, string? transactionCode, CancellationToken ct)

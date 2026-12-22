@@ -27,6 +27,8 @@ internal static class Server
         return (await Admin.Value).GetServers().Single();
     }
 
+    public static async Task<ConnectionMultiplexer> ConnectAsAsync(string user, string password) => await ConnectionMultiplexer.ConnectAsync($"{Address},user={user},password={password}");
+
     public static string NewPrefix() => "test-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
 
     private static string? Address => Environment.GetEnvironmentVariable("BAREPROOF_REDIS");
@@ -48,7 +50,7 @@ public sealed class RedisStoreContract() : StoreContract(async () =>
     });
 })
 {
-    protected override TimeSpan Tick => TimeSpan.FromMilliseconds(300);
+    protected override TimeSpan Tick => TimeSpan.FromSeconds(1); // A pause longer than this fails the test, so not too short for a busy computer.
     protected override int Rounds => 10;
 }
 
@@ -198,6 +200,49 @@ public class RedisTests
             await admin.ConfigSetAsync("maxmemory-policy", "noeviction");
         }
         Assert.False(await store.TryMarkUsedAsync([1], Later)); // The mark is still there.
+    }
+
+    [Fact]
+    public async Task It_works_without_admin_rights_and_says_what_is_missing_without_INFO()
+    {
+        var admin = await Server.AdminAsync();
+        try
+        {
+            await admin.ExecuteAsync("ACL", "SETUSER", "bareproof-test", "on", ">test", "~*", "&*", "+@all", "-@admin");
+            await using (var plain = await Server.ConnectAsAsync("bareproof-test", "test"))
+                Assert.True(await new RedisTransactionStore(plain, new() { KeyPrefix = Server.NewPrefix() }).TryMarkUsedAsync([1], Later));
+
+            await admin.ExecuteAsync("ACL", "SETUSER", "bareproof-test", "-info");
+            await using var limited = await Server.ConnectAsAsync("bareproof-test", "test");
+            var store = new RedisTransactionStore(limited, new() { KeyPrefix = Server.NewPrefix() });
+            Assert.Contains("Allow the INFO command", (await Assert.ThrowsAsync<InvalidOperationException>(() => store.TryMarkUsedAsync([1], Later))).Message);
+        }
+        finally
+        {
+            await admin.ExecuteAsync("ACL", "DELUSER", "bareproof-test");
+        }
+    }
+
+    [Fact]
+    public async Task A_busy_Redis_is_not_mistaken_for_a_missing_permission()
+    {
+        var admin = await Server.AdminAsync();
+        await using var other = await Server.ConnectAsync();
+        var (store, _, _) = await CreateAsync();
+        await admin.ConfigSetAsync("lua-time-limit", "1");
+        try
+        {
+            var endless = other.GetDatabase().ScriptEvaluateAsync("while true do end");
+            await Task.Delay(200);
+            Assert.StartsWith("BUSY", (await Assert.ThrowsAsync<RedisServerException>(() => store.TryMarkUsedAsync([1], Later))).Message);
+            await admin.ExecuteAsync("SCRIPT", "KILL");
+            await Assert.ThrowsAnyAsync<RedisException>(() => endless);
+        }
+        finally
+        {
+            await admin.ConfigSetAsync("lua-time-limit", "5000");
+        }
+        Assert.True(await store.TryMarkUsedAsync([1], Later));
     }
 
     [Fact]

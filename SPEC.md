@@ -176,8 +176,8 @@ The issuer **must** check: the signature; `htm`; `htu` equal to the endpoint URL
 Form fields: `grant_type`, `pre-authorized_code`, `tx_code`, `refresh_token` and `authorization_details`. Ignore others, such as `client_id`, `resource` and `redirect_uri`, but reject repeated fields. Accept any `charset` on the content type. Multipaz may send the content type twice, so accept identical repeats.
 
 - The code lasts 5 minutes and **must** work once.
-- `tx_code` is on by default. It **must** stop working after 3 wrong attempts, including parallel ones. It is checked before the DPoP proof is marked as used.
-- Each code, access token and refresh token allows 20 requests in about 10 minutes, then 429 `temporarily_unavailable`. Every request leaves a mark in the store, so without a limit one holder could fill it.
+- `tx_code` is on by default. It **must** stop working after 3 wrong attempts, including parallel ones. It is checked before the DPoP proof is marked as used, so sending the same wrong code again counts again.
+- Each code, access token and refresh token allows 20 requests, then 429 `temporarily_unavailable`. Each counts for 5 to 15 minutes, as long as its mark is kept. A repeated DPoP proof is refused and **must not** count, or a captured request could lock its owner out. Every request leaves a mark in the store, so without a limit one holder could fill it.
 - Marks for DPoP proofs and nonces **must** be kept 5 minutes longer than the thing itself works, because the store's clock may be ahead of the server's.
 
 ```json
@@ -246,7 +246,7 @@ Body `{"error":"..."}`, status 400 unless shown. Never say more to the caller; g
 | `invalid_proof` | Any proof failure other than the nonce |
 | `invalid_nonce` | Nonce forged, expired or used |
 | `credential_request_denied` | The fact is no longer true |
-| `temporarily_unavailable` (503, or 429 at the daily limit) | Store, keys or attributes unavailable, or too many batches |
+| `temporarily_unavailable` (503 or 429) | 503: store, keys or attributes unavailable. 429: too many batches today, or too many requests with one code or token |
 
 ## 7. Presenting
 
@@ -382,7 +382,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 
 - **Signing keys** come from an `IKeyRing`, read again regularly, so keys rotate without a restart. Publish a new certificate, starting on a later Monday, at least a day ahead. The switch is then automatic. Keep old ones published until their credentials expire.
 - **Best:** a key service that signs without releasing the key, such as AWS KMS. **Next best:** a seed kept in a secret store, such as Azure Key Vault, which has no ML-DSA signing we could find. The seed is then in the server's memory.
-- Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down or the value is damaged. If the store says that the secret no longer exists (`IsMissing`), it is dropped at that refresh. A seed of the wrong size stops signing until it is removed.
+- Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down or the value is damaged. If the store says that the secret no longer exists (`IsMissing`), it is dropped at that refresh. So a configuration that is briefly empty while it reloads stops work until the next try, about 3 seconds later. A seed of the wrong size stops signing until it is removed.
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
@@ -1024,8 +1024,8 @@ namespace Bareproof.Redis
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
-- Health replies name only the exception's type. An issuer is ready only if its certificate outlasts a credential issued now.
-- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for up to 4 minutes.
+- Health replies name only the exception's type. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
+- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.
 - From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.
 
 ## 14. Multipaz notes for the harness

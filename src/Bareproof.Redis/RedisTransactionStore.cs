@@ -150,7 +150,7 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         {
             memory = await _database.ScriptEvaluateAsync(ReadMemoryInfo, [_marks], flags: CommandFlags.DemandMaster).WaitAsync(ct).ConfigureAwait(false);
         }
-        catch (RedisServerException e)
+        catch (RedisServerException e) when (RefusedCommand().IsMatch(e.Message)) // Not for a short fault, or someone might turn the check off.
         {
             throw new InvalidOperationException("Redis does not let Bareproof read its maxmemory-policy. Allow the INFO command, or check that it is noeviction and set SkipEvictionCheck.", e);
         }
@@ -162,6 +162,10 @@ public sealed partial class RedisTransactionStore : ITransactionStore
                 : $"Redis must have maxmemory-policy noeviction, not {policy}. Otherwise used codes could work again.");
         Volatile.Write(ref _policyCheckedAt, now);
     }
+
+    /// <summary>The wordings of Redis 6.2 to 8 and Valkey for a command that is forbidden or renamed.</summary>
+    [GeneratedRegex("NOPERM|ACL failure|no permission|can't run this command|unknown.*command", RegexOptions.IgnoreCase)]
+    private static partial Regex RefusedCommand();
 
     [GeneratedRegex(@"\A[A-Za-z0-9._-]{1,64}\z")]
     private static partial Regex AllowedPrefix();

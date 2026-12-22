@@ -258,6 +258,34 @@ public class SafetyTests
         (await wallet.RefillAsync()).AssertOk();
     }
 
+    /// <summary>The count must last as long as the marks do, or more could be stored before the first ones end.</summary>
+    [Fact]
+    public async Task The_limit_lasts_as_long_as_the_marks()
+    {
+        var wallet = await Wallet.ReadyAsync(_world);
+        for (var i = 0; i < 20; i++) (await wallet.RefillAsync()).AssertOk();
+        _world.Clock.Now += TimeSpan.FromSeconds(599);
+        (await wallet.RefillAsync()).AssertError("temporarily_unavailable", 429);
+        _world.Clock.Now += TimeSpan.FromSeconds(2);
+        (await wallet.RefillAsync()).AssertOk();
+    }
+
+    [Fact]
+    public async Task Sending_a_captured_request_again_does_not_lock_out_its_owner()
+    {
+        var wallet = await Wallet.ReadyAsync(_world);
+        var refill = new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = wallet.RefreshToken! };
+        var captured = wallet.TokenDpop();
+        (await wallet.SendTokenAsync(refill, captured)).AssertOk();
+        for (var i = 0; i < 50; i++) (await wallet.SendTokenAsync(refill, captured)).AssertError("invalid_dpop_proof");
+        (await wallet.RefillAsync()).AssertOk();
+
+        var used = wallet.CredentialDpop();
+        (await wallet.SendCredentialAsync([], used)).AssertError("invalid_credential_request");
+        for (var i = 0; i < 50; i++) (await wallet.SendCredentialAsync([], used)).AssertError("invalid_dpop_proof", 401);
+        (await wallet.SendCredentialAsync()).AssertOk();
+    }
+
     [Fact]
     public async Task The_health_check_fails_when_nothing_can_be_issued()
     {
