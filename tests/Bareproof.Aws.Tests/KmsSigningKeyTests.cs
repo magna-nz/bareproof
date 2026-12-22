@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
-using Amazon.KeyManagementService;
+using Amazon.KeyManagementService.Model;
 using Bareproof.Core;
 using Bareproof.Core.Crypto;
+using Bareproof.Core.Keys;
 using Bareproof.Core.Tests.Support;
 using Bareproof.Testing.Tests.Support;
 
@@ -67,11 +68,11 @@ public class KmsSigningKeyTests
     [Theory]
     [InlineData("alias/issuer")]
     [InlineData("arn:aws:kms:us-east-1:111122223333:alias/issuer")]
-    [InlineData("")]
-    [InlineData(" ")]
-    public async Task Refuses_aliases_and_empty_ids_without_asking_KMS(string id)
+    public async Task Refuses_aliases_without_asking_KMS(string id)
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => LoadAsync(id));
+        Assert.Contains(id, (await Assert.ThrowsAsync<SigningKeyException>(() => LoadAsync(id))).Message);
+        await Assert.ThrowsAsync<ArgumentException>(() => LoadAsync(""));
+        await Assert.ThrowsAsync<ArgumentException>(() => LoadAsync(" "));
         Assert.Empty(_kms.Calls);
     }
 
@@ -85,7 +86,7 @@ public class KmsSigningKeyTests
     public async Task Refuses_other_kinds_of_key(string field, string? value)
     {
         _kms.Change = (_, reply) => { if (value is null) reply.Remove(field); else reply[field] = value; };
-        Assert.Contains(Id, (await Assert.ThrowsAsync<ArgumentException>(() => LoadAsync())).Message);
+        Assert.Contains(Id, (await Assert.ThrowsAsync<SigningKeyException>(() => LoadAsync())).Message);
     }
 
     [Fact]
@@ -97,12 +98,35 @@ public class KmsSigningKeyTests
         foreach (var bad in new byte[][] { [], good[..^1], [.. good, 0], good[22..], TestKeys.Flip(good, 0), TestKeys.Flip(good, 14), TestKeys.Flip(good, 21) })
         {
             _kms.Change = (_, reply) => reply["PublicKey"] = Convert.ToBase64String(bad);
-            await Assert.ThrowsAsync<CryptographicException>(() => LoadAsync());
+            await Assert.ThrowsAsync<SigningKeyException>(() => LoadAsync());
         }
         _kms.Change = (_, reply) => reply.Remove("PublicKey");
-        await Assert.ThrowsAsync<CryptographicException>(() => LoadAsync());
+        await Assert.ThrowsAsync<SigningKeyException>(() => LoadAsync());
         _kms.Change = (_, reply) => reply.Remove("KeyId");
-        await Assert.ThrowsAsync<CryptographicException>(() => LoadAsync());
+        await Assert.ThrowsAsync<SigningKeyException>(() => LoadAsync());
+    }
+
+    /// <summary>The whole answer is for another good key, so nothing else would notice.</summary>
+    [Fact]
+    public async Task Refuses_an_answer_about_another_key()
+    {
+        var other = _kms.Add("5678abcd-12ab-34cd-56ef-1234567890ab", TestKeys.SiteSeed);
+        var answer = (await KmsSigningKey.LoadAsync(_kms.Client, other)).PublicKey;
+        foreach (var named in new[] { other, "x" + _arn, _arn + "x", "arn:aws:kms:us-east-1:111122223333:key/x" + Id, Id })
+        {
+            _kms.Change = (_, reply) =>
+            {
+                reply["KeyId"] = named;
+                reply["PublicKey"] = Convert.ToBase64String([.. Convert.FromBase64String((string)reply["PublicKey"]!)[..22], .. answer]);
+            };
+            foreach (var asked in new[] { Id, _arn })
+            {
+                if (asked == Id && named.EndsWith(":key/" + Id)) continue; // An ID does not say which account.
+                Assert.Contains(named, (await Assert.ThrowsAsync<SigningKeyException>(() => LoadAsync(asked))).Message);
+            }
+        }
+        _kms.Change = null;
+        Assert.Equal(_arn, (await LoadAsync(_arn)).KeyArn);
     }
 
     [Fact]
@@ -120,28 +144,39 @@ public class KmsSigningKeyTests
         foreach (var change in changes)
         {
             _kms.Change = (_, reply) => change(reply);
-            await Assert.ThrowsAsync<CryptographicException>(() => key.SignAsync([1]));
+            await Assert.ThrowsAsync<SigningKeyException>(() => key.SignAsync([1]));
         }
         _kms.Change = null;
         Assert.NotEmpty(await key.SignAsync([1]));
     }
 
     [Fact]
-    public async Task A_disabled_key_stops_signing_at_once_and_can_come_back()
+    public async Task A_disabled_key_stops_signing_and_can_come_back()
     {
         var key = await LoadAsync();
         _kms.Fail = (_, _) => "DisabledException";
-        await Assert.ThrowsAsync<Amazon.KeyManagementService.Model.DisabledException>(() => key.SignAsync([1]));
+        Assert.IsType<DisabledException>((await Assert.ThrowsAsync<SigningKeyException>(() => key.SignAsync([1]))).InnerException);
         _kms.Fail = null;
         Assert.NotEmpty(await key.SignAsync([1]));
     }
 
     [Fact]
-    public async Task Missing_permission_and_missing_key_are_passed_on()
+    public async Task Failures_name_the_action_the_key_and_the_AWS_error()
     {
-        await Assert.ThrowsAsync<Amazon.KeyManagementService.Model.NotFoundException>(() => LoadAsync("nobody"));
-        _kms.Fail = (_, _) => "AccessDeniedException";
-        Assert.Equal("AccessDeniedException", (await Assert.ThrowsAsync<AmazonKeyManagementServiceException>(() => LoadAsync())).ErrorCode);
+        async Task FailsAsync(string message, Func<Task> action) => Assert.Equal(message, (await Assert.ThrowsAsync<SigningKeyException>(action)).Message);
+        await FailsAsync("AWS KMS GetPublicKey failed for the key 'nobody' with NotFoundException.", () => LoadAsync("nobody"));
+        var key = await LoadAsync();
+        _kms.Fail = (_, _) => "AccessDeniedException"; // The AWS client has no type for this one.
+        await FailsAsync($"AWS KMS GetPublicKey failed for the key '{Id}' with AccessDeniedException.", () => LoadAsync());
+        await FailsAsync($"AWS KMS Sign failed for the key '{_arn}' with AccessDeniedException.", () => key.SignAsync([1]));
+
+        _kms.Fail = (_, _) => throw new HttpRequestException("private detail");
+        var unreachable = await Assert.ThrowsAsync<SigningKeyException>(() => key.SignAsync([1]));
+        Assert.Contains(_arn, unreachable.Message);
+        Assert.DoesNotContain("private", unreachable.Message);
+
+        _kms.Fail = (_, _) => throw new TaskCanceledException(); // A timeout inside the AWS client.
+        await Assert.ThrowsAsync<SigningKeyException>(() => key.SignAsync([1]));
     }
 
     [Fact]
@@ -168,15 +203,22 @@ public class KmsSigningKeyTests
 
     /// <summary>The person can try the same offer again once KMS is back.</summary>
     [Fact]
-    public async Task A_KMS_failure_issues_nothing_and_shows_no_details()
+    public async Task A_KMS_failure_issues_nothing_and_tells_only_the_app_why()
     {
         var key = await LoadAsync();
         var certificate = await Certificates.CreateIssuerAsync(key, "Example Bank", TestKeys.NotBefore, TestKeys.NotAfter);
         var net = new Net(issuerKeys: new CertifiedKey(key, certificate)) { Trust = Net.Trusting(certificate, Net.Over18.Claim) };
         _kms.Fail = (_, _) => "ThrottlingException";
+        var replies = new List<string>();
+        net.Change = (_, reply) => { replies.Add(reply.Content.ReadAsStringAsync().Result); return reply; };
         await Assert.ThrowsAnyAsync<Exception>(() => net.CollectAsync());
-        Assert.NotEmpty(net.Refusals);
-        Assert.All(net.Refusals, r => Assert.DoesNotContain("arn:", r.ToString()));
+        Assert.Contains("temporarily_unavailable", replies[^1]);
+        Assert.All(replies, r => Assert.DoesNotContain("Throttling", r));
+        Assert.All(replies, r => Assert.DoesNotContain("arn:", r));
+        var refusal = Assert.Single(net.Refusals);
+        Assert.True(refusal.IsFault);
+        Assert.Equal($"AWS KMS Sign failed for the key '{_arn}' with ThrottlingException.", refusal.Detail);
+        net.Change = null;
 
         _kms.Fail = null;
         Assert.Equal(3, await net.CollectAsync());

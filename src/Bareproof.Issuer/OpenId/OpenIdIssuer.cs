@@ -34,6 +34,7 @@ public sealed class OpenIdIssuer
     private readonly IAttributeSource _attributes;
     private readonly TimeProvider _clock;
     private readonly Action<IssuerRefusal>? _onRefused;
+    private readonly TrialSigner _trial;
     private readonly Grants _grants;
     private readonly NonceMaker _nonces;
 
@@ -51,13 +52,25 @@ public sealed class OpenIdIssuer
         _metadata = new IssuerMetadata(_options);
         (_keys, _attributes, _clock, _onRefused) = (keys, attributes, clock ?? TimeProvider.System, onRefused);
         _grants = new Grants(_options.IssuerId, store, _clock);
+        _trial = new TrialSigner(_clock);
         _nonces = new NonceMaker(_options.IssuerId, _options.NonceSecretName, secrets, _clock);
     }
 
     /// <summary>For health checks. Throws if keys, secrets or storage would stop credentials being issued now. Does not notice a store that is full.</summary>
+    /// <remarks>Makes a trial signature at most once a minute, so it can be that late to notice that a key has stopped signing.</remarks>
     public async Task CheckReadyAsync(CancellationToken ct = default)
     {
-        FindSigner(await _keys.GetAsync(ct).ConfigureAwait(false), ValidityPeriod.For(_clock.GetUtcNow(), _options.LifetimeWeeks));
+        var keys = await _keys.GetAsync(ct).ConfigureAwait(false);
+        CertifiedKey signer;
+        try
+        {
+            signer = FindSigner(keys, ValidityPeriod.For(_clock.GetUtcNow(), _options.LifetimeWeeks));
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new SigningKeyException(e.Message, e); // So that the reason can be logged.
+        }
+        await _trial.CheckAsync(signer.Key, ct).ConfigureAwait(false);
         await _nonces.CreateAsync(ct).ConfigureAwait(false);
         await _grants.CheckReadyAsync(ct).ConfigureAwait(false);
     }
@@ -324,8 +337,8 @@ public sealed class OpenIdIssuer
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            // Only the type: the message comes from other code, and could hold a user's data.
-            return Refuse(RefusedException.Unavailable($"Something the issuer depends on failed with {e.GetType().Name}."));
+            // Otherwise only the type: the message comes from other code, and could hold a user's data.
+            return Refuse(RefusedException.Unavailable(e is SigningKeyException ? e.Message : $"Something the issuer depends on failed with {e.GetType().Name}."));
         }
     }
 
@@ -333,7 +346,7 @@ public sealed class OpenIdIssuer
     {
         try
         {
-            _onRefused?.Invoke(new IssuerRefusal(refusal.Error, refusal.Message));
+            _onRefused?.Invoke(new IssuerRefusal(refusal.Error, refusal.Message) { IsFault = refusal.Status >= 500 });
         }
         catch (Exception) { } // A failing log must not change the reply.
         return new ProtocolReply(refusal.Status, HttpText.Json, new JsonObject { ["error"] = refusal.Error }.ToJsonString());

@@ -1,7 +1,10 @@
-using Amazon.KeyManagementService.Model;
+using System.Runtime.CompilerServices;
 using Bareproof.Core;
 using Bareproof.Core.Crypto;
+using Bareproof.Core.Keys;
+using Bareproof.Core.Rules;
 using Bareproof.Core.Tests.Support;
+using Bareproof.Issuer.OpenId;
 
 namespace Bareproof.Aws.Tests;
 
@@ -11,6 +14,7 @@ public class KmsKeyRingTests
     private static readonly byte[] Old = Certificate(11, Monday.AddDays(-70)), Present = Certificate(12, Monday), Future = Certificate(13, Monday.AddDays(7));
 
     private readonly FakeKms _kms = new();
+    private readonly TestClock _clock = new(TestKeys.Now);
     private readonly KmsKeyRing _ring;
     private IReadOnlyList<string> _ids = ["old", "present"];
     private IReadOnlyList<byte[]> _certificates = [Old, Present];
@@ -20,7 +24,7 @@ public class KmsKeyRingTests
         _kms.Add("old", TestKeys.Seed(11));
         _kms.Add("present", TestKeys.Seed(12));
         _kms.Add("future", TestKeys.Seed(13));
-        _ring = new KmsKeyRing(_kms.Client, () => _ids, () => _certificates);
+        _ring = new KmsKeyRing(_kms.Client, () => _ids, () => _certificates, _clock);
     }
 
     private static byte[] Certificate(byte seed, DateTimeOffset start) =>
@@ -31,6 +35,19 @@ public class KmsKeyRingTests
         Assert.Equal(certificate, key.CertificateDer);
         var signature = await key.Key.SignAsync([1, 2]);
         Assert.True(MlDsa.Verify(Certificates.Read(certificate).PublicKey, [1, 2], signature));
+    }
+
+    private void Wait(double seconds) => _clock.Now += TimeSpan.FromSeconds(seconds);
+
+    private async Task RefusesAsync(params string[] words)
+    {
+        var message = (await Assert.ThrowsAsync<SigningKeyException>(async () => await _ring.GetAsync())).Message;
+        Assert.All(words, w => Assert.Contains(w, message));
+    }
+
+    private sealed class NoUsers : IAttributeSource
+    {
+        public Task<UserAttributes?> GetAsync(string userId, CancellationToken ct = default) => Task.FromResult<UserAttributes?>(null);
     }
 
     [Fact]
@@ -65,28 +82,179 @@ public class KmsKeyRingTests
         Assert.Contains("missing", Assert.Throws<InvalidOperationException>(() => keys.Current(TestKeys.Now)).Message);
     }
 
+    /// <summary>All the callers in a round are let go together, just before the ring looks for a load to share.</summary>
     [Fact]
     public async Task Asks_KMS_once_however_many_callers_there_are()
     {
-        var gate = new TaskCompletionSource();
-        _kms.Gate = gate.Task;
-        var callers = Enumerable.Range(0, 32).Select(_ => Task.Run(async () => await _ring.GetAsync())).ToArray();
-        await Task.Delay(50);
-        gate.SetResult();
-        var sets = await Task.WhenAll(callers);
-        Assert.All(sets, s => Assert.Same(sets[0], s));
-        for (var i = 0; i < 10; i++) Assert.Same(sets[0], await _ring.GetAsync());
-        Assert.Equal(2, _kms.Count("GetPublicKey"));
+        const int Callers = 8, Rounds = 100;
+        for (var round = 0; round < Rounds; round++)
+        {
+            var before = _kms.Count("GetPublicKey");
+            using var barrier = new Barrier(Callers);
+            var isFirst = true;
+            var ring = new KmsKeyRing(_kms.Client, () => ["present"], () =>
+            {
+                if (isFirst) barrier.SignalAndWait();
+                return [Present];
+            });
+            var callers = Enumerable.Range(0, Callers).Select(_ => Task.Factory.StartNew(() => ring.GetAsync().AsTask(), TaskCreationOptions.LongRunning).Unwrap()).ToArray();
+            var sets = await Task.WhenAll(callers);
+            isFirst = false;
+            Assert.All(sets, s => Assert.Same(sets[0], s));
+            Assert.Same(sets[0], await ring.GetAsync());
+            Assert.Equal(1, _kms.Count("GetPublicKey") - before);
+        }
     }
 
     [Fact]
-    public async Task A_failure_is_not_remembered()
+    public async Task After_a_failure_KMS_is_left_alone_for_3_seconds()
     {
         _kms.Fail = (_, id) => id == "present" ? "ThrottlingException" : null;
-        await Assert.ThrowsAnyAsync<Exception>(async () => await _ring.GetAsync());
+        for (var i = 0; i < 50; i++) await RefusesAsync("present", "ThrottlingException");
+        Assert.Equal(2, _kms.Count("GetPublicKey"));
         _kms.Fail = null;
-        await AssertSignsFor(Present, (await _ring.GetAsync()).Current(TestKeys.Now));
+        Wait(2.9);
+        await RefusesAsync("ThrottlingException");
+        Wait(0.1);
+        await AssertSignsFor(Present, (await _ring.GetAsync()).Current(_clock.Now));
         Assert.Equal(3, _kms.Count("GetPublicKey")); // The one that worked is kept.
+    }
+
+    [Fact]
+    public async Task A_corrected_list_is_tried_at_once()
+    {
+        _ids = ["old", "typo"];
+        await RefusesAsync("typo", "NotFoundException");
+        _ids = ["old", "present"];
+        await AssertSignsFor(Present, (await _ring.GetAsync()).Current(_clock.Now));
+    }
+
+    [Theory]
+    [InlineData("DisabledException")]
+    [InlineData("KMSInvalidStateException")] // Due to be deleted.
+    public async Task A_disabled_old_key_does_not_stop_the_current_one(string error)
+    {
+        _kms.Fail = (_, id) => id == "old" ? error : null;
+        var keys = await _ring.GetAsync(); // As after a restart.
+        await AssertSignsFor(Present, keys.Current(_clock.Now));
+        Assert.Equal([Old], keys.RetiredCertificates);
+    }
+
+    [Fact]
+    public async Task A_disabled_current_key_is_never_replaced_and_can_come_back()
+    {
+        _kms.Fail = (_, id) => id == "present" ? "DisabledException" : null;
+        Assert.Contains("disabled", Assert.Throws<InvalidOperationException>(() => _ring.GetAsync().AsTask().Result.Current(TestKeys.Now)).Message);
+        _kms.Fail = null;
+        Wait(59.9);
+        Assert.Single((await _ring.GetAsync()).Keys);
+        Assert.Equal(2, _kms.Count("GetPublicKey"));
+        Wait(0.1);
+        for (var i = 0; i < 200 && (await _ring.GetAsync()).Keys.Count < 2; i++) await Task.Delay(50);
+        await AssertSignsFor(Present, (await _ring.GetAsync()).Current(_clock.Now));
+        Assert.Equal(3, _kms.Count("GetPublicKey")); // Only the missing one is asked for again.
+    }
+
+    /// <summary>Only a disabled key may be left out. Anything else could be a mistake, or pass in a moment.</summary>
+    [Theory]
+    [InlineData("AccessDeniedException")]
+    [InlineData("KeyUnavailableException")]
+    [InlineData("NotFoundException")]
+    public async Task Other_errors_with_an_old_key_stop_everything(string error)
+    {
+        _kms.Fail = (_, id) => id == "old" ? error : null;
+        await RefusesAsync("old", error);
+    }
+
+    [Fact]
+    public async Task An_outage_does_not_matter_once_the_keys_are_loaded()
+    {
+        var keys = await _ring.GetAsync();
+        _kms.Fail = (action, _) => action == "GetPublicKey" ? "KMSInternalException" : null;
+        for (var i = 0; i < 5; i++)
+        {
+            Wait(3600);
+            Assert.Equal(keys.Keys.Count, (await _ring.GetAsync()).Keys.Count);
+        }
+        Assert.Equal(2, _kms.Count("GetPublicKey"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_load_that_takes_30_seconds_fails_names_the_key_and_is_tried_again(bool ignoresCancellation)
+    {
+        _ids = ["old"];
+        await _ring.GetAsync();
+        _ids = ["old", "present"];
+        (_kms.Gate, _kms.IgnoresCancellation) = (new TaskCompletionSource().Task, ignoresCancellation);
+        var keys = _ring.GetAsync().AsTask();
+        for (var i = 0; i < 400 && _kms.Count("GetPublicKey") < 2; i++) await Task.Delay(25);
+        Wait(29.9);
+        await Task.Delay(50);
+        Assert.False(keys.IsCompleted);
+        Wait(0.1);
+        var error = await Assert.ThrowsAsync<SigningKeyException>(() => keys.WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Equal("AWS KMS did not give the public key of present within 30 seconds.", error.Message);
+
+        _kms.Gate = Task.CompletedTask;
+        Wait(3);
+        await AssertSignsFor(Present, (await _ring.GetAsync()).Current(_clock.Now));
+    }
+
+    [Theory]
+    [InlineData("DisabledException")]
+    [InlineData("AccessDeniedException")]
+    public async Task The_health_check_notices_a_key_that_can_be_read_but_not_used(string error)
+    {
+        var issuer = new OpenIdIssuer(new() { IssuerId = "https://id.example", Facts = [Fact.AgeAtLeast(18)], NonceSecretName = "n" }, _ring,
+            new StaticSecretSource(new Dictionary<string, IReadOnlyList<byte[]>> { ["n"] = [TestKeys.Seed(9)] }), new NoUsers(), new InMemoryTransactionStore(_clock), _clock);
+        await issuer.CheckReadyAsync();
+        _kms.Fail = (action, _) => action == "Sign" ? error : null;
+        Wait(60);
+        Assert.Equal($"AWS KMS Sign failed for the key '{FakeKms.Arn("present")}' with {error}.", (await Assert.ThrowsAsync<SigningKeyException>(() => issuer.CheckReadyAsync())).Message);
+        Assert.Equal(2, _kms.Count("Sign"));
+        _kms.Fail = null;
+        Wait(3);
+        await issuer.CheckReadyAsync();
+    }
+
+    /// <summary>Apps that listen for forgotten errors would otherwise report this one.</summary>
+    [Fact]
+    public async Task A_failure_after_every_caller_has_left_is_not_forgotten()
+    {
+        var forgotten = 0;
+        EventHandler<UnobservedTaskExceptionEventArgs> listener = (_, e) => { if (e.Exception.ToString().Contains("abandoned")) Interlocked.Increment(ref forgotten); };
+        TaskScheduler.UnobservedTaskException += listener;
+        try
+        {
+            await AbandonAsync();
+            await Task.Delay(300);
+            for (var i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await Task.Delay(20);
+            }
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= listener;
+        }
+        Assert.Equal(0, forgotten);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task AbandonAsync()
+    {
+        var (kms, gate) = (new FakeKms(), new TaskCompletionSource());
+        kms.Gate = gate.Task;
+        using var cancel = new CancellationTokenSource();
+        var keys = new KmsKeyRing(kms.Client, () => ["abandoned"], () => [Present]).GetAsync(cancel.Token).AsTask();
+        for (var i = 0; i < 400 && kms.Count("GetPublicKey") == 0; i++) await Task.Delay(25);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => keys);
+        gate.SetResult();
     }
 
     /// <summary>Loud at once, so that a mistake shows when it is made and not on the Monday that the key is needed.</summary>
@@ -95,9 +263,9 @@ public class KmsKeyRingTests
     {
         await _ring.GetAsync();
         _ids = ["old", "present", "typo"];
-        await Assert.ThrowsAsync<NotFoundException>(async () => await _ring.GetAsync());
+        await RefusesAsync("typo", "NotFoundException");
         _ids = ["old", "present", "alias/next"];
-        await Assert.ThrowsAsync<ArgumentException>(async () => await _ring.GetAsync());
+        await RefusesAsync("alias/next");
         _ids = ["old", "present"];
         _certificates = [Old, Present, [1, 2, 3]];
         await Assert.ThrowsAsync<FormatException>(async () => await _ring.GetAsync());

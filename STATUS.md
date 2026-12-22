@@ -8,19 +8,19 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 |---|---|---|
 | Specification | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 943 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 951 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Done | 259 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 156 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
+| Issuer (OpenID4VCI) | Done | 261 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
+| Verifier (OpenID4VP) | Done | 157 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
 | Test wallet | Done | 134 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
-| Web hosting (ASP.NET Core) | Done | 26 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
+| Web hosting (ASP.NET Core) | Done | 28 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
 | Redis and Valkey storage | Done | 35 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
-| Signing in AWS KMS, so the key never reaches the server | Done | 34 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. 24 protections broken on purpose: all caught but one, which the signature check covers. Not run against a real AWS account |
+| Signing in AWS KMS, so the key never reaches the server | Done | 46 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. A separate AI reviewer found no way for a bad signature to get out, and 8 problems: 3 medium, 5 low, mostly in handling KMS failures. All are fixed with tests, and none of the 43 breaks made on purpose in the fixes went unnoticed. The fixes have not been reviewed separately. Not run against a real AWS account |
 | Approved-wallet check | Not started | |
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
@@ -40,3 +40,4 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 - **2026-12-23:** Web hosting, Redis storage and whole-system attack tests finished. The first prototype was removed, because everything it did now exists on the standard formats.
 - **2026-12-23:** Two separate AI reviewers checked all the code. The main fixes: the Redis store no longer needs admin rights, one link or token can no longer fill the storage, and a deleted secret stops being used within minutes.
 - **2026-12-23:** AWS KMS signing added. The repo is now under the MIT licence, and security problems can be reported privately on GitHub.
+- **2026-12-23:** AWS KMS signing reviewed and 8 problems fixed. An old disabled key no longer stops the current one, health checks make a trial signature, and logs name the key and the reason when signing fails.

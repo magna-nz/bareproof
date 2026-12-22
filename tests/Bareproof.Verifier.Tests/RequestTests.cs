@@ -185,6 +185,23 @@ public class RequestTests
     }
 
     [Fact]
+    public async Task The_health_check_fails_when_the_key_cannot_sign_and_says_why()
+    {
+        await _site.Verifier.CheckReadyAsync();
+        var certificate = _site.Keys.Keys[0].CertificateDer;
+        _site.Keys = new KeySet([new CertifiedKey(new RefusingKey(), certificate)], []);
+        Assert.Equal("The key is off.", (await Assert.ThrowsAsync<SigningKeyException>(() => _site.Verifier.CheckReadyAsync())).Message);
+        _site.Keys = new KeySet([], [certificate]);
+        Assert.Contains("missing or disabled", (await Assert.ThrowsAsync<SigningKeyException>(() => _site.Verifier.CheckReadyAsync())).Message);
+    }
+
+    private sealed class RefusingKey : ISigningKey
+    {
+        public byte[] PublicKey => TestKeys.Site.PublicKey;
+        public Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default) => throw new SigningKeyException("The key is off.");
+    }
+
+    [Fact]
     public async Task Bad_arguments_are_refused()
     {
         var verifier = _site.Verifier;

@@ -217,7 +217,7 @@ await fetch(&quot;/age-check/finish?code=&quot; + code,
 <p>With a seed in a secret store, the signing key is in your server's memory while it runs. A key service that signs without releasing the key is safer.</p>
 <h3>Signing in AWS KMS</h3>
 <p>With the <code>Bareproof.Aws</code> package, the private key never leaves AWS. AWS sees only a digest of each credential, not what it says. Create a key with the spec <code>ML_DSA_65</code>, for signing and verifying. Your server needs only the <code>kms:GetPublicKey</code> and <code>kms:Sign</code> permissions on it.</p>
-<p>Use the key's ID or ARN, not an alias. A wrong ID stops signing straight away, so you see the mistake when you make it. Each credential is one signing call, so check that your KMS request limit covers your busiest moment. We have tested this with a stand-in for AWS, not a real account yet.</p>
+<p>Use the key's ID or ARN, not an alias. A wrong ID stops signing straight away, so you see the mistake when you make it. An old key that you disable doesn't stop the current one. Take its ID off the list before AWS deletes it, and keep its certificate. Each credential is one signing call, so check that your KMS request limit covers your busiest moment. We have tested this with a stand-in for AWS, not a real account yet.</p>
 <h3>Making a key</h3>
 <p>For a seed, do this once, on a trusted computer, and put the seed in your secret store. With AWS KMS there is no seed: only the certificate is made. The certificate is public.</p><h3>Changing keys</h3>
 <p>Publish the new certificate ahead of time, starting on a later Monday. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
@@ -227,9 +227,9 @@ await fetch(&quot;/age-check/finish?code=&quot; + code,
 <p>A normal connection is enough. It needs permission to run scripts and <code>INFO</code>, but no admin rights.</p>
 <p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>
 <h3>Health and rate limits</h3>
-<p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage can be used now. It doesn't notice storage that is full, so watch its memory too. Add a rate limit to the wallet addresses <strong>and to your own page that starts a proof</strong>, because anyone can call them. Without one, someone could fill your storage and stop proofs for everyone.</p>
+<p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage can be used now. It makes a trial signature at most once a minute, so it also notices a key it isn't allowed to sign with. The page shows only the kind of error, and your log has the key and the reason. It doesn't notice storage that is full, so watch its memory too. Add a rate limit to the wallet addresses <strong>and to your own page that starts a proof</strong>, because anyone can call them. Without one, someone could fill your storage and stop proofs for everyone.</p>
 <h3>Logging</h3>
-<p>The libraries never log codes, tokens, attributes, keys or credentials.</p>
+<p>The libraries never log codes, tokens, attributes, private keys or credentials. If a signing key fails, the log names it by its AWS KMS address, which includes your AWS account number.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var secrets = new TextSecretSource(
     name =&gt; builder.Configuration[name]);

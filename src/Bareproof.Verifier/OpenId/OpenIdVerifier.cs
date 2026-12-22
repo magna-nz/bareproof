@@ -31,6 +31,7 @@ public sealed class OpenIdVerifier
     private readonly OpenIdVerifierOptions _options;
     private readonly ITrustSource _trust;
     private readonly IKeyRing _siteKeys;
+    private readonly TrialSigner _trial;
     private readonly ITransactionStore _store;
     private readonly TimeProvider _clock;
     private readonly AnswerChecker _checker;
@@ -45,6 +46,7 @@ public sealed class OpenIdVerifier
         Validate(options);
         (_options, _siteKeys, _trust, _store, _clock) = (options, siteKeys, trust, store, clock ?? TimeProvider.System);
         _checker = new AnswerChecker(trust, _clock);
+        _trial = new TrialSigner(_clock);
     }
 
     /// <summary>Starts a proof for one browser session. It replaces the session's earlier request.</summary>
@@ -58,7 +60,7 @@ public sealed class OpenIdVerifier
 
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(_clock.GetUtcNow().ToUnixTimeSeconds());
         var expiresAt = issuedAt + _options.RequestLifetime;
-        var signer = await GetSignerAsync(expiresAt, ct).ConfigureAwait(false);
+        var signer = FindSigner(await _siteKeys.GetAsync(ct).ConfigureAwait(false), expiresAt);
 
         // Separate values, so that knowing one does not give away another.
         var (id, requestId, answerId, state, nonce) = (NewSecret(), NewSecret(), NewSecret(), NewSecret(), NewSecret());
@@ -79,9 +81,20 @@ public sealed class OpenIdVerifier
     }
 
     /// <summary>For health checks. Throws if a proof could not be asked for and checked now.</summary>
+    /// <remarks>Makes a trial signature at most once a minute, so it can be that late to notice that a key has stopped signing.</remarks>
     public async Task CheckReadyAsync(CancellationToken ct = default)
     {
-        await GetSignerAsync(_clock.GetUtcNow() + _options.RequestLifetime, ct).ConfigureAwait(false);
+        var keys = await _siteKeys.GetAsync(ct).ConfigureAwait(false);
+        CertifiedKey signer;
+        try
+        {
+            signer = FindSigner(keys, _clock.GetUtcNow() + _options.RequestLifetime);
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new SigningKeyException(e.Message, e); // So that the reason can be logged.
+        }
+        await _trial.CheckAsync(signer.Key, ct).ConfigureAwait(false);
         await _trust.GetAsync(ct).ConfigureAwait(false);
         await _store.GetAsync(Key("ready", NewSecret()), ct).ConfigureAwait(false);
     }
@@ -219,9 +232,9 @@ public sealed class OpenIdVerifier
         throw new InvalidOperationException("Too many requests were started for this session at the same time.");
     }
 
-    private async Task<CertifiedKey> GetSignerAsync(DateTimeOffset until, CancellationToken ct)
+    private CertifiedKey FindSigner(KeySet keys, DateTimeOffset until)
     {
-        var signer = (await _siteKeys.GetAsync(ct).ConfigureAwait(false)).Current(_clock.GetUtcNow());
+        var signer = keys.Current(_clock.GetUtcNow());
         var certificate = Certificates.Read(signer.CertificateDer);
         if (certificate.Host != _options.Host) throw new InvalidOperationException("The site's current certificate is for another host.");
         if (certificate.NotAfter < until) throw new InvalidOperationException("The site's current certificate has ended, or ends before the request would.");

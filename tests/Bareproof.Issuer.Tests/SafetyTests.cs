@@ -3,6 +3,7 @@ using System.Text.Json;
 using Bareproof.Core;
 using Bareproof.Core.Crypto;
 using Bareproof.Core.Jose;
+using Bareproof.Core.Keys;
 using Bareproof.Issuer.OpenId;
 using Bareproof.Issuer.Tests.Support;
 
@@ -301,6 +302,40 @@ public class SafetyTests
         await FailsAsync();
         _world.Clock.Now = World.Monday.AddYears(1).AddDays(8);
         await FailsAsync();
+    }
+
+    [Fact]
+    public async Task The_health_check_fails_when_the_key_cannot_sign_and_says_why()
+    {
+        _world.Keys = new([new CertifiedKey(new RefusingKey(), World.Certificate)], []);
+        Assert.Equal("The key is off.", (await Assert.ThrowsAsync<SigningKeyException>(() => _world.Issuer.CheckReadyAsync())).Message);
+        _world.Keys = new([], [World.Certificate]);
+        Assert.Contains("missing or disabled", (await Assert.ThrowsAsync<SigningKeyException>(() => _world.Issuer.CheckReadyAsync())).Message);
+    }
+
+    [Fact]
+    public async Task The_app_is_told_which_failures_are_its_own()
+    {
+        var wallet = await Wallet.ReadyAsync(_world);
+        var good = _world.Keys;
+        _world.Keys = new([new CertifiedKey(new RefusingKey(), World.Certificate)], []);
+        (await wallet.SendCredentialAsync()).AssertError("temporarily_unavailable", 503);
+        Assert.Equal(new IssuerRefusal("temporarily_unavailable", "The key is off.") { IsFault = true }, _world.LastRefusal);
+
+        _world.Keys = good;
+        _world.KeyFailure = new HttpRequestException("private detail");
+        (await wallet.SendCredentialAsync()).AssertError("temporarily_unavailable", 503);
+        Assert.Equal("Something the issuer depends on failed with HttpRequestException.", _world.LastRefusal.Detail);
+        Assert.True(_world.LastRefusal.IsFault);
+
+        (await _world.Issuer.TokenAsync(null, default, [])).AssertError("invalid_request");
+        Assert.False(_world.LastRefusal.IsFault);
+    }
+
+    private sealed class RefusingKey : ISigningKey
+    {
+        public byte[] PublicKey => World.IssuerKey.PublicKey;
+        public Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default) => throw new SigningKeyException("The key is off.");
     }
 
     [Fact]

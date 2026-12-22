@@ -30,4 +30,8 @@ public sealed record OpenIdIssuerOptions
 public sealed record CredentialOffer(string Link, string? TransactionCode);
 
 /// <summary>Why a request was refused. For the app's logs, never for the caller.</summary>
-public sealed record IssuerRefusal(string Error, string Detail);
+public sealed record IssuerRefusal(string Error, string Detail)
+{
+    /// <summary>The issuer, or something it depends on, failed. Otherwise the request was at fault.</summary>
+    public bool IsFault { get; init; }
+}

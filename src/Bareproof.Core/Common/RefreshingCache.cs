@@ -54,14 +54,18 @@ internal sealed class RefreshingCache<T>(
         var startedAt = clock.GetUtcNow(); // The value may be as old as this.
         T? value = null;
         Exception? failure = null;
+        using var timeout = new CancellationTokenSource(times.Timeout, clock);
         try
         {
-            using var timeout = new CancellationTokenSource(times.Timeout, clock);
-            value = await load(timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+            var work = load(timeout.Token);
+            // It may fail after we stop waiting, when nobody else would look.
+            _ = work.ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            value = await work.WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (Exception e)
         {
-            failure = e;
+            // Otherwise a slow service looks as if a caller had cancelled.
+            failure = e is OperationCanceledException && timeout.IsCancellationRequested ? new TimeoutException($"It took longer than {times.Timeout.TotalSeconds:0} seconds.", e) : e;
         }
 
         lock (_lock)

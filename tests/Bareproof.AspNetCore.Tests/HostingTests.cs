@@ -182,8 +182,8 @@ public class HostingTests
             (s => s.Replace(ServiceDescriptor.Singleton<ISecretSource>(new Broken())), "Unhealthy Not ready: SecretUnavailableException.", "Healthy "),
             (s => s.Replace(ServiceDescriptor.Singleton<Core.Trust.ITrustSource>(new Broken())), "Healthy ", "Unhealthy Not ready: TrustUnavailableException."),
             (s => s.Replace(ServiceDescriptor.Singleton<ITransactionStore>(new Broken())), "Unhealthy Not ready: TimeoutException.", "Unhealthy Not ready: TimeoutException."),
-            (s => { s.RemoveAll<OpenIdIssuer>(); s.AddBareproofIssuer<Users>(new() { IssuerId = "https://id.example", Facts = [Core.Rules.Fact.AgeAtLeast(18)] }, _ => new Broken()); }, "Unhealthy Not ready: InvalidOperationException.", "Healthy "),
-            (s => { s.RemoveAll<OpenIdVerifier>(); s.AddBareproofVerifier(LiveApp.Site, _ => new Broken()); }, "Healthy ", "Unhealthy Not ready: InvalidOperationException."),
+            (s => { s.RemoveAll<OpenIdIssuer>(); s.AddBareproofIssuer<Users>(new() { IssuerId = "https://id.example", Facts = [Core.Rules.Fact.AgeAtLeast(18)] }, _ => new Broken()); }, "Unhealthy Not ready: SigningKeyException.", "Healthy "),
+            (s => { s.RemoveAll<OpenIdVerifier>(); s.AddBareproofVerifier(LiveApp.Site, _ => new Broken()); }, "Healthy ", "Unhealthy Not ready: SigningKeyException."),
         })
         {
             await using var app = await LiveApp.StartAsync(b => change(b.Services));
@@ -191,7 +191,33 @@ public class HostingTests
             using var reply = await http.GetAsync("/health");
             Assert.Equal(HttpStatusCode.ServiceUnavailable, reply.StatusCode);
             Assert.Equal($"bareproof-issuer: {issuer}\nbareproof-verifier: {verifier}", await reply.Content.ReadAsStringAsync());
+            Assert.DoesNotContain("private detail", app.Logs.All);
         }
+    }
+
+    [Fact]
+    public async Task The_log_says_why_a_key_is_not_ready()
+    {
+        await using var app = await LiveApp.StartAsync(b =>
+        {
+            b.Services.RemoveAll<OpenIdIssuer>();
+            b.Services.RemoveAll<OpenIdVerifier>();
+            b.Services.AddBareproofIssuer<Users>(new() { IssuerId = "https://id.example", Facts = [Core.Rules.Fact.AgeAtLeast(18)] }, _ => new Broken());
+            b.Services.AddBareproofVerifier(LiveApp.Site, _ => new Broken());
+        });
+        using var http = app.Browser();
+        using var reply = await http.GetAsync("/health");
+        foreach (var name in new[] { "bareproof-issuer", "bareproof-verifier" })
+            Assert.Contains(app.Logs.From(LogLevel.Warning), l => l.StartsWith($"{name} is not ready. No certificate has started by this Monday."));
+    }
+
+    [Fact]
+    public async Task Our_own_failures_are_logged_as_warnings()
+    {
+        await using var app = await LiveApp.StartAsync(b => b.Services.Replace(ServiceDescriptor.Singleton<ISecretSource>(new Broken())));
+        using var http = app.Browser();
+        await http.PostAsync("https://id.example/nonce", null);
+        Assert.Contains("Refused a wallet's request with temporarily_unavailable. Something the issuer depends on failed with SecretUnavailableException.", app.Logs.From(LogLevel.Warning));
     }
 
     [Theory]

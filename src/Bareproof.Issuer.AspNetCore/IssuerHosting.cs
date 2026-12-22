@@ -35,7 +35,7 @@ public static class IssuerHosting
             return new OpenIdIssuer(options, keys(provider), provider.GetRequiredService<ISecretSource>(),
                 new ScopedAttributes<TAttributes>(provider.GetRequiredService<IServiceScopeFactory>()), provider.GetRequiredService<ITransactionStore>(),
                 provider.GetService<TimeProvider>(),
-                refusal => logger.LogInformation("Refused a wallet's request with {Error}. {Detail}", refusal.Error, refusal.Detail));
+                refusal => logger.Log(refusal.IsFault ? LogLevel.Warning : LogLevel.Information, "Refused a wallet's request with {Error}. {Detail}", refusal.Error, refusal.Detail));
         });
         return services;
     }
@@ -70,7 +70,8 @@ public static class IssuerHosting
 
     /// <summary>Healthy if credentials can be issued now.</summary>
     public static IHealthChecksBuilder AddBareproofIssuer(this IHealthChecksBuilder builder, string name = "bareproof-issuer") =>
-        builder.Add(new HealthCheckRegistration(name, provider => new ReadyCheck(provider.GetRequiredService<OpenIdIssuer>().CheckReadyAsync), null, null));
+        builder.Add(new HealthCheckRegistration(name, provider => new ReadyCheck(
+            provider.GetRequiredService<OpenIdIssuer>().CheckReadyAsync, provider.GetRequiredService<ILoggerFactory>().CreateLogger<OpenIdIssuer>()), null, null));
 
     private sealed class ScopedAttributes<T>(IServiceScopeFactory scopes) : IAttributeSource where T : class, IAttributeSource
     {

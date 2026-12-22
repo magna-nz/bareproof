@@ -55,7 +55,8 @@ public static class VerifierHosting
 
     /// <summary>Healthy if proofs can be asked for and checked now.</summary>
     public static IHealthChecksBuilder AddBareproofVerifier(this IHealthChecksBuilder builder, string name = "bareproof-verifier") =>
-        builder.Add(new HealthCheckRegistration(name, provider => new ReadyCheck(provider.GetRequiredService<OpenIdVerifier>().CheckReadyAsync), null, null));
+        builder.Add(new HealthCheckRegistration(name, provider => new ReadyCheck(
+            provider.GetRequiredService<OpenIdVerifier>().CheckReadyAsync, provider.GetRequiredService<ILoggerFactory>().CreateLogger<OpenIdVerifier>()), null, null));
 
     private static string Pattern(string address)
     {

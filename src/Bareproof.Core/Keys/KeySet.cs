@@ -22,7 +22,7 @@ public sealed record KeySet(IReadOnlyList<CertifiedKey> Keys, IReadOnlyList<byte
         }
 
         if (CertificateSchedule.CurrentIndex(infos, now) is not { } index) throw new InvalidOperationException("No certificate has started by this Monday.");
-        if (index >= Keys.Count) throw new InvalidOperationException("The current certificate's key is missing.");
+        if (index >= Keys.Count) throw new InvalidOperationException("The current certificate's key is missing or disabled.");
         if (!IsPair(Keys[index], infos[index])) throw new InvalidOperationException("The current certificate is for another key.");
         return Keys[index];
     }
