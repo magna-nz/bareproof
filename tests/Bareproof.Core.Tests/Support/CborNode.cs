@@ -21,7 +21,7 @@ internal sealed class CborNode
     public static CborNode Decode(byte[] data)
     {
         var position = 0;
-        var node = Read(data, ref position, "");
+        var node = Read(data, ref position, "", false);
         Assert.Equal(data.Length, position);
         return node;
     }
@@ -41,7 +41,7 @@ internal sealed class CborNode
         _ => _raw,
     };
 
-    private static CborNode Read(byte[] data, ref int position, string path)
+    private static CborNode Read(byte[] data, ref int position, string path, bool isEmbedded)
     {
         var start = position;
         var (major, value) = ReadHead(data, ref position);
@@ -50,11 +50,11 @@ internal sealed class CborNode
         {
             case 2:
                 position += value;
-                if (HoldsCbor(data[(position - value)..position])) node.Children.Add(Read(data[(position - value)..position], path));
+                if (isEmbedded || IsHeaderOrPayload(path)) node.Children.Add(Decode(data[(position - value)..position], path));
                 break;
             case 3: position += value; break;
             case 4:
-                for (var i = 0; i < value; i++) node.Children.Add(Read(data, ref position, $"{path}[{i}]"));
+                for (var i = 0; i < value; i++) node.Children.Add(Read(data, ref position, $"{path}[{i}]", false));
                 break;
             case 5:
                 for (var i = 0; i < value; i++)
@@ -64,25 +64,26 @@ internal sealed class CborNode
                     var name = keyMajor == 0 ? $"{keyValue}" : keyMajor == 1 ? $"{-1 - keyValue}" : System.Text.Encoding.ASCII.GetString(data, position, keyValue);
                     if (keyMajor > 1) position += keyValue;
                     node.Keys.Add(data[keyStart..position]);
-                    node.Children.Add(Read(data, ref position, $"{path}/{name}"));
+                    node.Children.Add(Read(data, ref position, $"{path}/{name}", false));
                 }
                 break;
             case 6:
                 node._tag = value;
-                node.Children.Add(Read(data, ref position, path));
+                node.Children.Add(Read(data, ref position, path, isEmbedded: value == 24));
                 break;
         }
         node._raw = data[start..position];
         return node;
     }
 
-    private static CborNode Read(byte[] data, string path)
+    private static CborNode Decode(byte[] data, string path)
     {
         var position = 0;
-        return Read(data, ref position, path);
+        return Read(data, ref position, path, false);
     }
 
-    private static bool HoldsCbor(byte[] content) => content is [0xa0 or 0xa1 or 0xa2 or 0xa4 or 0xa6, ..] or [0xd8, 0x18, ..];
+    /// <summary>The two parts of a COSE_Sign1 that hold CBOR without tag 24. Goes by position, because random bytes can look like CBOR.</summary>
+    private static bool IsHeaderOrPayload(string path) => path.EndsWith("[0]") || path.EndsWith("issuerAuth[2]");
 
     private static (int Major, int Value) ReadHead(byte[] data, ref int position)
     {

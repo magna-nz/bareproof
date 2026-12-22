@@ -16,13 +16,13 @@ internal sealed class CoseSign1
     /// <param name="unknown">Receives the name of every header that is not in the contract.</param>
     public CoseSign1(CborReader reader, string path, bool hasCertificate, List<string> unknown)
     {
-        if (reader.ReadStartArray() != 4) throw new MalformedMdocException($"{path} must have 4 parts.");
+        reader.ReadStartArray();
         _protected = reader.ReadByteString();
         var unprotectedHeaders = new CborFields(reader, $"{path}.unprotected");
         if (reader.PeekState() == CborReaderState.Null) reader.ReadNull();
         else Payload = reader.ReadByteString();
         _signature = reader.ReadByteString();
-        reader.ReadEndArray();
+        reader.ReadEndArray(); // Refuses a fifth part.
 
         var protectedHeaders = new CborFields(_protected, $"{path}.protected");
         Algorithm = protectedHeaders.Take(AlgorithmLabel).ReadInt64();

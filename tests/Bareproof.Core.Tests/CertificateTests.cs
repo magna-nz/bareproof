@@ -236,6 +236,23 @@ public class CertificateTests
         Assert.Throws<FormatException>(() => Certificates.Read(System.Text.Encoding.ASCII.GetBytes(pem)));
     }
 
+    /// <summary>Correctly signed, but the serial number's size takes two bytes instead of one.</summary>
+    [Fact]
+    public void Refuses_looser_encoding_inside_the_signed_part()
+    {
+        byte[] Certificate(string serial)
+        {
+            var signedPart = X509CertificateStructure.GetInstance(Asn1Object.FromByteArray(new Builder().Build())).TbsCertificate.GetDerEncoded();
+            Assert.Equal("A003020102020105", Convert.ToHexString(signedPart[4..12])); // Version 3, then serial number 5.
+            var changed = Sequence([.. signedPart[4..9], .. Convert.FromHexString(serial), .. signedPart[12..]]);
+            return Sequence([.. changed, .. MlDsa65.GetDerEncoded(), .. new DerBitString(MlDsa.Sign(SiteSeed, changed)).GetDerEncoded()]);
+        }
+        static byte[] Sequence(byte[] content) => [0x30, 0x82, (byte)(content.Length >> 8), (byte)content.Length, .. content];
+
+        Certificates.Read(Certificate("020105"));
+        Assert.Contains("not DER", Assert.Throws<FormatException>(() => Certificates.Read(Certificate("02810105"))).Message);
+    }
+
     /// <summary>A stack overflow would end the whole process, so this runs on a small stack, with far more levels than any real input.</summary>
     [Theory]
     [InlineData(100)]
