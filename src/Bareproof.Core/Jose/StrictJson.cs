@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Unicode;
 
 namespace Bareproof.Core.Jose;
 
@@ -12,7 +11,6 @@ public static class StrictJson
     public static JsonElement ParseObject(ReadOnlySpan<byte> utf8, int maxBytes)
     {
         if (utf8.Length > maxBytes) throw new MalformedJoseException("JSON is too large.");
-        if (!Utf8.IsValid(utf8)) throw new MalformedJoseException("JSON is not UTF-8.");
         try
         {
             var root = JsonElement.Parse(utf8, Options);
@@ -39,7 +37,10 @@ public static class StrictJson
         }
     }
 
-    /// <summary>An escape such as \ud800 alone is valid JSON, but would throw when a caller reads it later.</summary>
+    /// <summary>
+    /// The parser lets invalid UTF-8 through, and escapes such as \ud800 alone. Both throw when the text is read, so
+    /// read all of it now instead of leaving that to callers.
+    /// </summary>
     private static void RequireReadableText(JsonElement element)
     {
         switch (element.ValueKind)

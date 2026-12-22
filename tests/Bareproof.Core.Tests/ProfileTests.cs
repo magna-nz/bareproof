@@ -133,6 +133,7 @@ public class ProfileTests
     [Theory]
     [InlineData("2026-12-21T00:00:01Z", "2026-12-21T00:00:01Z", "2027-01-11T00:00:01Z")] // Not midnight.
     [InlineData("2026-12-22T00:00:00Z", "2026-12-22T00:00:00Z", "2027-01-12T00:00:00Z")] // Tuesdays.
+    [InlineData("2026-12-22T00:00:00Z", "2026-12-22T00:00:00Z", "2027-01-11T00:00:00Z")] // Only the end is a Monday.
     [InlineData("2026-12-21T00:00:01Z", "2026-12-21T00:00:00Z", "2027-01-11T00:00:00Z")] // Signed differs by a second.
     [InlineData("2026-12-14T00:00:00Z", "2026-12-21T00:00:00Z", "2027-01-11T00:00:00Z")] // Signed differs by a week.
     [InlineData("2026-12-21T00:00:00Z", "2026-12-21T00:00:00Z", "2027-01-11T00:00:01Z")] // Ends a second late.
