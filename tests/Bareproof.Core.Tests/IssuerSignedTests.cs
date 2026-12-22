@@ -88,7 +88,7 @@ public class IssuerSignedTests
     }
 
     [Fact]
-    public async Task Random_values_and_signatures_differ_each_time()
+    public async Task Random_values_differ_each_time()
     {
         var first = IssuerSigned.Parse(await Create());
         var second = IssuerSigned.Parse(await Create());
