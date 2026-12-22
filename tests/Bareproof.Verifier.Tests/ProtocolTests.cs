@@ -241,6 +241,33 @@ public class ProtocolTests
         Assert.Equal(ProofFailure.NotAnswered, (await _site.CompleteAsync(code)).Failure);
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, true)] // The answer is used up by now, so the user would have to start again.
+    [InlineData(4, true)]
+    public async Task A_wallet_that_hangs_up_does_not_lose_the_users_proof(int at, bool isFinished)
+    {
+        var asked = await _site.AskAsync(flow: ProofFlow.OtherDevice);
+        var form = asked.Form(Asked.Token(("proof", await asked.ProveAsync())));
+        using var caller = new CancellationTokenSource();
+        _site.Store.Reset();
+        _site.Store.Before = call =>
+        {
+            if (call == at) caller.Cancel();
+            return Task.CompletedTask;
+        };
+        _site.Store.HonoursCancel = true;
+        var body = await new FormUrlEncodedContent(form).ReadAsByteArrayAsync();
+        var answer = _site.Verifier.ReceiveAnswerAsync(asked.AnswerId, "application/x-www-form-urlencoded", body, caller.Token);
+        if (isFinished) Assert.Equal(200, (await answer).Status);
+        else await Assert.ThrowsAnyAsync<OperationCanceledException>(() => answer);
+        _site.Store.Reset();
+
+        if (!isFinished) Assert.Equal(200, (await _site.Verifier.ReceiveAnswerAsync(asked.AnswerId, "application/x-www-form-urlencoded", body)).Status);
+        Assert.True((await _site.CompleteAsync(null)).IsValid);
+    }
+
     /// <summary>The new request comes before each store call of the old answer in turn.</summary>
     [Fact]
     public async Task An_answer_that_is_half_done_when_its_request_is_replaced_is_never_readable()

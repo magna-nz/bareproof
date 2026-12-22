@@ -419,7 +419,7 @@ What the design cannot fix yet, and what lowers the risk:
 
 ## 13. Public C# types
 
-`ProtocolReply` keeps the libraries independent of any web framework. ASP.NET Core packages come in a later milestone.
+`ProtocolReply` keeps the libraries independent of any web framework. The ASP.NET Core packages below host them.
 
 <!-- api -->
 ```csharp
@@ -814,6 +814,8 @@ namespace Bareproof.Issuer.OpenId
     public sealed class OpenIdIssuer
     {
         public OpenIdIssuer(OpenIdIssuerOptions options, IKeyRing keys, ISecretSource secrets, IAttributeSource attributes, ITransactionStore store, TimeProvider? clock = null, Action<IssuerRefusal>? onRefused = null);
+        /// <summary>For health checks. Throws if credentials could not be issued now.</summary>
+        public Task CheckReadyAsync(CancellationToken ct = default);
         public Task<IssuerDescription> GetDescriptionAsync(CancellationToken ct = default);
         /// <summary>Call only for the signed-in user. Null if the fact is not true of them, or not known.</summary>
         public Task<CredentialOffer?> CreateOfferAsync(string userId, string factId, bool requireTransactionCode = true, CancellationToken ct = default);
@@ -882,6 +884,8 @@ namespace Bareproof.Verifier.OpenId
     {
         public OpenIdVerifier(OpenIdVerifierOptions options, IKeyRing siteKeys, ITrustSource trust, ITransactionStore store, TimeProvider? clock = null);
         public Task<ProofRequest> CreateRequestAsync(string sessionId, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default);
+        /// <summary>For health checks. Throws if a proof could not be asked for and checked now.</summary>
+        public Task CheckReadyAsync(CancellationToken ct = default);
         public Task<ProtocolReply> GetRequestObjectAsync(string requestId, CancellationToken ct = default);
         public Task<ProtocolReply> ReceiveAnswerAsync(string answerId, string? contentType, ReadOnlyMemory<byte> body, CancellationToken ct = default);
         /// <summary>NotAnswered also covers a wrong session or code, an expired request, and a result already read.</summary>
@@ -918,6 +922,61 @@ namespace Bareproof.Testing
 ```
 
 `CompleteAsync` takes no request ID: each browser session has one outstanding request, and creating a new one replaces it.
+
+### ASP.NET Core packages
+
+<!-- api -->
+```csharp
+namespace Bareproof.Issuer.AspNetCore
+{
+    using Bareproof.Core.Keys;
+    using Bareproof.Issuer.OpenId;
+    using Microsoft.AspNetCore.Builder;
+    using Microsoft.AspNetCore.Routing;
+    using Microsoft.Extensions.DependencyInjection;
+
+    public static class IssuerHosting
+    {
+        public static IServiceCollection AddBareproofIssuer<TAttributes>(this IServiceCollection services, OpenIdIssuerOptions options, Func<IServiceProvider, IKeyRing> keys) where TAttributes : class, IAttributeSource;
+        public static IEndpointConventionBuilder MapBareproofIssuer(this IEndpointRouteBuilder endpoints);
+        public static IHealthChecksBuilder AddBareproofIssuer(this IHealthChecksBuilder builder, string name = "bareproof-issuer");
+    }
+}
+
+namespace Bareproof.Verifier.AspNetCore
+{
+    using Bareproof.Core.Keys;
+    using Bareproof.Verifier.OpenId;
+    using Microsoft.AspNetCore.Builder;
+    using Microsoft.AspNetCore.Http;
+    using Microsoft.AspNetCore.Routing;
+    using Microsoft.Extensions.DependencyInjection;
+
+    public static class VerifierHosting
+    {
+        public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, OpenIdVerifierOptions options, Func<IServiceProvider, IKeyRing> keys);
+        public static IEndpointConventionBuilder MapBareproofVerifier(this IEndpointRouteBuilder endpoints);
+        public static IHealthChecksBuilder AddBareproofVerifier(this IHealthChecksBuilder builder, string name = "bareproof-verifier");
+    }
+
+    /// <summary>Asks for proofs from your pages, tied to the browser by a cookie.</summary>
+    public sealed class BrowserProofs
+    {
+        public const string CookieName = "__Host-bareproof";
+        public BrowserProofs(OpenIdVerifier verifier, Microsoft.Extensions.Logging.ILogger<BrowserProofs> logger);
+        public Task<ProofRequest> StartAsync(HttpContext context, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default);
+        public Task<ProofResult> FinishAsync(HttpContext context, ProofPolicy policy, string? responseCode, CancellationToken ct = default);
+    }
+}
+```
+
+- Every reply has `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. A 401 also has `WWW-Authenticate: DPoP algs="ML-DSA-65"`.
+- A body over the library's limit gets 413, without being read to the end.
+- The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
+- A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
+- The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
+- Health replies name only the exception's type.
+- Once a wallet's answer is used up, the verifier records the result even if the wallet disconnects.
 
 ## 14. Multipaz notes for the harness
 

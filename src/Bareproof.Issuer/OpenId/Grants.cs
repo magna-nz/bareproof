@@ -47,6 +47,9 @@ internal sealed class Grants(string issuerId, ITransactionStore store, TimeProvi
     public Task<Grant?> FindRefreshTokenAsync(string token, CancellationToken ct) => FindAsync(RefreshTokens, token, ct);
     public Task<bool> DeleteRefreshTokenAsync(string token, CancellationToken ct) => UseAsync(RefreshTokens, token, ct);
 
+    /// <summary>Throws if the store cannot be reached.</summary>
+    public Task CheckReadyAsync(CancellationToken ct) => store.GetAsync(Hash("ready"), ct);
+
     /// <summary>The order matters. See the class summary.</summary>
     public async Task StopUserAsync(string userId, CancellationToken ct)
     {

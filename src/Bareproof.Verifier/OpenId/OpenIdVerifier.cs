@@ -24,10 +24,12 @@ public sealed class OpenIdVerifier
     private const int MaxEntriesPerSession = 30;
     private const int MaxReplaceAttempts = 10;
     private const string ClientIdPrefix = "x509_san_dns:";
+    internal const int MaxBodyBytes = MaxLargeAnswerBytes;
     private static readonly TimeSpan ResultLifetime = TimeSpan.FromMinutes(2);
     private static readonly ProofResult NotAnswered = new(ProofFailure.NotAnswered, [], RelayProtected: false);
 
     private readonly OpenIdVerifierOptions _options;
+    private readonly ITrustSource _trust;
     private readonly IKeyRing _siteKeys;
     private readonly ITransactionStore _store;
     private readonly TimeProvider _clock;
@@ -41,7 +43,7 @@ public sealed class OpenIdVerifier
         ArgumentNullException.ThrowIfNull(trust);
         ArgumentNullException.ThrowIfNull(store);
         Validate(options);
-        (_options, _siteKeys, _store, _clock) = (options, siteKeys, store, clock ?? TimeProvider.System);
+        (_options, _siteKeys, _trust, _store, _clock) = (options, siteKeys, trust, store, clock ?? TimeProvider.System);
         _checker = new AnswerChecker(trust, _clock);
     }
 
@@ -76,6 +78,14 @@ public sealed class OpenIdVerifier
         return new ProofRequest($"openid4vp://?client_id={Uri.EscapeDataString(saved.ClientId)}&request_uri={Uri.EscapeDataString($"{_options.RequestUriBase}/{requestId}")}");
     }
 
+    /// <summary>For health checks. Throws if a proof could not be asked for and checked now.</summary>
+    public async Task CheckReadyAsync(CancellationToken ct = default)
+    {
+        await GetSignerAsync(_clock.GetUtcNow() + _options.RequestLifetime, ct).ConfigureAwait(false);
+        await _trust.GetAsync(ct).ConfigureAwait(false);
+        await _store.GetAsync(Key("ready", NewSecret()), ct).ConfigureAwait(false);
+    }
+
     /// <summary>For <c>GET {RequestUriBase}/{requestId}</c>.</summary>
     public async Task<ProtocolReply> GetRequestObjectAsync(string requestId, CancellationToken ct = default)
     {
@@ -107,6 +117,7 @@ public sealed class OpenIdVerifier
 
             // Only one answer gets past this line, and it is used up whatever it proves.
             if (await _store.TakeAsync(answerKey, ct).ConfigureAwait(false) is null) return Error(400, "invalid_request");
+            ct = CancellationToken.None; // The answer is used up, so finish even if the wallet hangs up.
             await _store.TakeAsync(Convert.FromHexString(request.RequestKey), ct).ConfigureAwait(false);
 
             var result = answer.IsError

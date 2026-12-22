@@ -12,11 +12,12 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Done | 250 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing. Not yet run with a real wallet |
-| Verifier (OpenID4VP) | Done | 151 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check. Not yet run with a real wallet |
+| Issuer (OpenID4VCI) | Done | 250 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
+| Verifier (OpenID4VP) | Done | 155 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
 | Test wallet | Done | 130 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
-| Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. Real Multipaz against our .NET servers is next |
-| Web hosting (ASP.NET Core) | Not started | |
+| Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
+| Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
+| Web hosting (ASP.NET Core) | Done | 24 tests on a real HTTPS server |
 | Redis storage, Azure Key Vault, AWS keys | Not started | |
 | Approved-wallet check | Not started | |
 | Attack tests | Not started | |
@@ -33,3 +34,4 @@ The older prototype still works and passes its 78 tests. It uses its own message
 - **2026-12-23:** Issuer library finished: offers, tokens, refills, batches, daily limits and stopping a user.
 - **2026-12-23:** Verifier library finished: policies, signed requests, encrypted answers and one-time results.
 - **2026-12-23:** Test wallet finished. The whole flow works in .NET, from issuer to wallet to site.
+- **2026-12-23:** The published Multipaz wallet collected credentials from our issuer and proved facts to our site. It worked without changing either library.

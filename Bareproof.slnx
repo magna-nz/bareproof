@@ -5,11 +5,14 @@
   <Folder Name="/src/">
     <Project Path="src/Bareproof.Client/Bareproof.Client.csproj" />
     <Project Path="src/Bareproof.Core/Bareproof.Core.csproj" />
+    <Project Path="src/Bareproof.Issuer.AspNetCore/Bareproof.Issuer.AspNetCore.csproj" />
     <Project Path="src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
     <Project Path="src/Bareproof.Testing/Bareproof.Testing.csproj" />
+    <Project Path="src/Bareproof.Verifier.AspNetCore/Bareproof.Verifier.AspNetCore.csproj" />
     <Project Path="src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Bareproof.AspNetCore.Tests/Bareproof.AspNetCore.Tests.csproj" />
     <Project Path="tests/Bareproof.Core.Tests/Bareproof.Core.Tests.csproj" />
     <Project Path="tests/Bareproof.Issuer.Tests/Bareproof.Issuer.Tests.csproj" />
     <Project Path="tests/Bareproof.Testing.Tests/Bareproof.Testing.Tests.csproj" />

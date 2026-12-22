@@ -52,5 +52,7 @@ jobs:
         working-directory: interop/multipaz
       - name: Multipaz checks a credential made by .NET
         run: |
-          dotnet run --project interop/dotnet -- "$RUNNER_TEMP/case"
+          dotnet run --project interop/dotnet -- case "$RUNNER_TEMP/case"
           "$(find interop/multipaz/build/install -path '*/bin/*' ! -name '*.bat' -type f)" check "$RUNNER_TEMP/case"
+      - name: Multipaz with our issuer and site, over HTTPS
+        run: dotnet run --project interop/dotnet -- wallet "$(find interop/multipaz/build/install -path '*/bin/*' ! -name '*.bat' -type f)"

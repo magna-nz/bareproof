@@ -22,8 +22,10 @@ It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signa
 | Package | For | State |
 |---|---|---|
 | `Bareproof.Core` | Shared formats, signatures, custom rules, keys and trust lists | Working |
-| `Bareproof.Issuer` | Organisations that know their users | Built and tested. Web hosting package to come |
-| `Bareproof.Verifier` | Websites that need a yes or no | Built and tested. Web hosting package to come |
+| `Bareproof.Issuer` | Organisations that know their users | Built and tested |
+| `Bareproof.Issuer.AspNetCore` | Running an issuer in ASP.NET Core | Built and tested |
+| `Bareproof.Verifier` | Websites that need a yes or no | Built and tested |
+| `Bareproof.Verifier.AspNetCore` | Checking proofs in ASP.NET Core | Built and tested |
 | `Bareproof.Testing` | A pretend wallet for your tests | Built and tested |
 
 None are on NuGet yet. `Bareproof.Client`, `samples/Over18` and the older classes in the other packages are the first prototype. It works, but uses its own message format and will be removed.
@@ -36,7 +38,7 @@ Needs the .NET 10 SDK.
 dotnet test --solution Bareproof.slnx
 ```
 
-Credentials are also checked against [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md).
+The issuer and site libraries are also tested with [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library, over HTTPS. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md).
 
 ## Read more
 

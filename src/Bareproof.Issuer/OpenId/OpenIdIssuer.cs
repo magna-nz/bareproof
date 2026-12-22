@@ -22,6 +22,7 @@ public sealed class OpenIdIssuer
     private const int MaxFormBytes = 16 * 1024;
     private const int MaxCredentialRequestBytes = 1024 * 1024;
     private const int MaxUserIdLength = 256;
+    internal const int MaxBodyBytes = MaxCredentialRequestBytes;
     private const int SecretSize = 32;
     private const int TransactionCodeLength = 8;
     private const int TransactionCodeCount = 100_000_000;
@@ -51,6 +52,14 @@ public sealed class OpenIdIssuer
         (_keys, _attributes, _clock, _onRefused) = (keys, attributes, clock ?? TimeProvider.System, onRefused);
         _grants = new Grants(_options.IssuerId, store, _clock);
         _nonces = new NonceMaker(_options.IssuerId, _options.NonceSecretName, secrets, _clock);
+    }
+
+    /// <summary>For health checks. Throws if credentials could not be issued now.</summary>
+    public async Task CheckReadyAsync(CancellationToken ct = default)
+    {
+        (await _keys.GetAsync(ct).ConfigureAwait(false)).Current(_clock.GetUtcNow());
+        await _nonces.CreateAsync(ct).ConfigureAwait(false);
+        await _grants.CheckReadyAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>What sites and wallets need in order to trust this issuer.</summary>

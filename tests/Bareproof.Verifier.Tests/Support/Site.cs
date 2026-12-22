@@ -130,36 +130,40 @@ internal sealed class SpyStore(ITransactionStore inner) : ITransactionStore
     /// <summary>Gets the number of the call, from 1.</summary>
     public Func<int, Task>? Before { get; set; }
 
+    /// <summary>Stops when the caller has gone, as a store over a network would.</summary>
+    public bool HonoursCancel { get; set; }
+
     public void Reset() => (_calls, Before) = (0, null);
 
-    private async Task Enter(params byte[][] data)
+    private async Task Enter(CancellationToken ct, params byte[][] data)
     {
         foreach (var item in data) Written.Enqueue(item);
         var call = Interlocked.Increment(ref _calls);
         if (Before is { } before) await before(call);
+        if (HonoursCancel) ct.ThrowIfCancellationRequested();
     }
 
     public async Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default)
     {
-        await Enter(owner, key, value);
+        await Enter(ct, owner, key, value);
         return await inner.TryAddAsync(owner, key, value, expiresAt, ownerLimit, ct);
     }
 
     public async Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default)
     {
-        await Enter(owner);
+        await Enter(ct, owner);
         await inner.RemoveOwnerAsync(owner, ct);
     }
 
     public async Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default)
     {
-        await Enter(key);
+        await Enter(ct, key);
         return await inner.GetAsync(key, ct);
     }
 
     public async Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default)
     {
-        await Enter(key);
+        await Enter(ct, key);
         return await inner.TakeAsync(key, ct);
     }
 

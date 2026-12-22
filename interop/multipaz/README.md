@@ -91,7 +91,8 @@ Multipaz a key store that knows just that (`PublicKeySecureArea.kt`).
   being *only* `digitalSignature`, and `Basic Constraints` are not all enforced here.
 - **Not trust.** Multipaz checks signatures against the certificate sent with them. Trust is this
   harness comparing bytes.
-- **Not the protocols.** No OpenID4VCI, OpenID4VP messages, HTTP, DPoP or signed requests. Wave 4.
+- **Not the protocols.** `check` covers no OpenID4VCI, OpenID4VP, HTTP, DPoP or signed requests. The run against our own
+  servers below does.
 - **Not phones.** Desktop Java and BouncyCastle 1.83, not Android or iOS key stores.
 - **Not real Multipaz issuance.** `produce` builds the MSO and `IssuerSigned` from Multipaz's
   classes, as Multipaz's own tests do. The presentation does come from Multipaz's wallet code.
@@ -139,6 +140,17 @@ harness adds these, which a wallet app using Multipaz would have to add too:
 - It stops after one refused `tx_code`; Multipaz would ask again.
 - `kotlinx-coroutines-swing`, because `ProvisioningModel` needs `Dispatchers.Main`.
 - The wallet file, and a lock so that two runs cannot use the same credential.
+
+## Against our own servers
+
+From the repository root, after `gradle --no-daemon installDist` in this folder:
+
+```bash
+dotnet run --project interop/dotnet -- wallet interop/multipaz/build/install/multipaz-harness/bin/multipaz-harness
+```
+
+This starts the .NET issuer and three sites over HTTPS, and has the published Multipaz collect, refill and present. Every
+refusal must give the expected reason. It runs on Linux and macOS.
 
 ## Where Multipaz 0.103.0 and SPEC.md differ
 
