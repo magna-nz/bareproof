@@ -1,0 +1,13 @@
+[req]
+distinguished_name = name
+[name]
+[issuer]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+[site]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+subjectAltName = DNS:shop.example
+[authority]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign
