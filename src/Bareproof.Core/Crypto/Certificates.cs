@@ -122,7 +122,7 @@ public static class Certificates
     private static bool IsMlDsa65(AlgorithmIdentifier algorithm) =>
         algorithm.Algorithm.Equals(NistObjectIdentifiers.id_ml_dsa_65) && algorithm.Parameters is null;
 
-    private static bool IsHost(string? host) => Uri.CheckHostName(host) == UriHostNameType.Dns;
+    internal static bool IsHost(string? host) => Uri.CheckHostName(host) == UriHostNameType.Dns;
 
     private static void Require(bool condition, string problem)
     {

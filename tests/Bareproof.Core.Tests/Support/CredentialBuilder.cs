@@ -59,6 +59,8 @@ internal sealed class ResponseBuilder
 {
     public static readonly byte[] Transcript = Mdoc.SessionTranscript.ForRedirect("x509_san_dns:shop.example", "nonce", null, "https://shop.example/response");
 
+    /// <summary>What the device signs.</summary>
+    public byte[] Session { get; set; } = Transcript;
     public CredentialBuilder Credential { get; } = new();
     public Fields Top { get; } = new Fields().Set("version", Text("1.0")).Set("status", Int(0));
     public Fields Document { get; } = new Fields().Set("docType", Text(CredentialBuilder.Type));
@@ -74,7 +76,7 @@ internal sealed class ResponseBuilder
     {
         var namespaces = Embedded(DeviceNamespaces.Encode());
         var headers = Bytes(ProtectedHeaders.Encode());
-        var authentication = Embedded(List(Text("DeviceAuthentication"), Transcript, Text(SignedDocType), namespaces));
+        var authentication = Embedded(List(Text("DeviceAuthentication"), Session, Text(SignedDocType), namespaces));
         var signature = MlDsa.Sign(TestKeys.DeviceSeed, List(Text("Signature1"), headers, Bytes([]), Bytes(authentication)));
 
         DeviceAuth.Set("deviceSignature", List(headers, UnprotectedHeaders.Encode(), Payload, Bytes(signature)));

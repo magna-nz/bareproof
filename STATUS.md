@@ -12,8 +12,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Done | 250 tests. 71 protections broken on purpose: 66 caught, and the other 5 change nothing an attacker could use. Not yet run with a real wallet |
-| Verifier (OpenID4VP) | Not started | |
+| Issuer (OpenID4VCI) | Done | 250 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing. Not yet run with a real wallet |
+| Verifier (OpenID4VP) | Done | 151 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check. Not yet run with a real wallet |
 | Test wallet | Not started | |
 | Web hosting (ASP.NET Core) | Not started | |
 | Redis storage, Azure Key Vault, AWS keys | Not started | |
@@ -30,3 +30,4 @@ The older prototype still works and passes its 78 tests. It uses its own message
 - **2026-12-22:** Core merged. The published Multipaz accepts a credential and proof made by our .NET code, and refuses a copy with one bit changed.
 - **2026-12-22:** Repo made public, docs site published. Custom rules, key sources, trust lists and answer encryption merged. 995 .NET tests pass.
 - **2026-12-23:** Issuer library finished: offers, tokens, refills, batches, daily limits and stopping a user.
+- **2026-12-23:** Verifier library finished: policies, signed requests, encrypted answers and one-time results.

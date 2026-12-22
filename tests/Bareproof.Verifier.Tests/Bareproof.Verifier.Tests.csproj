@@ -7,6 +7,8 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <ProjectReference Include="../../src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
+    <!-- Builders that write credentials by hand, so a test can change any one part. -->
+    <Compile Include="../Bareproof.Core.Tests/Support/*.cs" LinkBase="CoreSupport" />
     <None Include="vectors/**" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>

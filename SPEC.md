@@ -280,10 +280,10 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 **Answer when encryption is off:** `POST` a form to `response_uri` with `state` and `vp_token`, or `state` and `error`. At most 128 KiB, or 256 KiB when several facts are asked for or the answer is encrypted.
 `vp_token` is `{"proof":["<base64url DeviceResponse>"]}`, with one entry for each fact asked for (section 9).
 
-**Reply to the wallet:** 200 with `{"redirect_uri":"<return URL>#response_code=..."}` for a same-device request, or `{}` for a cross-device one. Use this for valid **and** invalid proofs, so the wallet cannot test what is accepted. Reply 400 `{"error":"invalid_request"}` only if the form is malformed or the state is unknown, used or expired. The body must never be empty and always needs its JSON content type.
+**Reply to the wallet:** 200 with `{"redirect_uri":"<return URL>#response_code=..."}` for a same-device request, or `{}` for a cross-device one. Use this for valid **and** invalid proofs, so the wallet cannot test what is accepted. Reply 400 `{"error":"invalid_request"}` only if the form is malformed, cannot be decrypted, or has an unknown, used or expired state. A 400 **must not** use up the request. An unknown request ID gets 404, and an outage 503 `temporarily_unavailable`. The body must never be empty and always needs its JSON content type.
 
 ### The verifier must check, in this order
-1. `state` matches an unanswered request. It is used up here, whether or not the rest passes.
+1. `state` matches an unanswered request. It is used up here, whether or not the rest passes. A `vp_token` of the wrong shape counts as a failed proof from here on.
 2. Parse and profile check.
 3. The document type and claim are the ones this request asked for.
 4. The certificate is on the trust list, and that issuer is allowed to make this claim.
@@ -298,7 +298,7 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 | Needs | Browser session **and** response code | Browser session only |
 | Stops a relayed request | Yes | **No.** `RelayProtected` is false |
 
-`CompleteAsync` **must** check the session, that the policy is the one this page requires and, for same-device, the response code. A same-device result **must not** be readable without its code. A wrong code or session does not use up the result. A result can be read once and lasts 2 minutes.
+`CompleteAsync` **must** check the session, that the policy is the one this page requires and, for same-device, the response code. A same-device result **must not** be readable without its code. A wrong code or session does not use up the result. A result can be read once and lasts 2 minutes. An answer to a replaced request **must not** be readable, even if it was half done when the new request was made.
 
 The result never includes the device key, certificate, dates or any other identifier.
 

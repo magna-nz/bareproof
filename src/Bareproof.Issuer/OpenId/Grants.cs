@@ -1,6 +1,4 @@
-using System.Buffers.Binary;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -104,20 +102,7 @@ internal sealed class Grants(string issuerId, ITransactionStore store, TimeProvi
 
     private byte[] Owner(string kind, string userId) => Hash("owner", kind, userId);
 
-    /// <summary>Each part has its length in front, so that no two lists of parts give the same bytes.</summary>
-    private byte[] Hash(params string[] parts)
-    {
-        var length = new byte[sizeof(int)];
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var part in (string[])["bareproof-issuer", issuerId, .. parts])
-        {
-            var bytes = Encoding.UTF8.GetBytes(part);
-            BinaryPrimitives.WriteInt32BigEndian(length, bytes.Length);
-            hash.AppendData(length);
-            hash.AppendData(bytes);
-        }
-        return hash.GetHashAndReset();
-    }
+    private byte[] Hash(params string[] parts) => StoreKey.Hash(["bareproof-issuer", issuerId, .. parts]);
 
     private static byte[] Write(Grant grant)
     {
