@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Over18/Over18.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Bareproof.Client/Bareproof.Client.csproj" />
+    <Project Path="src/Bareproof.Core/Bareproof.Core.csproj" />
+    <Project Path="src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
+    <Project Path="src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bareproof.Tests/Bareproof.Tests.csproj" />
+  </Folder>
+</Solution>

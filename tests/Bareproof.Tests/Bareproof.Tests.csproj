@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/Bareproof.Issuer/Bareproof.Issuer.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Client/Bareproof.Client.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Verifier/Bareproof.Verifier.csproj" />
+    <None Include="vectors/*" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

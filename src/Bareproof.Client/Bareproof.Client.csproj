@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Stores credentials on the user device and answers requests.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bareproof.Core/Bareproof.Core.csproj" />
+    <InternalsVisibleTo Include="Bareproof.Tests" />
+  </ItemGroup>
+</Project>
