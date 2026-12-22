@@ -1,0 +1,17 @@
+{
+  "jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "Ey7sRYMEmCJYZvSRuEdJveeH3ZZi8ggaOUYjjyCllpo",
+    "y": "Wn8cO1AG53l75mlKPARL2Ef2uq57w9A6S6SbhrQMoyI",
+    "use": "enc",
+    "alg": "ECDH-ES",
+    "kid": "made-by-node"
+  },
+  "plaintext": "{\"vp_token\":{\"proof\":[\"…\"]},\"state\":\"abc\"}",
+  "thumbprint": "qUPZuFjhcF7IRfhICbMOkmALxw9KJN5o_4uzak4RK2s",
+  "privateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgzka6rzVnsv3L2MTW1dfJHyBG9/Ls3SOtFQPjxG2LkJChRANCAAQTLuxFgwSYIlhm9JG4R0m954fdlmLyCBo5RiOPIKWWmlp/HDtQBud5e+ZpSjwES9hH9rque8PQOkukm4a0DKMi",
+  "plain": "eyJhbGciOiJFQ0RILUVTIiwiZW5jIjoiQTI1NkdDTSIsImtpZCI6Im1hZGUtYnktbm9kZSIsImVwayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IkhqWTByZTFpTElOdjk2RlhsX0t0UU5KakQ1RlQzNUZ1b2J4bTB6WWVIT1kiLCJ5IjoiWnZ4X0RucDFHQ2N6UjhhcUp5Mnp6RmtiRVpOZ1NyeUhPS0hXTG9MN0hVTSJ9fQ..GYydWLHmZfE9ymqQ.FOO-qa9pLhKrI3PqXiQN0mgz7Kjr0kdQplUINOuGWlENy8g-XyQLLpjIP9g.xkvyAQ8vqqRbBSXHraeJdw",
+  "withParties": "eyJhbGciOiJFQ0RILUVTIiwiZW5jIjoiQTI1NkdDTSIsImtpZCI6Im1hZGUtYnktbm9kZSIsImVwayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IkFhYXk3SVJvTUZDN0t6YU9MbXRJeHcwb2ozR0N1Ym5EeWFRd3M0VkhFOVEiLCJ5IjoiSFRzOG9DUGt6U0VJbkVZTEdqbWFFMWY4Yl9aVWtndlFhWWYyNjRMXzdESSJ9LCJhcHUiOiJRV3hwWTJVIiwiYXB2IjoiUW05aSJ9..ApccWo0a-jkA2_6y.0IMLTP-LhXWyGTL0T0ABr7ElRTyWKLf0UWAio48pL_B0DU9Z66DLUDq8Exg.OQZhiu7XrGgR7AU6dwaTEg",
+  "empty": "eyJhbGciOiJFQ0RILUVTIiwiZW5jIjoiQTI1NkdDTSIsImtpZCI6Im1hZGUtYnktbm9kZSIsImVwayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IjZOVm1mQlU0cXQ1S2pFWW4yWEwwdzZTYlNWMzlNOEF2T21CRTVlVGVtZ0EiLCJ5IjoiNjV4UTN2YTFIaUtiMzh5YU9YczV0dXNJcEZ6TzVUdmljX0k2bHdzRjVlYyJ9fQ..Aw5AZIEpAgGzj1Um..6-0RjruvfluC9tScunNgGw"
+}

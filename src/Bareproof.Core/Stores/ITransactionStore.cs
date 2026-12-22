@@ -7,7 +7,11 @@ public interface ITransactionStore
 {
     /// <summary>Saves a value. False if the key exists. At the owner's limit, drops that owner's oldest entry.</summary>
     /// <exception cref="StoreFullException">No room is left.</exception>
-    Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, CancellationToken ct = default);
+    /// <param name="ownerLimit">The most entries this owner may have afterwards, at least 1. A lower limit than last time drops several.</param>
+    Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default);
+
+    /// <summary>Removes everything saved for an owner. Marks are kept.</summary>
+    Task RemoveOwnerAsync(byte[] owner, CancellationToken ct = default);
 
     Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default);
 
