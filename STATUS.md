@@ -12,7 +12,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Not started | |
+| Issuer (OpenID4VCI) | Done | 250 tests. 71 protections broken on purpose: 66 caught, and the other 5 change nothing an attacker could use. Not yet run with a real wallet |
 | Verifier (OpenID4VP) | Not started | |
 | Test wallet | Not started | |
 | Web hosting (ASP.NET Core) | Not started | |
@@ -29,3 +29,4 @@ The older prototype still works and passes its 78 tests. It uses its own message
 - **2026-12-22:** Waves 1 and 2 started. Multipaz makes and accepts our ML-DSA-65 credentials on desktop Java. Overnight work began on rules and production features.
 - **2026-12-22:** Core merged. The published Multipaz accepts a credential and proof made by our .NET code, and refuses a copy with one bit changed.
 - **2026-12-22:** Repo made public, docs site published. Custom rules, key sources, trust lists and answer encryption merged. 995 .NET tests pass.
+- **2026-12-23:** Issuer library finished: offers, tokens, refills, batches, daily limits and stopping a user.

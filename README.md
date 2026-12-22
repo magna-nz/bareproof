@@ -22,7 +22,7 @@ It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signa
 | Package | For | State |
 |---|---|---|
 | `Bareproof.Core` | Shared formats, signatures, custom rules, keys and trust lists | Working |
-| `Bareproof.Issuer` | Organisations that know their users | In development |
+| `Bareproof.Issuer` | Organisations that know their users | Built and tested. Web hosting package to come |
 | `Bareproof.Verifier` | Websites that need a yes or no | In development |
 | `Bareproof.Testing` | A pretend wallet for your tests | In development |
 

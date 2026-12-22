@@ -117,13 +117,16 @@ var either = ProofPolicy.AnyOf(
 <div class="row">
 <div class="prose">
 <div class="eyebrow">Guide</div>
-<h2>Issue credentials<span class="pill">In development</span> <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h2>
+<h2>Issue credentials <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h2>
 <p class="lede">For organisations that already know their users.</p>
 <p>You supply four things: the facts you offer, where your keys are, where your user records are, and shared storage. The library handles the wallet protocol.</p>
 <p>Create an offer only for the person who is signed in. The result is empty if the fact isn't true of them.</p>
 <p>The 8-digit code stops somebody who photographs the QR code from using it. Show it separately from the link.</p>
 <h3>Refills and stopping access</h3>
-<p>Wallets collect new batches without the user signing in again. Your user records are read before every batch, so when a user leaves or a rule stops being true, refills stop. <code>StopUserAsync</code> stops them at once.</p>
+<p>Wallets collect new batches without the user signing in again. Your user records are read before every batch, so when a user leaves or a rule stops being true, refills stop. <code>StopUserAsync</code> stops them at once. Change your own user records first, so they can't start again with a new offer.</p>
+<p>Each user can collect 10 batches of a fact a day. <code>MaxBatchesPerDay</code> changes that.</p>
+<h3>When something goes wrong</h3>
+<p>Callers get only a standard error code. The <code>onRefused</code> callback gives your logs the reason, without codes, tokens or user data. If your storage, secrets or user records are down, nothing is issued and the wallet can try again.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var issuer = new OpenIdIssuer(
     new OpenIdIssuerOptions
@@ -239,7 +242,7 @@ gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and
 <div class="eyebrow">Project</div>
 <h2>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
 <p class="lede">What works today.</p>
-<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer, website and test wallet libraries</td><td>In development</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website and test wallet libraries</td><td>In development</td></tr><tr><td>Web hosting, Redis, Azure and AWS packages</td><td>Planned</td></tr><tr><td>Independent security review</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
 </div>
 <div class="rail"></div>
 </div>

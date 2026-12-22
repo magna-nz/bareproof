@@ -189,8 +189,10 @@ With refills on, the token reply also has `refresh_token`. The wallet later send
 
 - The refresh token **must** work only with the DPoP key it was issued to. It lasts 90 days by default and is not replaced on use, so a lost reply does not lock the user out.
 - On **every** refill the issuer **must** ask the app for the user's current attributes and evaluate the rule again. If the user is gone or the rule is no longer true, reply `invalid_grant` and delete the token. This is how one person's access is ended: they get no more credentials, and the ones they hold expire.
-- The app can also delete a user's refresh tokens at once.
-- A user gets at most 10 batches of each fact a day by default, to limit reselling. After that, reply 429 `temporarily_unavailable`.
+- The app can also stop a user at once with `StopUserAsync`. It **must** also beat a request that is half done. A request therefore saves the tokens it will hand out **before** it uses up, or looks again at, the grant that allows them. Stopping deletes offers, then refresh tokens, then access tokens.
+- The app should change its own user records before it stops a user, so that they cannot start again with a new offer.
+- A user gets at most 10 batches of each fact in a UTC day by default, to limit reselling. After that, reply 429 `temporarily_unavailable`. Refused and failed requests do not count.
+- A user has at most 10 open offers, 20 access tokens and 50 refresh tokens. The oldest goes first.
 - Wallets refill at a random time while they still have credentials left, not straight after using one. Otherwise the timing tells the issuer when the user visits sites.
 
 ### Nonce
@@ -215,7 +217,9 @@ The issuer **must** check: 1 to `batch_size` proofs; each signed by its own `jwk
 
 The issuer **must** ask for the user's attributes and evaluate the rule again just before signing.
 
-The token **must** produce one batch only. It survives a refused request and is used up by a successful one. The issuer **must not** store or log device keys.
+`proofs` holds only `jwt`. A missing nonce is `invalid_proof`. A wrong one, or different ones in one batch, is `invalid_nonce`.
+
+The token **must** produce one batch only. It survives a refused request and is used up by a successful one, as the last step before the reply. The issuer **must not** store or log device keys.
 
 ```json
 {"credentials":[{"credential":"<base64url IssuerSigned>"}]}
@@ -224,7 +228,7 @@ The token **must** produce one batch only. It survives a refused request and is 
 One for each proof, **in the same order**. Multipaz matches them by position.
 
 ### Issuing errors
-Body `{"error":"..."}`, status 400 unless shown. Never say more to the caller; give the detail to the app through `IssuerRefusal`.
+Body `{"error":"..."}`, status 400 unless shown. Never say more to the caller; give the detail to the app through `IssuerRefusal`. If something the issuer depends on throws, the detail names only the exception's type, because its message could hold a user's data. A 401 also needs a `WWW-Authenticate: DPoP` header, which the web hosting package adds.
 
 | Error | When |
 |---|---|
