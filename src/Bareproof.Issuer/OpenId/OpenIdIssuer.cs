@@ -364,7 +364,7 @@ public sealed class OpenIdIssuer
     private static OpenIdIssuerOptions Validate(OpenIdIssuerOptions options)
     {
         if (!TrustList.IsIssuerId(options.IssuerId))
-            throw new ArgumentException("IssuerId must be an HTTPS address with no path or final slash, such as https://id.example.", nameof(options));
+            throw new ArgumentException("IssuerId must be an HTTPS address with no path, final slash or final dot, such as https://id.example.", nameof(options));
         ArgumentException.ThrowIfNullOrEmpty(options.NonceSecretName, nameof(options));
         Fact[] facts = [.. options.Facts ?? []];
         if (facts.Length == 0 || facts.Contains(null!)) throw new ArgumentException("Give at least one fact.", nameof(options));

@@ -7,6 +7,7 @@ using Bareproof.Verifier.OpenId;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bareproof.Verifier.AspNetCore;
@@ -21,12 +22,9 @@ internal static class ProofCheck
     private const int MaxFormBytes = 1024;
 
     // Wallets put the code after the #, which browsers never send to servers. So a script has to read it.
-    private static readonly string Script = """
-        const form = document.forms[0];
-        form.elements.code.value = new URLSearchParams(location.hash.slice(1)).get("response_code") ?? "";
-        history.replaceState(null, "", location.pathname);
-        form.submit();
-        """.ReplaceLineEndings("\n"); // Browsers do this before they check the hash.
+    // On one line, because browsers change some line endings before they check the hash.
+    private const string Script = """const form = document.forms[0]; form.elements.code.value = new URLSearchParams(location.hash.slice(1)).get("response_code") ?? ""; """
+        + """history.replaceState(null, "", location.pathname); form.submit();""";
 
     private static readonly string Policy = $"default-src 'none'; script-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Script)))}'; "
         + "form-action 'self' https:; base-uri 'none'; frame-ancestors 'none'";
@@ -44,6 +42,9 @@ internal static class ProofCheck
         ArgumentNullException.ThrowIfNull(finish);
         if (endpoints.ServiceProvider.GetService<Marker>() is null)
             throw new InvalidOperationException("MapBareproofCheck needs AddBareproofVerifier(address, setup). With your own OpenIdVerifierOptions, use BrowserProofs.");
+        // Without its last part, {path}/finish would start another check.
+        if (RoutePatternFactory.Parse(path).Parameters.Any(p => p.IsOptional || p.Default is not null))
+            throw new ArgumentException("A check's path cannot have optional parts. Map one check for each address.", nameof(path));
         var proofs = endpoints.ServiceProvider.GetRequiredService<BrowserProofs>();
 
         var group = endpoints.MapGroup("");
@@ -55,7 +56,7 @@ internal static class ProofCheck
     public static async Task ReturnAsync(HttpContext context)
     {
         Protect(context.Response);
-        if (context.Request.Cookies[CookieName] is not { } check || !IsLocalPath(check))
+        if (BrowserProofs.ReadCookie(context, CookieName) is not { } check || !IsLocalPath(check))
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             await context.Response.WriteAsync("This check has ended. Go back to the page you started from, and try again.", context.RequestAborted);

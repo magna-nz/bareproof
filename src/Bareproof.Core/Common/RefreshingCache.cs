@@ -28,8 +28,12 @@ internal sealed class RefreshingCache<T>(
     private static readonly TimeSpan RetryWithValue = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RetryWithoutValue = TimeSpan.FromSeconds(3);
 
-    /// <summary>A loader may ignore its timeout and never finish. It could hold a thread, so without a limit every try could take one more.</summary>
-    private const int MaxUnfinishedLoads = 10;
+    /// <summary>
+    /// A loader may ignore its timeout and never finish. It could hold a thread, so every try could take one more. After this many, tries are rare.
+    /// They do not stop, because the service may work again while the old loads stay stuck.
+    /// </summary>
+    private const int ManyUnfinishedLoads = 10;
+    private static readonly TimeSpan RetryWithManyUnfinished = TimeSpan.FromMinutes(15);
 
     private readonly Lock _lock = new();
     private T? _value;
@@ -50,7 +54,7 @@ internal sealed class RefreshingCache<T>(
         {
             var now = clock.GetUtcNow();
             var value = UsableValue(now);
-            if (_refresh is null && IsDue(now, value is not null) && Volatile.Read(ref _unfinishedLoads) < MaxUnfinishedLoads)
+            if (_refresh is null && IsDue(now, value is not null))
                 (_refresh, _refreshBeganAt) = (Task.Run(RefreshAsync, CancellationToken.None), now);
 
             if (value is not null && (_refresh is null || !HasPassed(_failure is null ? _loadedAt : _lastTried, times.WaitAfter, now))) return (value, null);
@@ -113,6 +117,7 @@ internal sealed class RefreshingCache<T>(
 
     private bool IsDue(DateTimeOffset now, bool hasValue)
     {
+        if (_failure is not null && Volatile.Read(ref _unfinishedLoads) >= ManyUnfinishedLoads) return HasPassed(_lastTried, RetryWithManyUnfinished, now);
         if (_failure is not null) return HasPassed(_lastTried, !hasValue ? RetryWithoutValue : RetryWithValue < times.RefreshAfter ? RetryWithValue : times.RefreshAfter, now);
         return !hasValue || HasPassed(_loadedAt, times.RefreshAfter, now);
     }

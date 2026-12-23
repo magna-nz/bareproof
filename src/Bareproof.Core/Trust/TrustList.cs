@@ -179,7 +179,7 @@ public static class TrustList
     /// <summary>Section 6, with no path. Only the usual spelling, so that one issuer cannot appear under two names.</summary>
     internal static bool IsIssuerId(string id) =>
         Uri.TryCreate(id, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0
-        && id.All(char.IsAscii) && id == uri.GetLeftPart(UriPartial.Authority);
+        && id.All(char.IsAscii) && !uri.Host.EndsWith('.') && id == uri.GetLeftPart(UriPartial.Authority);
 
     /// <summary>age_over_01 to age_over_99.</summary>
     private static bool IsEuAge(string element) =>

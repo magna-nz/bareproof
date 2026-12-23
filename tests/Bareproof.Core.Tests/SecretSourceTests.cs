@@ -46,6 +46,54 @@ public class SecretSourceTests
 
     private async Task<byte> First(string name = "a") => (await _cache.GetAsync(name))[0][0];
 
+    /// <summary>Calls that hang for ever, even after the store works again, must not stop new ones for ever.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_store_that_left_ten_calls_hanging_is_tried_every_15_minutes(bool wasRemoved)
+    {
+        if (wasRemoved)
+        {
+            await First();
+            _clock.Now += 5 * Minute;
+        }
+        var before = _inner.Calls;
+        _inner.Answer = (_, _) => new TaskCompletionSource<IReadOnlyList<byte[]>>().Task;
+        async Task AskAsync(int calls)
+        {
+            await Eventually.Is(() =>
+            {
+                _ = Record.ExceptionAsync(async () => await _cache.GetAsync("a"));
+                return ValueTask.FromResult(_inner.Calls - before == calls);
+            });
+            _clock.Now += 30 * Second;
+            await Task.Delay(50); // Until the timeout is noted.
+        }
+
+        for (var i = 1; i <= 10; i++)
+        {
+            await AskAsync(i);
+            _clock.Now += 30 * Second;
+        }
+        _clock.Now += 15 * Minute - 31 * Second;
+        _ = Record.ExceptionAsync(async () => await _cache.GetAsync("a"));
+        await Task.Delay(50);
+        Assert.Equal(10, _inner.Calls - before);
+        _clock.Now += Second;
+        await AskAsync(11); // Still hanging. The next is 15 minutes later again.
+        _clock.Now += 15 * Minute - Second;
+        _ = Record.ExceptionAsync(async () => await _cache.GetAsync("a"));
+        await Task.Delay(50);
+        Assert.Equal(11, _inner.Calls - before);
+
+        if (wasRemoved) _inner.Fail(new SecretUnavailableException("Gone.") { IsMissing = true });
+        else _inner.Give(Seed(2));
+        _clock.Now += Second;
+        if (wasRemoved) await Eventually.Is(async () => await Record.ExceptionAsync(() => First()) is SecretUnavailableException);
+        else Assert.Equal(Seed(2)[0], await First());
+        Assert.Equal(12, _inner.Calls - before);
+    }
+
     [Fact]
     public async Task Static_secrets_are_given_by_name()
     {

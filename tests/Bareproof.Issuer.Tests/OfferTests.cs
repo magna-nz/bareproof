@@ -91,6 +91,7 @@ public class OptionsAndMetadataTests
     [InlineData("http://id.example")]
     [InlineData("https://id.example/")]
     [InlineData("https://id.example/path")]
+    [InlineData("https://id.example.")]
     [InlineData("https://id.example?x=1")]
     [InlineData("https://id.example#x")]
     [InlineData("https://ID.example")]

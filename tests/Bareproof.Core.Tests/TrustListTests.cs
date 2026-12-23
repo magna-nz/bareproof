@@ -179,6 +179,8 @@ public class TrustListTests
     [InlineData("issuer_id", "\"http://id.example\"", "issuer_id")]
     [InlineData("issuer_id", "\"https://id.example/\"", "issuer_id")]
     [InlineData("issuer_id", "\"https://id.example/path\"", "issuer_id")]
+    [InlineData("issuer_id", "\"https://id.example.\"", "issuer_id")] // The same host as without the dot.
+    [InlineData("issuer_id", "\"https://id.example.:8443\"", "issuer_id")]
     [InlineData("issuer_id", "\"https://id.example?a\"", "issuer_id")]
     [InlineData("issuer_id", "\"https://id.example#a\"", "issuer_id")]
     [InlineData("issuer_id", "\"https://user@id.example\"", "issuer_id")]

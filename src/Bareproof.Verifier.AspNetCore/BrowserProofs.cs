@@ -24,7 +24,7 @@ public sealed class BrowserProofs(OpenIdVerifier verifier, ILogger<BrowserProofs
     public Task<ProofRequest> StartAsync(HttpContext context, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (ReadCookie(context) is not { } session)
+        if (ReadSession(context) is not { } session)
         {
             session = Base64Url.Encode(RandomNumberGenerator.GetBytes(SecretSize));
             context.Response.Cookies.Append(CookieName, session, Cookie);
@@ -42,12 +42,22 @@ public sealed class BrowserProofs(OpenIdVerifier verifier, ILogger<BrowserProofs
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(policy);
-        if (ReadCookie(context) is not { } session) return new ProofResult(ProofFailure.NotAnswered, [], RelayProtected: false);
+        if (ReadSession(context) is not { } session) return new ProofResult(ProofFailure.NotAnswered, [], RelayProtected: false);
         var result = await verifier.CompleteAsync(session, policy, responseCode, ct);
         if (result.Failure is not (ProofFailure.None or ProofFailure.NotAnswered)) logger.LogInformation("A proof failed with {Failure}.", result.Failure);
         return result;
     }
 
-    private static string? ReadCookie(HttpContext context) =>
-        context.Request.Cookies.TryGetValue(CookieName, out var value) && value.Length == CookieLength ? value : null;
+    private static string? ReadSession(HttpContext context) => ReadCookie(context, CookieName) is { Length: CookieLength } value ? value : null;
+
+    /// <summary>
+    /// ASP.NET Core ignores case in cookie names, but a browser may protect only the exact <c>__Host-</c>. A subdomain could then set <c>__host-</c>.
+    /// Only plain spaces are skipped, because other white space could hide the prefix from the browser in the same way.
+    /// </summary>
+    internal static string? ReadCookie(HttpContext context, string name)
+    {
+        var start = name + "=";
+        var cookie = context.Request.Headers.Cookie.SelectMany(header => (header ?? "").Split(';')).Select(c => c.TrimStart(' ')).LastOrDefault(c => c.StartsWith(start, StringComparison.Ordinal));
+        return cookie is null ? null : Uri.UnescapeDataString(cookie[start.Length..]);
+    }
 }

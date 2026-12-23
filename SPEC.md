@@ -394,6 +394,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
   - KMS **must** answer for the key it was asked about. A load fails after 30 seconds. After a failure, KMS is left alone for 3 seconds, unless the lists change.
 - **Failures:** a key that cannot be used throws `SigningKeyException`. Its message goes to the app's logs, with the KMS key and AWS error code. It is never sent to a wallet or shown on a health page. A key of your own can throw it too, with no secrets or user data in the message. On a website, starting a proof throws it to the app, so the app **must not** show its message to visitors.
 - Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down or the value is damaged. If the store says that the secret no longer exists (`IsMissing`), it is dropped at that refresh. So a configuration that is briefly empty while it reloads stops work until the next try, about 3 seconds later. A seed of the wrong size stops signing until it is removed.
+- Calls to a secret store, key or trust list can hang for ever, even after the service works again. After ten such calls, the next failure is followed by a try every 15 minutes instead of every few seconds. So stuck calls do not pile up, and it recovers with no restart.
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
@@ -418,7 +419,7 @@ A JWT with `typ` `bareproof-trust-list+jwt`, signed by a pinned ML-DSA-65 key:
 ```
 
 - A reader **must** check the signature, `iss`, `exp`, that `iat` is at most 5 minutes ahead, and that `sequence` (from 0) never goes down. Two different lists may not share a sequence.
-- It **must** refuse the whole list if any entry is bad: an issuer ID that is not a plain HTTPS address, no certificate, no fact, anything repeated, two issuers sharing a key (even in different certificates), or any name under `eu.europa.ec.av` that is not a known EU age fact.
+- It **must** refuse the whole list if any entry is bad: an issuer ID that is not a plain HTTPS address (no path, final slash or final dot), no certificate, no fact, anything repeated, two issuers sharing a key (even in different certificates), or any name under `eu.europa.ec.av` that is not a known EU age fact.
 - Sharing a key matters because no signature covers the certificate in a credential. A holder could swap one issuer's certificate for the other's.
 - If a new list cannot be fetched, the old one is used until its `exp`, and then **nothing is trusted**.
 - Removing an issuer takes effect at the next refresh, one hour by default.
@@ -1115,7 +1116,7 @@ namespace Bareproof.Redis
 - A body over the library's limit gets 413, without being read to the end.
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
-- The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
+- The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it. The library **must** match cookie names exactly. ASP.NET Core ignores case, and a browser may protect only the exact prefix.
 - Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
 - A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
 - The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.
@@ -1131,7 +1132,7 @@ namespace Bareproof.Redis
 | `Bareproof:Issuer:NonceKey` | At least 32 random bytes in base64. Secret |
 | `Bareproof:Site:Issuers:{name}` | An issuer's text |
 
-- The app does not start if a setting is missing or unusable, a certificate has no matching key today, or a certificate is for another host. Nor if the current certificate ends before a request (site) or a credential (issuer) signed now would. The error names the setting and never contains its value.
+- The app does not start if a setting is missing or unusable, a certificate has no matching key today, or a certificate is for another host. Nor if the current certificate ends before a request (site) or a credential (issuer) signed now would. If one app is both, either certificate stops both. The error names the setting and never contains its value.
 - A key ring passed as `Keys` is not checked at the start, because its service may be briefly unreachable. The health check does that. A null one stops the app.
 - An app can add one site and one issuer. A second call throws, whichever overload it uses.
 - As in a trust list, two trusted issuers may not share an `issuer_id` or a key. An issuer whose certificates have all ended is logged as a warning at the start.
@@ -1147,7 +1148,7 @@ namespace Bareproof.Redis
 2. The wallet returns the visitor to `/bareproof/return`. That page's script moves the code from the fragment into a form, removes it from the address bar, and posts it to `{path}/finish`. A Content-Security-Policy allows only that script, by its hash. The page is never framed or cached.
 3. `{path}/finish` checks the code against this browser's proof and this check's policy, then calls the app.
 
-Both steps refuse a request unless the browser marks it `Sec-Fetch-Site: same-origin` or `none`, or does not send that header. So another subdomain cannot start one. A finish with no code is not answered, even if the browser has a proof from another device. The return page posts only to a path on the same site. What the app adds to the returned builder, such as a rate limit, applies to both steps but not to the return page, which reads no storage.
+Both steps refuse a request unless the browser marks it `Sec-Fetch-Site: same-origin` or `none`, or does not send that header. So another subdomain cannot start one. A `{path}` with an optional part is refused when it is mapped, because `{path}/finish` could then start another check. A finish with no code is not answered, even if the browser has a proof from another device. The return page posts only to a path on the same site. What the app adds to the returned builder, such as a rate limit, applies to both steps but not to the return page, which reads no storage.
 
 ## 14. Multipaz notes for the harness
 

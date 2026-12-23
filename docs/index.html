@@ -224,7 +224,7 @@ if (offer is null)
 <p>A certificate is about 7,300 characters and an issuer's text about 9,800, which is too long for some secret stores. They aren't secret, so an ordinary settings file is fine.</p>
 <h3>Making a key</h3>
 <p>Do this once, on a trusted computer. It prints a key for your secret store, and a certificate that is public.</p>
-<p>Certificates last a year. An issuer's must outlast the credentials it signs, so <strong>replace it at least 3 weeks before it ends</strong>, or earlier if you made credentials last longer than the default.</p>
+<p>Certificates last a year. An issuer's must outlast the credentials it signs, so <strong>replace it at least 3 weeks before it ends</strong>, or earlier if you made credentials last longer than the default. After that, the app won't start. If one app is both issuer and website, that stops the website too.</p>
 <h3>Changing keys</h3>
 <p>Make a replacement, and put it beside the old one in the same settings, separated by a space. It starts on a later Monday, at least two days away. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
 <p>An issuer must also give websites its new text before that Monday. A site that still has the old one refuses the new credentials.</p>
@@ -234,7 +234,7 @@ if (offer is null)
 <p>Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again. The store checks this and stops if it's wrong. A normal connection is enough. It needs permission to run scripts and <code>INFO</code>, but no admin rights.</p>
 <p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>
 <h3>Your own parts</h3>
-<div class="table-wrap"><table><thead><tr><th>To change</th><th>Provide</th></tr></thead><tbody><tr><td>Where signing happens</td><td><code>Keys</code> in the setup: an <code>IKeyRing</code>. It isn't checked when the app starts, so add the health check</td></tr><tr><td>Where shared state is kept</td><td>An <code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td>An <code>ITrustSource</code>. <code>TrustListSource</code> reads a signed list</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>To change</th><th>Provide</th></tr></thead><tbody><tr><td>Where signing happens</td><td><code>Keys</code> in the setup: an <code>IKeyRing</code>. It isn't checked when the app starts, so add the health check. Stop when the <code>CancellationToken</code> asks: after ten calls that never end, it is tried only every 15 minutes</td></tr><tr><td>Where shared state is kept</td><td>An <code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td>An <code>ITrustSource</code>. <code>TrustListSource</code> reads a signed list</td></tr></tbody></table></div>
 <p>With a key in your settings, it is in your server's memory while it runs. A key service that signs without releasing the key is safer.</p>
 <h3>Optional: signing in AWS KMS</h3>
 <p>With the <code>Bareproof.Aws</code> package, the private key never leaves AWS. AWS sees only a digest of each credential, not what it says. Create a key with the spec <code>ML_DSA_65</code>, for signing and verifying. Your server needs only the <code>kms:GetPublicKey</code> and <code>kms:Sign</code> permissions on it.</p>

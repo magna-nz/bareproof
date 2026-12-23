@@ -76,7 +76,7 @@ Console.WriteLine(await NewKey.ForSiteAsync("shop.example"));
 Console.WriteLine(await NewKey.ForIssuerAsync("Example Bank"));
 ```
 
-Certificates last a year. An issuer should replace its own at least 3 weeks before it ends.
+Certificates last a year. An issuer should replace its own at least 3 weeks before it ends, or the app stops starting. If one app is both issuer and website, that includes the website.
 
 **While developing,** you can skip the settings and the storage. This refuses to run anywhere else:
 

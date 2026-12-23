@@ -322,6 +322,36 @@ public class SetupTests
         Assert.Contains("https://old.example", Assert.Single(app.Logs.From(LogLevel.Warning), l => l.Contains("has ended")));
     }
 
+    /// <summary>Every change of key leaves an old certificate in the text for a while.</summary>
+    [Fact]
+    public async Task An_issuer_with_an_old_certificate_beside_its_current_one_is_not_logged()
+    {
+        var old = await NewKey.ForIssuerAsync("Bank", clock: new FixedClock(DateTimeOffset.UtcNow.AddYears(-2)));
+        var settings = Good();
+        settings["Bareproof:Site:Issuers:Bank"] = new IssuerDescription("https://id.example", 2, [Convert.FromBase64String(old.Certificate), Convert.FromBase64String(Bank.Certificate)]).ToText();
+        await using var app = await StartAsync(settings);
+        Assert.DoesNotContain("has ended", app.Logs.All);
+    }
+
+    [Fact]
+    public async Task A_site_starts_until_the_last_second_that_its_certificate_covers_a_request()
+    {
+        var key = await NewKey.ForSiteAsync("shop.example");
+        using var certificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificate(Convert.FromBase64String(key.Certificate));
+        var last = new DateTimeOffset(certificate.NotAfter.ToUniversalTime()) - new OpenIdVerifierOptions { Host = "a", RequestUriBase = "a", ResponseUriBase = "a", ReturnUri = "a" }.RequestLifetime;
+        foreach (var (now, starts) in new[] { (last, true), (last.AddSeconds(1), false) })
+        {
+            var (builder, _) = LiveApp.CreateBuilder("Production");
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Bareproof:Site:Key"] = key.Key, ["Bareproof:Site:Certificate"] = key.Certificate, ["Bareproof:Site:Issuers:Bank"] = TextOf(Bank) });
+            builder.Services.AddSingleton<TimeProvider>(new FixedClock(now)).AddSingleton<ITransactionStore>(new InMemoryTransactionStore());
+            builder.Services.AddBareproofVerifier("https://shop.example", s => s.Trust("Bank", MdocClaim.AgeOver18));
+            await using var app = builder.Build();
+            var error = Record.Exception(() => app.Services.GetRequiredService<BrowserProofs>());
+            if (starts) Assert.Null(error);
+            else Assert.Contains("too soon", Assert.IsType<InvalidOperationException>(error).Message);
+        }
+    }
+
     [Theory]
     [InlineData(" ")]
     [InlineData(",")]
@@ -404,6 +434,17 @@ public class SetupTests
             Assert.Contains("only when the environment is Development", Assert.Throws<InvalidOperationException>(use).Message);
     }
 
+    /// <summary>With storage and trust of the app's own, only the keys are left to refuse.</summary>
+    [Fact]
+    public void Development_keys_do_not_work_anywhere_else()
+    {
+        var (builder, _) = LiveApp.CreateBuilder("Production");
+        builder.Services.AddSingleton<ITransactionStore>(new InMemoryTransactionStore()).AddSingleton<ITrustSource>(new Live(null!));
+        builder.Services.AddBareproofVerifier("https://shop.example", s => s.UseDevelopmentDefaults());
+        var app = builder.Build();
+        Assert.Contains("only when the environment is Development", Assert.Throws<InvalidOperationException>(() => app.MapBareproofVerifier()).Message);
+    }
+
     [Fact]
     public async Task A_key_service_that_is_missing_is_not_replaced_by_the_settings()
     {
@@ -426,7 +467,7 @@ public class SetupTests
     public void Bad_arguments_are_refused()
     {
         var services = new ServiceCollection();
-        foreach (var address in new[] { "http://shop.example", "https://shop.example/", "https://shop.example/a", "https://Shop.example", "shop.example", "" })
+        foreach (var address in new[] { "http://shop.example", "https://shop.example/", "https://shop.example/a", "https://Shop.example", "https://shop.example.", "shop.example", "" })
             Assert.ThrowsAny<ArgumentException>(() => services.AddBareproofVerifier(address, s => s.Trust("Bank", MdocClaim.AgeOver18)));
         services.AddBareproofVerifier("https://shop.example", s =>
         {
@@ -480,11 +521,55 @@ public class SetupTests
         var page = await reply.Content.ReadAsStringAsync();
         var script = Regex.Match(page, "<script>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
         var policy = reply.Headers.GetValues("Content-Security-Policy").Single();
-        Assert.Contains($"script-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script.ReplaceLineEndings("\n"))))}'", policy);
+        Assert.Contains($"script-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script)))}'", policy);
         foreach (var rule in new[] { "default-src 'none'", "form-action 'self' https:;", "frame-ancestors 'none'", "base-uri 'none'" }) Assert.Contains(rule, policy);
+        Assert.DoesNotContain(script, char.IsControl); // Browsers change some line endings before they check the hash.
         AssertProtected(reply);
         Assert.Contains("history.replaceState(null, \"\", location.pathname);", script); // The code leaves the address bar.
         Assert.Contains("action=\"/age-check/finish\"", page);
+    }
+
+    /// <summary>A subdomain may be able to set these, because a browser may protect only the exact name.</summary>
+    [Fact]
+    public async Task Cookies_with_a_name_that_only_looks_the_same_are_ignored()
+    {
+        await using var app = await StartAsync(Good());
+        var proofs = app.App.Services.GetRequiredService<BrowserProofs>();
+        string good = new('a', 43), bad = new('b', 43);
+        async Task<bool> IsKnownAsync(string cookies)
+        {
+            var http = new DefaultHttpContext();
+            http.Request.Headers.Cookie = cookies;
+            await proofs.StartAsync(http, ProofPolicy.Require(MdocClaim.AgeOver18), ProofFlow.SameDevice);
+            return http.Response.Headers.SetCookie.Count == 0; // Otherwise it gets a new one.
+        }
+        foreach (var cookies in new[] { "__Host-bareproof=" + good, "a=1; __Host-bareproof=" + good + ";b=2", "a=1;__Host-bareproof=" + good }) Assert.True(await IsKnownAsync(cookies), cookies);
+        foreach (var name in new[] { "__host-bareproof", "__HOST-bareproof", "__Host-Bareproof", "\u00a0__Host-bareproof", "\u2000__Host-bareproof", "\t__Host-bareproof", "__Host-bareproof ", "x__Host-bareproof", "=__Host-bareproof" })
+            Assert.False(await IsKnownAsync($"{name}={bad}"), name);
+
+        using var browser = new HttpClient(new PlainCookies(app.Handler())) { BaseAddress = new("https://shop.example") };
+        foreach (var (cookies, expected) in new[] { ("__Host-bareproof-check=/a; __host-bareproof-check=/b", "action=\"/a\""), ("__host-bareproof-check=/b", "has ended") })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/bareproof/return") { Headers = { { "Cookie", cookies } } };
+            using var reply = await browser.SendAsync(request);
+            Assert.Contains(expected, await reply.Content.ReadAsStringAsync());
+        }
+    }
+
+    private sealed class PlainCookies : DelegatingHandler
+    {
+        public PlainCookies(SocketsHttpHandler inner) : base(inner) => inner.UseCookies = false;
+    }
+
+    /// <summary>Starting /event would then finish at /event/finish, which starts a check of the event called "finish".</summary>
+    [Theory]
+    [InlineData("/event/{id?}")]
+    [InlineData("/event/{id:int?}")]
+    [InlineData("/event/{id=5}")]
+    public async Task A_checks_path_cannot_have_optional_parts(string path)
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => StartAsync(Good(), use: a => a.MapBareproofCheck(path, MdocClaim.AgeOver18, Show)));
+        Assert.Contains("optional", error.Message);
     }
 
     [Theory]

@@ -43,7 +43,7 @@ public static class VerifierHosting
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(configure);
-        if (!TrustList.IsIssuerId(address)) throw new ArgumentException("The address must be like https://shop.example, in lower case, with no path or final slash.", nameof(address));
+        if (!TrustList.IsIssuerId(address)) throw new ArgumentException("The address must be like https://shop.example, in lower case, with no path, final slash or final dot.", nameof(address));
         RequireFirst(services);
         var setup = new SiteSetup();
         configure(setup);
@@ -116,7 +116,8 @@ public static class VerifierHosting
     /// and <paramref name="finish"/> decides what happens next. Add a rate limit to what this returns. For a QR code, use <see cref="BrowserProofs"/>.
     /// If your page has a Content-Security-Policy with form-action, it must allow <c>'self' openid4vp:</c>.
     /// </summary>
-    /// <param name="path">On this site, such as <c>/age-check</c>. <c>{path}/finish</c> is used too.</param>
+    /// <param name="path">On this site, such as <c>/age-check</c>. <c>{path}/finish</c> is used too. It can have parts such as <c>{id}</c>, but not optional ones.</param>
+    /// <exception cref="ArgumentException">The path has an optional part.</exception>
     /// <param name="finish">
     /// Called once with a valid result, and with an invalid one if the visitor refused, waited too long or came back without a proof. Keep what you decide
     /// in your own session, then usually redirect.
