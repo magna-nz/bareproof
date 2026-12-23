@@ -9,13 +9,13 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | [Protocol specification](https://magna-nz.github.io/bareproof/specification.html) | Draft 1 | Written from SPEC.md and the code. Nobody outside has reviewed or implemented it |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 983 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 989 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
-| Custom rules | Done | 212 tests, 20,000 random rules compared with a separate simple model |
+| Custom rules | Done | 214 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
-| Issuer (OpenID4VCI) | Done | 262 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 158 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
-| Test wallet | Done | 134 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Issuer (OpenID4VCI) | Done | 263 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
+| Verifier (OpenID4VP) | Done | 161 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
+| Test wallet | Done | 135 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 98 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -26,9 +26,9 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Approved-wallet check | Not started | |
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample. Pushing a version tag publishes them, but that has not been used yet |
-| Independent review | Done by AI reviewers: two on all the code, then a third on the fixes | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs. The third reviewer found that one fix let a captured request lock its owner out for about 10 minutes. That is fixed and tested too |
+| Independent review | Done by AI reviewers: two on all the code, a third on the fixes, then a fourth on the whole project | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs. The third reviewer found that one fix let a captured request lock its owner out for about 10 minutes. That is fixed and tested too. The fourth also found no way to forge a proof. It led to the stricter checks and limits in the 2026-12-24 log entries, with tests |
 | Review by outside security experts | Not started | Needed before real identities |
-| Samples to copy: an issuer, a website, and tests of both | Done | 9 tests over HTTPS, with a pretend wallet. Not run in production mode with a real Redis |
+| Samples to copy: an issuer, a website, and tests of both | Done | 13 tests, with a pretend wallet over HTTPS. Not run in production mode with a real Redis |
 | Docs site and automated tests on GitHub | Done | A guide, rule examples and a page on the science. The rule examples, and those from the samples, are compared with code that the tests run. The science page has not been checked by an outside expert. Published on every change. All tests run on Linux and Windows for every pull request, with Redis, Valkey, a Redis cluster and Multipaz, and on macOS when GitHub has a machine free. A run fails if tests go missing or the Redis tests are skipped |
 | Android and iPhone runs | Not started | |
 
@@ -38,9 +38,9 @@ Each case counts once, including each row of a test that runs on several inputs.
 
 | Kind | Tests | Where |
 |---|---|---|
-| Unit | 1,462 | Core 983, issuer 262, verifier 158, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 297 | Issuer, wallet and site together 134, web hosting 98, Redis 35, attacks 19, samples 11 |
-| **Total in .NET** | **1,759** | |
+| Unit | 1,472 | Core 989, issuer 263, verifier 161, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 300 | Issuer, wallet and site together 135, web hosting 98, Redis 35, attacks 19, samples 13 |
+| **Total in .NET** | **1,772** | |
 | Multipaz wallet, in Java | 104 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -65,3 +65,6 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-23:** The docs are now separate pages, with a Getting Started section. The samples also show a custom rule, from the issuer to the website.
 - **2026-12-23:** The docs and README now lead with the open standards used, what is supported from each, and that no certification has been done. They also explain how an issuer can build the wallet into its own app, and the privacy limit that brings.
 - **2026-12-23:** The docs and README now say *verifier* instead of *website*, because it can also be the server behind a mobile app. Each example has a short explanation under it.
+- **2026-12-24:** A fourth AI review covered the whole project. Rules now treat an unset date or white-space text as unknown, so neither can give a yes. An unset number or yes/no value can't be told from a real one, so issuers must leave those out.
+- **2026-12-24:** Signed parts of a credential must now use the exact encoding in the specification, or wallets and verifiers refuse them. An issuer that writes its fields in another order must change.
+- **2026-12-24:** The sample rate limits now count an IPv6 network as one visitor. Anyone who copied the older example should update it. Printing an offer no longer shows its link or code. The docs now advise separate stores for an issuer and a verifier.
