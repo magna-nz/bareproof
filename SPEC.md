@@ -344,7 +344,7 @@ A credential is used later than it is issued, so a rule **must** hold from the m
 - `Not(unknown)` is unknown. `All` is false if any part is false, otherwise unknown if any is unknown. `Any` is true if any part is true, otherwise unknown if any is unknown.
 - **Only true issues a credential.** Missing data can never turn into a yes, even inside `Not`.
 - An answer that depends on where on Earth the user is counts as unknown, for ages and `StillValid`. Otherwise `Not` could turn a doubt into a yes.
-- Empty text, text over 256 characters and invalid Unicode are unknown. So is a date of birth in the future or more than 130 years ago.
+- Blank text (empty or only white space), text over 256 characters and invalid Unicode are unknown. So is the date 0001-01-01, which is what an unset `DateOnly` holds. An unset number (0) or yes/no (false) looks like a real value, so an app **must** leave it out. So is a date of birth in the future or more than 130 years ago.
 - Ages allow for time zones and leap days, always against the user: `AgeAtLeast` uses the last place on Earth to reach the date (UTC-12) and 1 March for a 29 February birthday in other years. `AgeUnder` uses the first (UTC+14) and 28 February.
 
 ### Names and changes

@@ -677,6 +677,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <li><code>all</code> is false if any part is false. Otherwise it is not known if any part is not known.</li>
 <li><code>any</code> is true if any part is true. Otherwise it is not known if any part is not known.</li>
 <li><code>not</code> leaves "not known" as it is.</li>
+<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text that is empty or only white space, and for the date 0001-01-01, which software often stores when no date was given.</li>
 <li><code>age_under</code> MUST stop being true as soon as the date begins anywhere on Earth. For a person born on 29 February, that is 28 February in other years.</li>
 </ul>
 </div>
