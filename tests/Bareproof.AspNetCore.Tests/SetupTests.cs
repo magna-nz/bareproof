@@ -604,7 +604,9 @@ public class SetupTests
             using var request = new HttpRequestMessage(HttpMethod.Post, path) { Headers = { { "Sec-Fetch-Site", site } } };
             using var reply = await browser.SendAsync(request);
             Assert.Equal(status, reply.StatusCode);
-            if (status == HttpStatusCode.Forbidden) Assert.False(reply.Headers.Contains("Set-Cookie"));
+            if (status != HttpStatusCode.Forbidden) continue;
+            Assert.False(reply.Headers.Contains("Set-Cookie"));
+            Assert.Empty(await reply.Content.ReadAsStringAsync()); // The app's own handler did not run.
         }
         using (var large = await browser.PostAsync("/age-check/finish", Code(new string('a', 1100)))) Assert.Equal(HttpStatusCode.RequestEntityTooLarge, large.StatusCode);
         foreach (var body in new[] { "", "code", "code=a&code=b", "code=%zz", "other=1" })

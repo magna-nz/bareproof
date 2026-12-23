@@ -67,6 +67,17 @@ public class ProtocolTests
         Assert.True((await _site.CompleteAsync(Asked.Code(await asked.SendAsync(token)))).IsValid);
     }
 
+    [Theory]
+    [InlineData("vp_token", "{}")]
+    [InlineData("error", "access_denied")]
+    public async Task An_encrypted_answer_comes_with_no_other_answer(string name, string value)
+    {
+        var asked = await _site.AskAsync();
+        var form = asked.Form(Asked.Token(("proof", await asked.ProveAsync())));
+        AssertRefused(await asked.PostAsync(new(form) { [name] = value }));
+        Assert.True((await _site.CompleteAsync(Asked.Code(await asked.PostAsync(form)))).IsValid); // Alone, it is accepted.
+    }
+
     [Fact]
     public async Task With_encryption_off_an_encrypted_answer_is_refused()
     {
