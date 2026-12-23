@@ -78,10 +78,15 @@ public class RuleAnswerTests
     [InlineData("Wellington\0", Truth.False)] // Culture comparison ignores this and the next.
     [InlineData("Welling\u00adton", Truth.False)]
     [InlineData("", Truth.Unknown)]
+    [InlineData(" ", Truth.Unknown)]
+    [InlineData("\t\r\n\u00a0\u3000", Truth.Unknown)]
     public void Text_must_match_exactly(string value, Truth expected)
     {
         Assert.Equal(expected, Rule.Equal("a", "Wellington").Now3Weeks(Text(value)));
         Assert.Equal(expected, Rule.OneOf("a", "Auckland", "Wellington").Now3Weeks(Text(value)));
+        var opposite = expected switch { Truth.True => Truth.False, Truth.False => Truth.True, _ => Truth.Unknown };
+        Assert.Equal(opposite, Rule.Not(Rule.Equal("a", "Wellington")).Now3Weeks(Text(value)));
+        Assert.Equal(opposite, Rule.Not(Rule.OneOf("a", "Auckland", "Wellington")).Now3Weeks(Text(value)));
     }
 
     [Fact]

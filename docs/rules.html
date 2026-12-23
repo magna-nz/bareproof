@@ -74,6 +74,7 @@ var localAdult = Fact.Define(
 <div class="prose">
 <h3>Missing data is never a yes</h3>
 <p>Each rule gives true, false or <strong>unknown</strong>. A missing or badly typed attribute is unknown, and so is <code>Not</code> of an unknown. Only true issues a credential.</p>
+<p>Blank text and an unset <code>DateOnly</code> (0001-01-01) are unknown too. An unset number (0) or an unset yes/no (false) looks like a real answer, so leave those out unless you know them.</p>
 <p>A rule must also hold until the credential expires. Someone who stops qualifying next week doesn't get a credential that lasts three.</p>
 <p>An age counts only once the birthday has begun everywhere on Earth, so nobody is approved a few hours early.</p>
 <h3>Changing a rule</h3>

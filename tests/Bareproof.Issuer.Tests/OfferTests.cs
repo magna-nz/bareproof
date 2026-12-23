@@ -55,6 +55,21 @@ public class OfferTests
     }
 
     [Fact]
+    public async Task Nothing_is_offered_for_a_value_that_was_never_filled_in()
+    {
+        var joined = Fact.Define("early_member", 1, "example.club.facts.1", "Early member", Rule.OnOrBefore("joined", new DateOnly(2020, 1, 1)));
+        var abroad = Fact.Define("abroad", 1, "example.club.facts.1", "Lives abroad", Rule.Not(Rule.Equal("country", "NZ")));
+        _world.Options = new() { IssuerId = World.IssuerId, Facts = [joined, abroad] };
+        _world.Users["blank"] = new UserAttributes().Set("joined", default(DateOnly)).Set("country", " ");
+        _world.Users["filled"] = new UserAttributes().Set("joined", new DateOnly(2019, 1, 1)).Set("country", "AU");
+        foreach (var fact in new[] { joined, abroad })
+        {
+            Assert.Null(await _world.Issuer.CreateOfferAsync("blank", fact.Id));
+            Assert.NotNull(await _world.Issuer.CreateOfferAsync("filled", fact.Id));
+        }
+    }
+
+    [Fact]
     public async Task A_membership_that_ends_before_the_credential_would_is_not_offered()
     {
         // Issued on 22 December, credentials last until 11 January 00:00 UTC.

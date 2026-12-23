@@ -15,7 +15,7 @@ public sealed class UserAttributes
 
     private UserAttributes(ImmutableDictionary<string, object> values) => this.values = values;
 
-    /// <summary>Empty text, or text longer than a rule can hold, counts as unknown.</summary>
+    /// <summary>Blank text, or text longer than a rule can hold, counts as unknown.</summary>
     /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, string value)
     {
@@ -23,13 +23,16 @@ public sealed class UserAttributes
         return With(name, value);
     }
 
-    /// <inheritdoc cref="Set(string, bool)"/>
+    /// <summary>Leave out a number you do not know: 0 is a real value.</summary>
+    /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, long value) => With(name, value);
 
+    /// <summary>Leave out an answer you do not know: false is a real value, so <c>Not</c> makes it a yes.</summary>
     /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, bool value) => With(name, value);
 
-    /// <inheritdoc cref="Set(string, bool)"/>
+    /// <summary>1 January of year 1, which is <c>default(DateOnly)</c>, counts as unknown.</summary>
+    /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, DateOnly value) => With(name, value);
 
     /// <summary>Attribute names only, so values are not logged by accident.</summary>

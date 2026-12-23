@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Bareproof.Core.Rules;
 
-/// <summary>A rule about one attribute. Unknown if it is missing or has another type.</summary>
+/// <summary>A rule about one attribute. Unknown if it is missing, blank or has another type.</summary>
 internal abstract class AttributeRule<T> : Rule
 {
     private protected AttributeRule(string attribute)
@@ -15,7 +15,15 @@ internal abstract class AttributeRule<T> : Rule
     protected string Attribute { get; }
 
     internal sealed override Truth Evaluate(UserAttributes attributes, Period period) =>
-        attributes.TryGet(Attribute, out T value) ? Check(value, period) : Truth.Unknown;
+        attributes.TryGet(Attribute, out T value) && !IsBlank(value) ? Check(value, period) : Truth.Unknown;
+
+    // Apps often hold "not filled in" as blank text or as default(DateOnly). Neither may become a yes, even inside Not.
+    private static bool IsBlank(T value) => value switch
+    {
+        DateOnly date => date == DateOnly.MinValue,
+        string text => string.IsNullOrWhiteSpace(text),
+        _ => false,
+    };
 
     private protected abstract Truth Check(T value, Period period);
 
@@ -39,7 +47,6 @@ internal sealed class EqualRule : AttributeRule<string>
         expected = value;
     }
 
-    // Empty text usually means "not filled in", which must not satisfy Not(Equal(...)).
     private protected override Truth Check(string value, Period period) =>
         RuleLimits.IsText(value) ? Is(string.Equals(value, expected, StringComparison.Ordinal)) : Truth.Unknown;
 

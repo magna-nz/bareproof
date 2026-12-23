@@ -151,7 +151,7 @@ public class DateRuleTests
         DateTimeOffset[] moments = [DateTimeOffset.MinValue, Utc("2020-02-29T00:00:00Z"), Now, DateTimeOffset.MaxValue.AddDays(-22)];
         (string Stored, Truth After, Truth Before)[] cases =
         [
-            ("0001-01-01", Truth.False, Truth.True), ("2020-02-28", Truth.False, Truth.True), ("2020-02-29", Truth.True, Truth.True),
+            ("0001-01-01", Truth.Unknown, Truth.Unknown), ("0001-01-02", Truth.False, Truth.True), ("2020-02-28", Truth.False, Truth.True), ("2020-02-29", Truth.True, Truth.True),
             ("2020-03-01", Truth.True, Truth.False), ("9999-12-31", Truth.True, Truth.False),
         ];
         foreach (var from in moments)
@@ -167,7 +167,9 @@ public class DateRuleTests
     {
         var end = DateTimeOffset.MaxValue;
         Assert.Equal(Truth.True, Rule.StillValid("d").Now3Weeks(Day("9999-12-31"))); // A common way to say "never ends".
-        Assert.Equal(Truth.False, Rule.StillValid("d").Now3Weeks(Day("0001-01-01")));
+        Assert.Equal(Truth.False, Rule.StillValid("d").Now3Weeks(Day("0001-01-02")));
+        Assert.Equal(Truth.Unknown, Rule.StillValid("d").Now3Weeks(Day("0001-01-01"))); // What an unset DateOnly holds.
+        Assert.Equal(Truth.Unknown, Rule.Not(Rule.StillValid("d")).Now3Weeks(Day("0001-01-01")));
         Assert.Equal(Truth.True, Rule.AgeAtLeast("d", 18).Evaluate(Day("9970-02-28"), end - Week3, end));
         Assert.Equal(Truth.False, Rule.AgeAtLeast("d", 18).Evaluate(Day("9990-02-28"), end - Week3, end)); // 18 in year 10008.
         Assert.Equal(Truth.True, Rule.AgeUnder("d", 130).Evaluate(Day("9996-02-29"), end - Week3, end));
