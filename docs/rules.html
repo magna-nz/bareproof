@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your own rules - Bareproof</title>
+<meta name="description" content="Every building block for rules, with tested examples.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#rules">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html" aria-current="page">Your own rules</a><ul class="sub-nav"><li><a href="#rules">Building blocks</a></li><li><a href="#rule-examples">Examples</a></li></ul></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="rules">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h1>Your own rules <a class="anchor" href="#rules" aria-label="Link to this section">#</a></h1>
+<p class="lede">"Over 18" is built in. You can define any other yes/no fact from what you know about a user.</p>
+<p>A rule is evaluated by the issuer, against its own records. The attributes never leave the issuer. Only the answer goes into a credential.</p>
+<div class="table-wrap"><table><thead><tr><th>Rule</th><th>True when</th></tr></thead><tbody><tr><td><code>AgeAtLeast</code>, <code>AgeUnder</code></td><td>The date of birth gives that age</td></tr><tr><td><code>IsTrue</code>, <code>Equal</code>, <code>OneOf</code></td><td>The value matches exactly</td></tr><tr><td><code>AtLeast</code>, <code>AtMost</code></td><td>A whole number is in range</td></tr><tr><td><code>OnOrAfter</code>, <code>OnOrBefore</code></td><td>A stored date is on that side of a fixed date</td></tr><tr><td><code>StillValid</code></td><td>A stored end date is after the credential expires</td></tr><tr><td><code>All</code>, <code>Any</code>, <code>Not</code></td><td>Combinations of other rules</td></tr></tbody></table></div>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Define facts</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var over21 = Fact.AgeAtLeast(21);
+
+var localAdult = Fact.Define(
+    id: &quot;local_adult&quot;,
+    version: 1,
+    docType: &quot;example.city.facts.1&quot;,
+    name: &quot;Adult resident&quot;,
+    Rule.All(
+        Rule.AgeAtLeast(&quot;birth_date&quot;, 18),
+        Rule.OneOf(&quot;city&quot;, &quot;Wellington&quot;, &quot;Auckland&quot;)));</code></pre></div></div>
+</div>
+<div class="row">
+<div class="prose">
+<h3>Missing data is never a yes</h3>
+<p>Each rule gives true, false or <strong>unknown</strong>. A missing or badly typed attribute is unknown, and so is <code>Not</code> of an unknown. Only true issues a credential.</p>
+<p>A rule must also hold until the credential expires. Someone who stops qualifying next week doesn't get a credential that lasts three.</p>
+<p>An age counts only once the birthday has begun everywhere on Earth, so nobody is approved a few hours early.</p>
+<h3>Changing a rule</h3>
+<p>Give it a new version. The version is part of the fact's name, so an old credential can't pass under a new meaning.</p>
+<h3>What a website can ask for</h3>
+<p>Only facts that an issuer offers. A site can combine up to 8 of them. Two separate facts don't prove they belong to one person, so use a single <code>All</code> rule when that matters.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Combine facts on a website</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// Every fact is needed.
+var both = ProofPolicy.AllOf(over18, member);
+
+// Either will do.
+var either = ProofPolicy.AnyOf(
+    ProofPolicy.Require(over65),
+    ProofPolicy.Require(student));</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="rule-examples">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h2>Rule examples <a class="anchor" href="#rule-examples" aria-label="Link to this section">#</a></h2>
+<p class="lede">Example rules to copy and adapt. Each one is covered by an automated test.</p>
+<p>The names in quotes, such as <code>birth_date</code>, are yours. They must match what <a href="issuer.html#issuer">your user records</a> return. To offer a rule, wrap it in <code>Fact.Define</code>, as above.</p>
+<h3>An age range</h3>
+<p>Someone who turns 20 next week gets no credential, because it would outlast the fact.</p>
+<h3>Allowed to drive</h3>
+<p>If nobody recorded whether a driver is suspended, the answer is unknown, so there is no credential. Text must match exactly: <code>Car</code> is not <code>car</code>.</p>
+<h3>One of several reasons</h3>
+<p>The website learns only that the discount applies, not whether it is for age or study.</p>
+<h3>A loyal customer</h3>
+<p>Numbers are whole numbers. For money, use cents.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Teenager</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var teenager = Rule.All(
+    Rule.AgeAtLeast(&quot;birth_date&quot;, 13),
+    Rule.AgeUnder(&quot;birth_date&quot;, 20));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Allowed to drive</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var canDrive = Rule.All(
+    Rule.OneOf(&quot;licence_class&quot;, &quot;car&quot;, &quot;truck&quot;),
+    Rule.StillValid(&quot;licence_ends&quot;),
+    Rule.Not(Rule.IsTrue(&quot;is_suspended&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Senior or student</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var getsDiscount = Rule.Any(
+    Rule.AgeAtLeast(&quot;birth_date&quot;, 65),
+    Rule.All(
+        Rule.IsTrue(&quot;is_student&quot;),
+        Rule.StillValid(&quot;course_ends&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Loyal customer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var goldMember = Rule.All(
+    Rule.AtLeast(&quot;points&quot;, 5_000),
+    Rule.OnOrBefore(&quot;joined&quot;,
+        new DateOnly(2024, 12, 31)),
+    Rule.Not(Rule.Equal(&quot;status&quot;, &quot;closed&quot;)));</code></pre></div></div>
+</div>
+<div class="row">
+<div class="prose">
+<h3>Calculated facts</h3>
+<p>Some questions don't fit the building blocks, such as comparing two values, adding up payments or searching a list. Calculate the result in your own code and pass it to the rule as an attribute. Any yes/no result that your code can calculate can become a fact.</p>
+<p>A calculated result is correct when it is calculated. The rule cannot tell that it may change before the credential expires, so use this for facts that change rarely, or where a delay of a few weeks is acceptable.</p>
+<h3>Rules in a file</h3>
+<p>Rules can be read from JSON. Unknown names, missing fields and repeated fields are refused. <code>rule.ToJson()</code> writes one. Anyone who can change the file can change what you vouch for, so protect it like code.</p>
+<h3>Testing a rule</h3>
+<p>Evaluate the rule over a period, and check for <code>Truth.True</code>. Test someone who qualifies, someone who doesn't, and someone with missing data.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Calculated in your code</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var attributes = new UserAttributes()
+    .Set(&quot;owes_nothing&quot;, balance &lt;= 0)
+    .Set(&quot;late_days&quot;, lateDays)
+    .Set(&quot;has_home_in_auckland&quot;,
+        homes.Contains(&quot;Auckland&quot;));
+
+var goodTenant = Rule.All(
+    Rule.IsTrue(&quot;owes_nothing&quot;),
+    Rule.AtMost(&quot;late_days&quot;, 5),
+    Rule.IsTrue(&quot;has_home_in_auckland&quot;));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">rule.json</span><span class="cb-lang">json</span></div><pre><code class="language-json" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">{ &quot;rule&quot;: &quot;all&quot;, &quot;rules&quot;: [
+  { &quot;rule&quot;: &quot;age_at_least&quot;,
+    &quot;attribute&quot;: &quot;birth_date&quot;, &quot;years&quot;: 18 },
+  { &quot;rule&quot;: &quot;one_of&quot;, &quot;attribute&quot;: &quot;city&quot;,
+    &quot;values&quot;: [&quot;Auckland&quot;, &quot;Wellington&quot;] } ] }</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Load the rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">using var json = JsonDocument.Parse(text);
+var rule = Rule.FromJson(json.RootElement);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Test a rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var user = new UserAttributes()
+    .Set(&quot;birth_date&quot;, new DateOnly(1990, 4, 12));
+var now = DateTimeOffset.UtcNow;
+
+// Over the three weeks that a credential may last.
+var answer = Rule.AgeAtLeast(&quot;birth_date&quot;, 18)
+    .Evaluate(user, now, now.AddDays(21));</code></pre></div></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="going-live.html"><span>Previous</span>Going live</a><a class="next" href="website.html"><span>Next</span>Check proofs</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

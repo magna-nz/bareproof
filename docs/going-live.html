@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Going live - Bareproof</title>
+<meta name="description" content="What to set up before you leave development.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#going-live">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html" aria-current="page">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="going-live">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Getting Started</div>
+<h1>Going live <a class="anchor" href="#going-live" aria-label="Link to this section">#</a></h1>
+<p class="lede">What to replace before you leave development.</p>
+<div class="note"><p><strong>Not ready for real identities.</strong> No outside security expert has reviewed Bareproof, and it has not been used on real phones. See <a href="status.html">Status</a>.</p></div>
+<p>The development defaults don't work in production. Replace each of them:</p>
+<ol>
+<li><strong>Make your keys.</strong> Do this once, on a trusted computer. An issuer also needs a nonce key. See <a href="production.html#making-a-key">Making a key</a>.</li>
+<li><strong>Put the keys in your secret store.</strong> Any store that .NET configuration can read will do. See <a href="production.html#settings">Settings</a>.</li>
+<li><strong>Add storage.</strong> Use Redis or Valkey if you have more than one server. See <a href="production.html#storage">Storage</a>.</li>
+<li><strong>Exchange public texts.</strong> Each website needs the current text of each issuer it trusts.</li>
+<li><strong>Add rate limits and the health check.</strong> See <a href="production.html#health">Health and rate limits</a>.</li>
+<li><strong>Plan the key change.</strong> Certificates last a year, and an issuer must replace its own at least 3 weeks before that. See <a href="production.html#changing-keys">Changing keys</a>.</li>
+</ol>
+<p>If something is missing or wrong, the app doesn't start, and the error names the setting.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">1. Make keys</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">Console.WriteLine(
+    await NewKey.ForSiteAsync(&quot;shop.example&quot;));
+Console.WriteLine(
+    await NewKey.ForIssuerAsync(&quot;Example Bank&quot;));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">1. Make a nonce key</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">openssl rand -base64 32</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">3. Add storage</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddSingleton&lt;ITransactionStore&gt;(
+    new RedisTransactionStore(
+        ConnectionMultiplexer.Connect(redis)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">5. Add the health check</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddHealthChecks().AddBareproofIssuer();
+// ...
+app.MapHealthChecks(&quot;/health&quot;);</code></pre></div></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="testing.html"><span>Previous</span>Testing without a phone</a><a class="next" href="rules.html"><span>Next</span>Your own rules</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

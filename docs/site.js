@@ -4,6 +4,17 @@
 (function () {
   'use strict';
 
+  /* ---------------- links from when the docs were one page ---------------- */
+
+  var MOVED = {
+    rules: 'rules', 'rule-examples': 'rules', verifier: 'website', issuer: 'issuer', production: 'production',
+    security: 'security', limits: 'security', wallets: 'wallets', status: 'status'
+  };
+  var hash = window.location.hash.slice(1);
+  if (Object.prototype.hasOwnProperty.call(MOVED, hash) && !document.getElementById(hash)) {
+    window.location.replace(MOVED[hash] + '.html#' + hash);
+  }
+
   /* ---------------- syntax highlighting ---------------- */
 
   var CSHARP_KEYWORDS = [
@@ -42,6 +53,7 @@
     ]
   };
   RULES.shell = RULES.bash;
+  RULES.kotlin = RULES.csharp;
 
   function escapeHtml(s) {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

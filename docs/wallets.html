@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallets - Bareproof</title>
+<meta name="description" content="Which wallets work with Bareproof.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#wallets">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html" aria-current="page">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="wallets">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Reference</div>
+<h1>Wallets <a class="anchor" href="#wallets" aria-label="Link to this section">#</a></h1>
+<p class="lede">Bareproof is not an app. It works with wallets that follow the same standards.</p>
+<p>We test with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library for Android and iPhone from the OpenWallet Foundation.</p>
+<p><strong>If you build an app on Multipaz:</strong> version 0.103.0 presents an old credential again once it runs out, which lets sites link visits. Collect more before that happens: Multipaz does it only when your app asks.</p><div class="table-wrap"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td>Multipaz reads our credentials and proofs</td><td>Works, on desktop Java</td></tr><tr><td>We read credentials and proofs from Multipaz</td><td>Works, on desktop Java</td></tr><tr><td>Collecting and proving over HTTPS</td><td>Works with our own servers, on desktop Java</td></tr><tr><td>Android and iPhone</td><td>Not tested yet</td></tr><tr><td>Apple Wallet and Google Wallet</td><td>Not supported. We know of no ML-DSA credential support in either</td></tr></tbody></table></div>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Run the wallet checks</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">cd interop/multipaz
+gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and Gradle 8.14. Uses the published Multipaz 0.103.0.</p></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="security.html"><span>Previous</span>Security and limits</a><a class="next" href="status.html"><span>Next</span>Status</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

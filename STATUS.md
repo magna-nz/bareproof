@@ -38,8 +38,8 @@ Each case counts once, including each row of a test that runs on several inputs.
 | Kind | Tests | Where |
 |---|---|---|
 | Unit | 1,462 | Core 983, issuer 262, verifier 158, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 295 | Issuer, wallet and site together 134, web hosting 98, Redis 35, attacks 19, samples 9 |
-| **Total in .NET** | **1,757** | |
+| Integration | 297 | Issuer, wallet and site together 134, web hosting 98, Redis 35, attacks 19, samples 11 |
+| **Total in .NET** | **1,759** | |
 | Multipaz wallet, in Java | 104 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -61,3 +61,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-23:** Those 14 fixes reviewed, and 4 more problems fixed. The main one: a key or secret store that left ten calls hanging was not tried again until a restart.
 - **2026-12-23:** Separate sample apps for an issuer and a website, with tests to copy. The docs gained rule examples, user records, settings, and a page on how it works underneath.
 - **2026-12-23:** Every change to `main` now needs a pull request, the code owner's approval and passing tests. A version tag publishes to NuGet.
+- **2026-12-23:** The docs are now separate pages, with a Getting Started section. The samples also show a custom rule, from the issuer to the website.

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing without a phone - Bareproof</title>
+<meta name="description" content="Test an issuer and a website with the Bareproof test wallet.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#testing">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html" aria-current="page">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="testing">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Getting Started</div>
+<h1>Testing without a phone <a class="anchor" href="#testing" aria-label="Link to this section">#</a></h1>
+<p class="lede">Check the whole process in automated tests.</p>
+<p><code>Bareproof.Testing</code> has a test wallet that follows every wallet rule. It collects and presents credentials from inside your tests, so you can check the whole process with no phone.</p>
+<h3>See it work</h3>
+<p>The first sample runs an issuer, a shop and the test wallet together, and prints each step.</p>
+<h3>Test your own apps</h3>
+<p>Copy <a href="https://github.com/magna-nz/bareproof/blob/main/samples/Website.Tests/World.cs">World.cs</a>. It starts both apps and connects the wallet to them. Change the two <code>Build</code> calls to start your own.</p>
+<p>Test these cases:</p>
+<ul>
+<li>someone who qualifies</li>
+<li>someone who doesn't, who should get no offer</li>
+<li>someone who says no in their wallet</li>
+</ul>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">See it work</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
+cd bareproof
+dotnet run --project samples/Over18</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">A whole check</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
+var (link, code) = await world.OfferAsync(&quot;alice&quot;);
+Assert.Equal(1, await world.Wallet
+    .CollectAsync(link!, code, count: 1));
+using var browser =
+    world.Browser(&quot;https://shop.example&quot;);
+
+// The visitor presses the button, which opens their wallet.
+using var start = await browser
+    .PostAsync(&quot;/age-check&quot;, null);
+var next = await world.Wallet.PresentAsync(
+    start.Headers.Location!.OriginalString, ask =&gt;
+{
+    Assert.Equal(&quot;shop.example&quot;, ask.Host);
+    Assert.Equal(&quot;age_over_18&quot;,
+        ask.Facts.Single().Claim.Element);
+    return true; // The visitor agrees.
+});
+
+// A real browser does this step by itself.
+using var finish = await browser.PostAsync(
+    &quot;/age-check/finish&quot;, World.Code(next));
+Assert.Equal(&quot;/wine&quot;,
+    finish.Headers.Location?.OriginalString);</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="run-samples">
+<div class="row">
+<div class="prose">
+<h2>Running the samples in a browser <a class="anchor" href="#run-samples" aria-label="Link to this section">#</a></h2>
+<p>The bank and the shop are also two complete apps that you can copy: <a href="https://github.com/magna-nz/bareproof/blob/main/samples/Issuer/Program.cs">samples/Issuer</a> and <a href="https://github.com/magna-nz/bareproof/blob/main/samples/Website/Program.cs">samples/Website</a>.</p>
+<p>Start the bank. In a second terminal, give its public text to the shop and start that. Sign in to the bank as a test user at <code>https://localhost:7001/sign-in/alice</code>.</p>
+<p>The bank makes a new key each time it starts, so start the shop again too. Phone wallets can't reach <code>localhost</code>, so the browser shows only the pages, not a finished check.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Terminal 1</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet run --project samples/Issuer</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Terminal 2</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">Bareproof__Site__Issuers__ExampleBank=$(curl -sk https://localhost:7001/for-websites) \
+  dotnet run --project samples/Website</code></pre></div><p class="rail-note"><code>-k</code> skips the certificate check. Use it only with <code>localhost</code>.</p></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="first-rule.html"><span>Previous</span>Creating your first rule</a><a class="next" href="going-live.html"><span>Next</span>Going live</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

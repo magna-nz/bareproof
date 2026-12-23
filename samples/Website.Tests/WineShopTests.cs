@@ -29,6 +29,28 @@ public class WineShopTests
     }
 
     [Fact]
+    public async Task A_loyal_customer_gets_the_discount()
+    {
+        await using var world = await World.StartAsync();
+        var (link, code) = await world.OfferAsync("alice", "loyal_customer_v1");
+        await world.Wallet.CollectAsync(link!, code, count: 1);
+        using var browser = world.Browser("https://shop.example");
+
+        using var start = await browser.PostAsync("/discount", null);
+        var next = await world.Wallet.PresentAsync(start.Headers.Location!.OriginalString, _ => true);
+        using var finish = await browser.PostAsync("/discount/finish", World.Code(next));
+
+        Assert.Contains("EXAMPLE10", await finish.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_new_customer_is_not_offered_the_discount()
+    {
+        await using var world = await World.StartAsync();
+        Assert.Null((await world.OfferAsync("ben", "loyal_customer_v1")).Link);
+    }
+
+    [Fact]
     public async Task Someone_who_says_no_stays_out()
     {
         await using var world = await World.StartAsync();
@@ -60,7 +82,7 @@ public class WineShopTests
     {
         await using var world = await World.StartAsync();
         using var browser = world.Browser("https://id.example");
-        using var reply = await browser.PostAsync("/offer", null);
+        using var reply = await browser.PostAsync("/offer/age_over_18", null);
         Assert.Equal(HttpStatusCode.Redirect, reply.StatusCode);
     }
 

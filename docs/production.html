@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys and storage - Bareproof</title>
+<meta name="description" content="Keys, secrets, storage, health checks and rate limits.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#production">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html" aria-current="page">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="production">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Operations</div>
+<h1>Keys and storage <a class="anchor" href="#production" aria-label="Link to this section">#</a></h1>
+<p class="lede">What a live service needs, on any cloud or none.</p>
+<h3 id="settings">Settings</h3>
+<p>Keys come from .NET configuration, so they can live in Azure Key Vault, AWS Secrets Manager, Kubernetes, environment variables or a file. If one is missing or wrong, the app doesn't start, and the error names it.</p>
+<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Secret?</th><th>What it is</th></tr></thead><tbody><tr><td><code>Bareproof:Site:Key</code></td><td><strong>Yes</strong></td><td>The website's signing key</td></tr><tr><td><code>Bareproof:Site:Certificate</code></td><td>No</td><td>Made with the key</td></tr><tr><td><code>Bareproof:Site:Issuers:ExampleBank</code></td><td>No, but nobody else may change it</td><td>Text the issuer gives you, from <code>(await issuer.GetDescriptionAsync()).ToText()</code></td></tr><tr><td><code>Bareproof:Issuer:Key</code></td><td><strong>Yes</strong></td><td>The issuer's signing key</td></tr><tr><td><code>Bareproof:Issuer:Certificate</code></td><td>No</td><td>Made with the key</td></tr><tr><td><code>Bareproof:Issuer:NonceKey</code></td><td><strong>Yes</strong></td><td>32 random bytes in base64, such as from <code>openssl rand -base64 32</code></td></tr></tbody></table></div>
+<p>A certificate is about 7,300 characters and an issuer's text about 9,800, which is too long for some secret stores. They aren't secret, so an ordinary settings file is fine. In environment variables, write <code>__</code> instead of each colon.</p>
+<h3 id="making-a-key">Making a key</h3>
+<p>Do this once, on a trusted computer. It prints a key for your secret store, and a certificate that is public.</p>
+<p>Certificates last a year. An issuer's must outlast the credentials it signs, so <strong>replace it at least 3 weeks before it ends</strong>, or earlier if you made credentials last longer than the default. After that, the app won't start. If one app is both issuer and website, that stops the website too.</p>
+<h3 id="changing-keys">Changing keys</h3>
+<p>Make a replacement, and put it beside the old one in the same settings, separated by a space. It starts on a later Monday, at least two days away. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
+<p>An issuer must also give websites its new text before that Monday. A site that still has the old one refuses the new credentials.</p>
+<p>To stop using a secret, replace it or delete it. Servers notice within about 10 minutes. If the secret store is only unreachable, they keep the last value for up to 24 hours. Turn on your configuration's reload setting, or a change needs a restart.</p>
+<h3 id="storage">Storage</h3>
+<p>One-time use only works if every server sees the same storage. Use <code>RedisTransactionStore</code> if you have more than one server, with Redis 6.2 or later, or Valkey. <code>InMemoryTransactionStore</code> is only for a single server.</p>
+<p>Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again. The store checks this and stops if it's wrong. A normal connection is enough. It needs permission to run scripts and <code>INFO</code>, but no admin rights.</p>
+<p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>
+<h3>Your own parts</h3>
+<div class="table-wrap"><table><thead><tr><th>To change</th><th>Provide</th></tr></thead><tbody><tr><td>Where signing happens</td><td><code>Keys</code> in the setup: an <code>IKeyRing</code>. It isn't checked when the app starts, so add the health check. Stop when the <code>CancellationToken</code> asks: after ten calls that never end, it is tried only every 15 minutes</td></tr><tr><td>Where shared state is kept</td><td>An <code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td>An <code>ITrustSource</code>. <code>TrustListSource</code> reads a signed list</td></tr></tbody></table></div>
+<p>With a key in your settings, it is in your server's memory while it runs. A key service that signs without releasing the key is safer.</p>
+<h3>Optional: signing in AWS KMS</h3>
+<p>With the <code>Bareproof.Aws</code> package, the private key never leaves AWS. AWS sees only a digest of each credential, not what it says. Create a key with the spec <code>ML_DSA_65</code>, for signing and verifying. Your server needs only the <code>kms:GetPublicKey</code> and <code>kms:Sign</code> permissions on it.</p>
+<p>Use the key's ID or ARN, not an alias. A wrong or blank ID stops signing straight away, so you see the mistake when you make it. An old key that you disable doesn't stop the current one. Take its ID off the list before AWS deletes it, and keep its certificate. Each credential is one signing call, so check that your KMS request limit covers your busiest moment. We have tested this with a stand-in for AWS, not a real account yet.</p>
+<h3 id="health">Health and rate limits</h3>
+<p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage can be used now. Each issuer or verifier makes a trial signature at most once a minute, so it also notices a key it isn't allowed to sign with. The page shows only the kind of error, and your log has the key and the reason. Starting a proof can fail with the same <code>SigningKeyException</code>, so don't show its message to visitors. It doesn't notice storage that is full, so watch its memory too. Add a rate limit to the wallet addresses <strong>and to your own page that starts a proof</strong>, because anyone can call them. Without one, someone could fill your storage and stop proofs for everyone.</p>
+<h3>Logging</h3>
+<p>The libraries never log codes, tokens, attributes, private keys or credentials. If a signing key fails, the log names it by its AWS KMS address, which includes your AWS account number.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">appsettings.json: nothing secret</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;Bareproof&quot;: {
+    &quot;Site&quot;: {
+      &quot;Certificate&quot;: &quot;MIIV...&quot;,
+      &quot;Issuers&quot;: {
+        &quot;ExampleBank&quot;: &quot;eyJp...&quot;
+      }
+    }
+  }
+}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your secret store</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># A website
+Bareproof__Site__Key=...
+
+# An issuer
+Bareproof__Issuer__Key=...
+Bareproof__Issuer__NonceKey=...</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Make a key, once</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">Console.WriteLine(
+    await NewKey.ForSiteAsync(&quot;shop.example&quot;));
+Console.WriteLine(
+    await NewKey.ForIssuerAsync(&quot;Example Bank&quot;));
+
+// To replace a key that is in use:
+Console.WriteLine(await NewKey.ForSiteAsync(
+    &quot;shop.example&quot;, isReplacement: true));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Storage</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var redis = await ConnectionMultiplexer
+    .ConnectAsync(redisSettings);
+builder.Services.AddSingleton&lt;ITransactionStore&gt;(
+    new RedisTransactionStore(redis));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">redis.conf</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># Never drop used codes to make room
+maxmemory-policy noeviction
+
+# Survive a restart
+appendonly yes</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Optional: sign in AWS KMS</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var kms = new AmazonKeyManagementServiceClient();
+
+// Once: make the certificate.
+var start = new DateTimeOffset(
+    2027, 1, 4, 0, 0, 0, TimeSpan.Zero); // a Monday
+var key = await KmsSigningKey.LoadAsync(kms, keyId);
+var certificate = await Certificates.CreateIssuerAsync(
+    key, &quot;Example Bank&quot;,
+    start, start.AddYears(1));
+
+// On the server, inside AddBareproofIssuer:
+issuer.Keys = _ =&gt; new KmsKeyRing(
+    kms, () =&gt; keyIds, () =&gt; certificates);</code></pre></div></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="issuer.html"><span>Previous</span>Issue credentials</a><a class="next" href="science.html"><span>Next</span>The science</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

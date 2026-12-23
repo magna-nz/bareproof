@@ -367,7 +367,7 @@ A credential is used later than it is issued, so a rule **must** hold from the m
 
 Canonical form: fields in this order, no spaces, `values` sorted by UTF-16 code unit, and text escaped as JavaScript's `JSON.stringify` does. Reading refuses unknown, missing or repeated fields.
 
-More examples are [in the docs](https://magna-nz.github.io/bareproof/#rule-examples). A test runs each one, and the docs check fails if the two differ.
+More examples are [in the docs](https://magna-nz.github.io/bareproof/rules.html#rule-examples). A test runs each one, and the docs check fails if the two differ.
 
 **What a site cannot do:** invent a rule the issuer never offered. If it needs "over 37", the issuer must offer that fact. Letting sites test hidden attributes directly needs zero-knowledge proofs.
 
