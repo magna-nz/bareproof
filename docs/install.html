@@ -65,19 +65,20 @@
 <p>An app can be both an issuer and a verifier. A wallet app doesn't use these packages: see <a href="add-to-apps.html#wallet">the wallet</a>.</p>
 <p>Always use the same version of every Bareproof package.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Issuer.AspNetCore --prerelease</code></pre></div><p class="rail-note">Adds everything an issuer needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Verifier</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div><p class="rail-note">Adds everything a verifier needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Tests</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Testing --prerelease</code></pre></div><p class="rail-note">Add this to your test project, not to your app.</p></div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Issuer.AspNetCore</code></pre></div><p class="rail-note">Adds everything an issuer needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Verifier</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rail-note">Adds everything a verifier needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Tests</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Testing</code></pre></div><p class="rail-note">Add this to your test project, not to your app.</p></div>
 </div>
 </section>
 <section class="section" id="from-source">
 <div class="row">
 <div class="prose">
-<h2>Until the first release <a class="anchor" href="#from-source" aria-label="Link to this section">#</a></h2>
-<p>The packages are not on NuGet yet. Until they are, build them on your computer and tell NuGet where they are. The commands above then work.</p>
+<h2>Building from source <a class="anchor" href="#from-source" aria-label="Link to this section">#</a></h2>
+<p>The packages are on <a href="https://www.nuget.org/packages?q=bareproof">NuGet</a>. To try a change that is not released yet, build them on your computer and tell NuGet where they are. Give your build its own version, so that NuGet does not use the published one.</p>
 <p>To undo this later, run <code>dotnet nuget remove source bareproof</code>.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Build the packages</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
-dotnet pack bareproof/Bareproof.slnx -c Release -o bareproof-packages
-dotnet nuget add source &quot;$PWD/bareproof-packages&quot; --name bareproof</code></pre></div><p class="rail-note">Builds every package into a folder, then adds that folder as a NuGet source on your computer.</p></div>
+dotnet pack bareproof/Bareproof.slnx -c Release -p:Version=0.0.0-local -o bareproof-packages
+dotnet nuget add source &quot;$PWD/bareproof-packages&quot; --name bareproof
+dotnet add package Bareproof.Issuer.AspNetCore --version 0.0.0-local</code></pre></div><p class="rail-note">Builds every package into a folder, adds that folder as a NuGet source on your computer, then adds your build to the project in the current folder.</p></div>
 </div>
 </section>
 <section class="section" id="other-packages">

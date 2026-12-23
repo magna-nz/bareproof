@@ -5,6 +5,7 @@
   <p>
     <a href="https://github.com/magna-nz/bareproof/actions/workflows/ci.yml"><img src="https://github.com/magna-nz/bareproof/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
     <a href="https://github.com/magna-nz/bareproof/actions/workflows/docs.yml"><img src="https://github.com/magna-nz/bareproof/actions/workflows/docs.yml/badge.svg?branch=main" alt="Docs" /></a>
+    <a href="https://www.nuget.org/packages/Bareproof.Issuer.AspNetCore"><img src="https://img.shields.io/nuget/v/Bareproof.Issuer.AspNetCore?label=NuGet" alt="NuGet version" /></a>
     <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License" /></a>
   </p>
@@ -58,16 +59,16 @@ Each credential has its own key and is used once, so verifiers can't link two vi
 
 ## Install
 
-The packages are not on NuGet yet. Until the first release, [build them yourself](https://magna-nz.github.io/bareproof/install.html#from-source).
+The packages are on [NuGet](https://www.nuget.org/packages?q=bareproof).
 
 ```bash
-dotnet add package Bareproof.Issuer.AspNetCore --prerelease
+dotnet add package Bareproof.Issuer.AspNetCore
 ```
 
 For an app that gives credentials to its users.
 
 ```bash
-dotnet add package Bareproof.Verifier.AspNetCore --prerelease
+dotnet add package Bareproof.Verifier.AspNetCore
 ```
 
 For an app that asks for a fact and checks the answer.
