@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Creating your first rule - Bareproof</title>
-<meta name="description" content="Define a yes/no fact, offer it from an issuer and ask for it on a website.">
+<meta name="description" content="Define a yes/no fact, offer it from an issuer and ask for it on a verifier.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -53,7 +53,7 @@
 <div class="prose">
 <div class="eyebrow">Getting Started</div>
 <h1>Creating your first rule <a class="anchor" href="#first-rule" aria-label="Link to this section">#</a></h1>
-<p class="lede">Define a yes/no fact of your own, offer it, and ask for it on a website.</p>
+<p class="lede">Define a yes/no fact of your own, offer it, and ask for it on a verifier.</p>
 <p>In this example, a bank confirms that someone is a loyal customer, and a shop gives them a discount. The shop doesn't learn their name, or when they joined.</p>
 <h3>1. Define the fact</h3>
 <p>A fact is a rule with a name. This one is true for an active customer who joined before 2025.</p>
@@ -76,14 +76,14 @@
     Rule.All(
         Rule.OnOrBefore(&quot;joined&quot;,
             new DateOnly(2024, 12, 31)),
-        Rule.IsTrue(&quot;is_active&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">new UserAttributes()
+        Rule.IsTrue(&quot;is_active&quot;)));</code></pre></div><p class="rail-note"><code>Rule.All</code> is true only if both parts are true. The verifier sees the fact's name and a yes, not the date.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">new UserAttributes()
     .Set(&quot;birth_date&quot;, customer.BirthDate)
     .Set(&quot;joined&quot;, customer.Joined)
-    .Set(&quot;is_active&quot;, customer.IsActive)</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">The issuer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">issuer.Facts.Add(BankFacts.LoyalCustomer);</code></pre></div></div>
+    .Set(&quot;is_active&quot;, customer.IsActive)</code></pre></div><p class="rail-note">These values stay on the issuer's server. Only the answer to the rule goes into a credential.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">The issuer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">issuer.Facts.Add(BankFacts.LoyalCustomer);</code></pre></div><p class="rail-note">The issuer now publishes this fact and its rule, so verifiers can read what a yes means.</p></div>
 </div>
 <div class="row">
 <div class="prose">
-<h3>4. Ask for it on the website</h3>
+<h3>4. Ask for it on the verifier</h3>
 <p>The issuer tells you the document type and the full name. Trust the issuer for that fact, and add a check.</p>
 <h3>5. Test it</h3>
 <p>Test someone who qualifies and someone who doesn't. The <a href="testing.html">next page</a> explains the test wallet used here.</p>
@@ -95,18 +95,24 @@
 </ul>
 <p>See <a href="rules.html">Your own rules</a> for every building block, and <a href="rules.html#rule-examples">more examples</a>.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">The website</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website/Program.cs">private static readonly MdocClaim LoyalCustomer = new(
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">The verifier</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website/Program.cs">private static readonly MdocClaim LoyalCustomer = new(
     &quot;example.bank.facts.1&quot;,
     &quot;example.bank.facts.1&quot;,
     &quot;loyal_customer_v1&quot;);
 // ...
-site.Trust(&quot;ExampleBank&quot;,
+verifier.Trust(&quot;ExampleBank&quot;,
     MdocClaim.AgeOver18, LoyalCustomer);
 // ...
 app.MapBareproofCheck(&quot;/discount&quot;,
-    LoyalCustomer, (http, result) =&gt; result.IsValid
-    ? Page(&quot;&lt;p&gt;Your discount code is EXAMPLE10.&lt;/p&gt;&quot;)
-    : Results.Redirect(&quot;/sorry&quot;))</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">A test</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
+    LoyalCustomer, (http, result) =&gt;
+{
+    if (!result.IsValid)
+    {
+        return Results.Redirect(&quot;/sorry&quot;);
+    }
+    return Page(
+        &quot;&lt;p&gt;Your discount code is EXAMPLE10.&lt;/p&gt;&quot;);
+})</code></pre></div><p class="rail-note"><code>Trust</code> says which facts you accept from this issuer. A proof of any other fact is refused.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">A test</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
 var (link, code) = await world.OfferAsync(
     &quot;alice&quot;, &quot;loyal_customer_v1&quot;);
 await world.Wallet.CollectAsync(link!, code, count: 1);
@@ -121,7 +127,7 @@ using var finish = await browser.PostAsync(
     &quot;/discount/finish&quot;, World.Code(next));
 
 Assert.Contains(&quot;EXAMPLE10&quot;,
-    await finish.Content.ReadAsStringAsync());</code></pre></div></div>
+    await finish.Content.ReadAsStringAsync());</code></pre></div><p class="rail-note">Alice joined in 2015, so she gets a credential and the discount. The test wallet does what a phone would do.</p></div>
 </div>
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="add-to-apps.html"><span>Previous</span>Adding it to your apps</a><a class="next" href="testing.html"><span>Next</span>Testing without a phone</a></nav>

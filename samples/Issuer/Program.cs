@@ -24,7 +24,10 @@ public static class Bank
         {
             issuer.Facts.Add(Fact.AgeAtLeast(18));
             issuer.Facts.Add(BankFacts.LoyalCustomer);
-            if (isDevelopment) issuer.UseDevelopmentDefaults();
+            if (isDevelopment)
+            {
+                issuer.UseDevelopmentDefaults();
+            }
         });
         if (!isDevelopment)
         {
@@ -60,7 +63,10 @@ public static class Bank
         // Only ever for the person who is signed in.
         app.MapPost("/offer/{fact}", async (string fact, ClaimsPrincipal user, OpenIdIssuer issuer, CancellationToken ct) =>
         {
-            if (fact != "age_over_18" && fact != BankFacts.LoyalCustomer.Id) return Results.NotFound();
+            if (fact != "age_over_18" && fact != BankFacts.LoyalCustomer.Id)
+            {
+                return Results.NotFound();
+            }
             var offer = await issuer.CreateOfferAsync(user.FindFirstValue(ClaimTypes.NameIdentifier)!, fact, ct: ct);
             return offer is null
                 ? Page("<p>We can't confirm this for you.</p>")
@@ -70,8 +76,12 @@ public static class Bank
                     """);
         }).RequireAuthorization();
 
-        // What websites need before they can trust you. It is public. They must be sure that it came from you.
-        app.MapGet("/for-websites", async (OpenIdIssuer issuer, CancellationToken ct) => (await issuer.GetDescriptionAsync(ct)).ToText());
+        // What verifiers need before they can trust you. It is public. They must be sure that it came from you.
+        app.MapGet("/for-verifiers", async (OpenIdIssuer issuer, CancellationToken ct) =>
+        {
+            var description = await issuer.GetDescriptionAsync(ct);
+            return description.ToText();
+        });
 
         // A pretend sign-in with no password, so never outside development.
         if (isDevelopment)

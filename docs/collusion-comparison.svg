@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 264" role="img" aria-label="If an issuer and a website cooperate. With Bareproof both have seen the same one-time key, so they can identify the holder. With a zero-knowledge proof the website receives only a proof, so they have no common value." font-family="Inter, Segoe UI, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 264" role="img" aria-label="If an issuer and a verifier cooperate. With Bareproof both have seen the same one-time key, so they can identify the holder. With a zero-knowledge proof the verifier receives only a proof, so they have no common value." font-family="Inter, Segoe UI, system-ui, sans-serif">
 <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3e5470"/></marker><marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker></defs>
 <rect width="640" height="264" rx="8" fill="#f6f8fa"/>
 <text x="160" y="34" font-size="14" fill="#0d1421" text-anchor="middle" font-weight="600">Bareproof</text>
 <rect x="20" y="54" width="120" height="38" rx="7" fill="#fff" stroke="#d3d9e1"/>
 <text x="80" y="78" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="600">Issuer</text>
 <rect x="180" y="54" width="120" height="38" rx="7" fill="#fff" stroke="#d3d9e1"/>
-<text x="240" y="78" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="600">Website</text>
+<text x="240" y="78" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="600">Verifier</text>
 <rect x="20" y="126" width="120" height="62" rx="7" fill="#e6f2f0" stroke="#1f7a6d"/>
 <text x="80" y="150" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">Saw at issuance:</text>
 <text x="80" y="172" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="400" font-family="JetBrains Mono, Menlo, Consolas, monospace">key K</text>
@@ -20,7 +20,7 @@
 <rect x="340" y="54" width="120" height="38" rx="7" fill="#fff" stroke="#d3d9e1"/>
 <text x="400" y="78" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="600">Issuer</text>
 <rect x="500" y="54" width="120" height="38" rx="7" fill="#fff" stroke="#d3d9e1"/>
-<text x="560" y="78" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="600">Website</text>
+<text x="560" y="78" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="600">Verifier</text>
 <rect x="340" y="126" width="120" height="62" rx="7" fill="#fff" stroke="#d3d9e1"/>
 <text x="400" y="150" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">Saw at issuance:</text>
 <text x="400" y="172" font-size="13" fill="#0d1421" text-anchor="middle" font-weight="400" font-family="JetBrains Mono, Menlo, Consolas, monospace">key K</text>

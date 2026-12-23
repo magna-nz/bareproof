@@ -19,7 +19,9 @@ public sealed class UserRecords : IAttributeSource
     {
         // Null means no credentials, and no more refills.
         if (!Customers.TryGetValue(userId, out var customer) || customer.IsClosed)
+        {
             return Task.FromResult<UserAttributes?>(null);
+        }
 
         // Leave out what you don't know.
         // A missing value is never a yes.

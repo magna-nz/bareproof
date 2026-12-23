@@ -36,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -60,7 +60,7 @@
 <li><strong>Make your keys.</strong> Do this once, on a trusted computer. An issuer also needs a nonce key. See <a href="production.html#making-a-key">Making a key</a>.</li>
 <li><strong>Put the keys in your secret store.</strong> Any store that .NET configuration can read will do. See <a href="production.html#settings">Settings</a>.</li>
 <li><strong>Add storage.</strong> Use Redis or Valkey if you have more than one server. See <a href="production.html#storage">Storage</a>.</li>
-<li><strong>Exchange public texts.</strong> Each website needs the current text of each issuer it trusts.</li>
+<li><strong>Exchange public texts.</strong> Each verifier needs the current text of each issuer it trusts.</li>
 <li><strong>Add rate limits and the health check.</strong> See <a href="production.html#health">Health and rate limits</a>.</li>
 <li><strong>Plan the key change.</strong> Certificates last a year, and an issuer must replace its own at least 3 weeks before that. See <a href="production.html#changing-keys">Changing keys</a>.</li>
 </ol>
@@ -69,11 +69,11 @@
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">1. Make keys</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">Console.WriteLine(
     await NewKey.ForSiteAsync(&quot;shop.example&quot;));
 Console.WriteLine(
-    await NewKey.ForIssuerAsync(&quot;Example Bank&quot;));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">1. Make a nonce key</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">openssl rand -base64 32</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">3. Add storage</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddSingleton&lt;ITransactionStore&gt;(
+    await NewKey.ForIssuerAsync(&quot;Example Bank&quot;));</code></pre></div><p class="rail-note">Each call prints a private key for your secret store, and a certificate that is public.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">1. Make a nonce key</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">openssl rand -base64 32</code></pre></div><p class="rail-note">Only an issuer needs this. It protects the one-time values that clients use when they collect credentials.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">3. Add storage</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddSingleton&lt;ITransactionStore&gt;(
     new RedisTransactionStore(
-        ConnectionMultiplexer.Connect(redis)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">5. Add the health check</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddHealthChecks().AddBareproofIssuer();
+        ConnectionMultiplexer.Connect(redis)));</code></pre></div><p class="rail-note">Every server must share this storage. It records which codes and proofs have been used.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">5. Add the health check</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddHealthChecks().AddBareproofIssuer();
 // ...
-app.MapHealthChecks(&quot;/health&quot;);</code></pre></div></div>
+app.MapHealthChecks(&quot;/health&quot;);</code></pre></div><p class="rail-note">Reports whether keys, secrets and storage work now. A verifier uses <code>AddBareproofVerifier</code>.</p></div>
 </div>
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="testing.html"><span>Previous</span>Testing without a phone</a><a class="next" href="rules.html"><span>Next</span>Your own rules</a></nav>

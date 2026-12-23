@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adding it to your apps - Bareproof</title>
-<meta name="description" content="Add Bareproof to an issuer, a website and a wallet.">
+<meta name="description" content="Add Bareproof to an issuer, a verifier and a wallet.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,15 +29,15 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
 <li><a href="install.html">Installing Bareproof</a></li>
-<li><a href="add-to-apps.html" aria-current="page">Adding it to your apps</a><ul class="sub-nav"><li><a href="#issuer-app">The issuer</a></li><li><a href="#website-app">The website</a></li><li><a href="#wallet">The wallet</a></li></ul></li>
+<li><a href="add-to-apps.html" aria-current="page">Adding it to your apps</a><ul class="sub-nav"><li><a href="#issuer-app">Issuer</a></li><li><a href="#verifier-app">Verifier</a></li><li><a href="#wallet">Client (wallet)</a></li></ul></li>
 <li><a href="first-rule.html">Creating your first rule</a></li>
 <li><a href="testing.html">Testing without a phone</a></li>
 <li><a href="going-live.html">Going live</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -53,11 +53,12 @@
 <div class="prose">
 <div class="eyebrow">Getting Started</div>
 <h1>Adding Bareproof to your apps <a class="anchor" href="#add-to-apps" aria-label="Link to this section">#</a></h1>
-<p class="lede">A complete setup has three parts: an issuer, a website and a wallet. You may need to build only one of them.</p>
+<p class="lede">A complete setup has three parts: an issuer, a verifier and a wallet. You may need to build only one of them.</p>
 <p>First <a href="install.html">install the packages</a>. The code on this page goes in an ASP.NET Core app, and needs the <code>using</code> lines shown here.</p>
-<p>Issuers and websites both have addresses that anyone can call, so each needs a rate limit. The policy shown here is for a website. For an issuer, name it <code>wallets</code>. Behind a proxy, set up forwarded headers too, or every visitor shares one limit.</p>
+<p>Issuers and verifiers both have addresses that anyone can call, so each needs a rate limit. The policy shown here is for a verifier. For an issuer, name it <code>wallets</code>. Behind a proxy, set up forwarded headers too, or every visitor shares one limit.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Top of Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">using System.Threading.RateLimiting;
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Top of Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Bareproof.Core;
 
 // An issuer
@@ -65,8 +66,8 @@ using Bareproof.Core.Rules;
 using Bareproof.Issuer.AspNetCore;
 using Bareproof.Issuer.OpenId;
 
-// A website
-using Bareproof.Verifier.AspNetCore;</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">A rate limit</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website/Program.cs">builder.Services.AddRateLimiter(limits =&gt;
+// A verifier
+using Bareproof.Verifier.AspNetCore;</code></pre></div><p class="rail-note">These <code>using</code> lines cover all the code on this page. Leave out the group you don't need.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">A rate limit</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website/Program.cs">builder.Services.AddRateLimiter(limits =&gt;
 {
     limits.RejectionStatusCode =
         StatusCodes.Status429TooManyRequests;
@@ -80,13 +81,13 @@ using Bareproof.Verifier.AspNetCore;</code></pre></div><div class="codeblock"><d
             }));
 });
 // ...
-app.UseRateLimiter();</code></pre></div></div>
+app.UseRateLimiter();</code></pre></div><p class="rail-note">Allows 60 calls a minute from one address, then replies 429. Choose a limit that suits your traffic.</p></div>
 </div>
 </section>
 <section class="section" id="issuer-app">
 <div class="row">
 <div class="prose">
-<h2>The issuer <a class="anchor" href="#issuer-app" aria-label="Link to this section">#</a></h2>
+<h2>Issuer <a class="anchor" href="#issuer-app" aria-label="Link to this section">#</a></h2>
 <p>The issuer already knows its users, such as a bank. It decides which facts to offer, and gives each user's wallet a batch of one-time credentials.</p>
 <h3>1. Look up a user</h3>
 <p>Write one class that returns what you know about a user. The values stay on your server.</p>
@@ -104,7 +105,9 @@ app.UseRateLimiter();</code></pre></div></div>
         if (!Customers.TryGetValue(
                 userId, out var customer)
             || customer.IsClosed)
+        {
             return Task.FromResult&lt;UserAttributes?&gt;(null);
+        }
 
         // Leave out what you don&#x27;t know.
         // A missing value is never a yes.
@@ -114,36 +117,43 @@ app.UseRateLimiter();</code></pre></div></div>
                 .Set(&quot;joined&quot;, customer.Joined)
                 .Set(&quot;is_active&quot;, customer.IsActive));
     }
-}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddBareproofIssuer&lt;UserRecords&gt;(
+}</code></pre></div><p class="rail-note">The library calls this before every batch of credentials. It evaluates your rules on the values and never sends the values anywhere.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">builder.Services.AddBareproofIssuer&lt;UserRecords&gt;(
     builder.Configuration[&quot;Address&quot;]!, issuer =&gt;
 {
     issuer.Facts.Add(Fact.AgeAtLeast(18));
     // ...
-    if (isDevelopment) issuer.UseDevelopmentDefaults();
+    if (isDevelopment)
+    {
+        issuer.UseDevelopmentDefaults();
+    }
 });
 // ...
 app.MapBareproofIssuer()
-    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div></div>
+    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div><p class="rail-note"><code>MapBareproofIssuer</code> adds the addresses that the client calls to collect credentials: <code>/token</code>, <code>/nonce</code> and <code>/credential</code>.</p></div>
 </div>
 <div class="row">
 <div class="prose">
 <h3>3. Offer the credentials</h3>
 <p>When a signed-in user asks, create an offer. Show <code>offer.Link</code> as a link or QR code, and <code>offer.TransactionCode</code> as text. The result is null if the fact isn't true of them, or isn't known.</p>
-<h3>4. Give websites your public text</h3>
-<p>A website needs this text before it can trust you. It isn't secret, but the website must be sure that it came from you.</p>
+<h3>4. Give verifiers your public text</h3>
+<p>A verifier needs this text before it can trust you. It isn't secret, but the verifier must be sure that it came from you.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">var offer = await issuer.CreateOfferAsync(
     user.FindFirstValue(ClaimTypes.NameIdentifier)!,
-    fact, ct: ct);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your public text</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">app.MapGet(&quot;/for-websites&quot;, async (
+    fact, ct: ct);</code></pre></div><p class="rail-note">This doesn't send anything to the client yet. It makes a link that holds a one-time code. The client opens the link, swaps the code for a token, and sends one new public key for each credential. The signed credentials come back in the reply to that request, over HTTPS.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Your public text</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">app.MapGet(&quot;/for-verifiers&quot;, async (
     OpenIdIssuer issuer, CancellationToken ct) =&gt;
-    (await issuer.GetDescriptionAsync(ct)).ToText());</code></pre></div></div>
+{
+    var description =
+        await issuer.GetDescriptionAsync(ct);
+    return description.ToText();
+});</code></pre></div><p class="rail-note">This text holds your address and certificates. A verifier uses it to check your signatures.</p></div>
 </div>
 </section>
-<section class="section" id="website-app">
+<section class="section" id="verifier-app">
 <div class="row">
 <div class="prose">
-<h2>The website <a class="anchor" href="#website-app" aria-label="Link to this section">#</a></h2>
-<p>The website, also called the verifier, asks for a fact and checks the answer.</p>
+<h2>Verifier <a class="anchor" href="#verifier-app" aria-label="Link to this section">#</a></h2>
+<p>The verifier asks for a fact and checks the answer. It can be a website, the server behind a mobile app, or any other online service. These steps are for a website.</p>
 <h3>1. Save the issuer's text</h3>
 <p>Put the issuer's public text in your settings, under a name you choose, such as <code>ExampleBank</code>.</p>
 <h3>2. Set it up</h3>
@@ -151,7 +161,7 @@ app.MapBareproofIssuer()
 <h3>3. Add a check</h3>
 <p>Your code runs when the visitor comes back from their wallet. Save the decision in your own session.</p>
 <h3>4. Add a button</h3>
-<p>It opens the wallet on the same device. For a QR code, see <a href="website.html#verifier">Check proofs</a>.</p>
+<p>It opens the wallet on the same device. For a QR code, see <a href="verifier.html#verifier">the verifier guide</a>.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">appsettings.json</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;Bareproof&quot;: {
@@ -159,12 +169,14 @@ app.MapBareproofIssuer()
       &quot;Issuers&quot;: { &quot;ExampleBank&quot;: &quot;eyJp...&quot; }
     }
   }
-}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">builder.Services.AddBareproofVerifier(
-    &quot;https://shop.example&quot;, site =&gt;
+}</code></pre></div><p class="rail-note">The library reads this when the app starts. If the text is missing or damaged, the app doesn't start and the error names the setting.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">builder.Services.AddBareproofVerifier(
+    &quot;https://shop.example&quot;, verifier =&gt;
 {
-    site.Trust(&quot;ExampleBank&quot;, MdocClaim.AgeOver18);
+    verifier.Trust(&quot;ExampleBank&quot;, MdocClaim.AgeOver18);
     if (builder.Environment.IsDevelopment())
-        site.UseDevelopmentDefaults();
+    {
+        verifier.UseDevelopmentDefaults();
+    }
 });
 
 var app = builder.Build();
@@ -175,23 +187,25 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
     MdocClaim.AgeOver18, (http, result) =&gt;
 {
     if (!result.IsValid)
+    {
         return Results.Redirect(&quot;/sorry&quot;);
+    }
     // The visitor is over 18.
     // Save it in your own session, then:
     return Results.Redirect(&quot;/wine&quot;);
-}).RequireRateLimiting(&quot;visitors&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">html</span></div><pre><code class="language-html" data-source="samples/Website/Program.cs">&lt;form method=&quot;post&quot; action=&quot;/age-check&quot;&gt;&lt;button&gt;Prove I&#x27;m over 18&lt;/button&gt;&lt;/form&gt;</code></pre></div></div>
+}).RequireRateLimiting(&quot;visitors&quot;);</code></pre></div><p class="rail-note"><code>MapBareproofVerifier</code> adds the addresses where the client fetches the request and sends its answer. <code>MapBareproofCheck</code> starts a check, and runs your code with the result.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">html</span></div><pre><code class="language-html" data-source="samples/Website/Program.cs">&lt;form method=&quot;post&quot; action=&quot;/age-check&quot;&gt;&lt;button&gt;Prove I&#x27;m over 18&lt;/button&gt;&lt;/form&gt;</code></pre></div><p class="rail-note">The button starts a check, and the reply opens the wallet with an <code>openid4vp://</code> link. The wallet sends its answer straight to your server, and the browser then returns to your page.</p></div>
 </div>
 </section>
 <section class="section" id="wallet">
 <div class="row">
 <div class="prose">
-<h2>The wallet <a class="anchor" href="#wallet" aria-label="Link to this section">#</a></h2>
-<p>The wallet is an app on the user's phone. It holds the credentials, asks its owner before sharing, and signs the answer. Bareproof doesn't include one. <strong>If you build only an issuer or a website, you have nothing to add here.</strong></p>
+<h2>Client (wallet) <a class="anchor" href="#wallet" aria-label="Link to this section">#</a></h2>
+<p>The wallet is an app on the user's phone. It holds the credentials, asks its owner before sharing, and signs the answer. Bareproof doesn't include one. <strong>If you build only an issuer or a verifier, you have nothing to add here.</strong></p>
 <p>A wallet must support OpenID4VCI, OpenID4VP and ISO mdoc credentials signed with ML-DSA-65. Apple Wallet and Google Wallet don't support this yet.</p>
 <h3>In the issuer's own app</h3>
-<p>An issuer can build the wallet into an app its customers already have, such as a bank's app. Customers then have nothing else to install. The app follows the same standards, so its proofs work on any website that trusts the issuer.</p>
+<p>An issuer can build the wallet into an app its customers already have, such as a bank's app. Customers then have nothing else to install. The app follows the same standards, so its proofs work on any verifier that trusts the issuer.</p>
 <ul>
-<li><strong>Privacy.</strong> A wallet sees which websites ask. An issuer's app must not send that to the issuer, in requests, logs or analytics. Otherwise the issuer learns where its customers go.</li>
+<li><strong>Privacy.</strong> A wallet sees which verifiers ask. An issuer's app must not send that to the issuer, in requests, logs or analytics. Otherwise the issuer learns where its customers go.</li>
 <li><strong>Several wallets.</strong> If two apps on a phone open <code>openid4vp://</code> links, the wrong one may open. Bareproof doesn't handle this yet.</li>
 </ul>
 <h3>Building a wallet app</h3>
@@ -199,11 +213,11 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <ol>
 <li>Allow ML-DSA-65 signatures.</li>
 <li>Collect credentials when the user opens an issuer's link.</li>
-<li>Answer when the user opens a website's link.</li>
+<li>Answer when the user opens a verifier's link.</li>
 </ol>
 <p>The code here is from our test program, which runs on desktop Java. It has not been tried on a phone. A real app must also show the user who is asking and what will be shared, and collect new credentials before the old ones run out. See <a href="wallets.html">Wallets</a>.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">build.gradle.kts</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/build.gradle.kts">implementation(&quot;org.multipaz:multipaz-jvm:0.103.0&quot;)</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Collect credentials</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/src/main/kotlin/bareproof/interop/Collect.kt">OpenID4VCIClientPreferences(
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">build.gradle.kts</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/build.gradle.kts">implementation(&quot;org.multipaz:multipaz-jvm:0.103.0&quot;)</code></pre></div><p class="rail-note">This is the desktop Java package that our tests use. An Android or iPhone app uses Multipaz's own package for that platform.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Collect credentials</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/src/main/kotlin/bareproof/interop/Collect.kt">OpenID4VCIClientPreferences(
     clientId = &quot;bareproof-harness&quot;,
     redirectUrl = &quot;https://wallet.invalid/redirect&quot;,
     locales = listOf(&quot;en-US&quot;),
@@ -211,12 +225,12 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 )
 // ...
 model.launchOpenID4VCIProvisioning(
-    offer, PREFERENCES, NoBackend).await()</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Answer a website</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/src/main/kotlin/bareproof/interop/Present.kt">uriSchemePresentment(
+    offer, PREFERENCES, NoBackend).await()</code></pre></div><p class="rail-note"><code>offer</code> is the issuer's link. Multipaz makes the keys, calls the issuer and stores the credentials it receives.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Answer a verifier</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/src/main/kotlin/bareproof/interop/Present.kt">uriSchemePresentment(
     source = source,
     uri = link,
     appId = null,
     origin = null,
-    httpClientEngineFactory = engine,</code></pre></div><p class="rail-note">Complete code: <a href="https://github.com/magna-nz/bareproof/tree/main/interop/multipaz">interop/multipaz</a>.</p></div>
+    httpClientEngineFactory = engine,</code></pre></div><p class="rail-note"><code>link</code> is the verifier's link. Multipaz fetches the request, signs an answer and sends it to the verifier.</p><p class="rail-note">Complete code: <a href="https://github.com/magna-nz/bareproof/tree/main/interop/multipaz">interop/multipaz</a>.</p></div>
 </div>
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="install.html"><span>Previous</span>Installing Bareproof</a><a class="next" href="first-rule.html"><span>Next</span>Creating your first rule</a></nav>

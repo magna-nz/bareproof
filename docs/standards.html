@@ -36,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -54,11 +54,11 @@
 <div class="eyebrow">Overview</div>
 <h1>Open standards <a class="anchor" href="#standards" aria-label="Link to this section">#</a></h1>
 <p class="lede">The credential format, the wallet protocols and the signatures all follow published standards.</p>
-<p>An open standard is a published specification that anyone can implement. Bareproof uses them for the credential, for each message between the issuer, wallet and website, and for the signatures. A wallet from another supplier can therefore work with it, if it supports the same standards and ML-DSA-65 signatures.</p>
+<p>An open standard is a published specification that anyone can implement. Bareproof uses them for the credential, for each message between the issuer, wallet and verifier, and for the signatures. A wallet from another supplier can therefore work with it, if it supports the same standards and ML-DSA-65 signatures.</p>
 <div class="table-wrap"><table><thead><tr><th>Standard</th><th>Published by</th><th>What Bareproof uses it for</th></tr></thead><tbody>
 <tr><td><a href="https://www.iso.org/standard/69084.html">ISO/IEC 18013-5</a></td><td>ISO and IEC</td><td>The credential format, called mdoc. Mobile driving licences use it too</td></tr>
 <tr><td><a href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html">OpenID4VCI 1.0</a></td><td>OpenID Foundation</td><td>How a wallet collects credentials from an issuer</td></tr>
-<tr><td><a href="https://openid.net/specs/openid-4-verifiable-presentations-1_0.html">OpenID4VP 1.0</a></td><td>OpenID Foundation</td><td>How a website asks for a fact, and how the wallet answers</td></tr>
+<tr><td><a href="https://openid.net/specs/openid-4-verifiable-presentations-1_0.html">OpenID4VP 1.0</a></td><td>OpenID Foundation</td><td>How a verifier asks for a fact, and how the wallet answers</td></tr>
 <tr><td><a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a></td><td>NIST</td><td>ML-DSA-65, the signature algorithm. It is designed to resist quantum computers</td></tr>
 </tbody></table></div>
 </div>
@@ -74,7 +74,7 @@
 <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9964">RFC 9964</a></td><td>ML-DSA signatures in the JSON and CBOR formats</td></tr>
 <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9881">RFC 9881</a></td><td>ML-DSA keys in X.509 certificates</td></tr>
 <tr><td><a href="https://www.rfc-editor.org/rfc/rfc8949">RFC 8949</a>, <a href="https://www.rfc-editor.org/rfc/rfc9052">RFC 9052</a></td><td>CBOR and COSE, the binary formats inside an mdoc</td></tr>
-<tr><td><a href="https://www.rfc-editor.org/rfc/rfc9101">RFC 9101</a></td><td>The website's signed request</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc9101">RFC 9101</a></td><td>The verifier's signed request</td></tr>
 <tr><td><a href="https://www.rfc-editor.org/rfc/rfc7516">RFC 7516</a>, <a href="https://www.rfc-editor.org/rfc/rfc7518">RFC 7518</a></td><td>Encrypting the wallet's answer</td></tr>
 <tr><td><a href="https://www.rfc-editor.org/rfc/rfc8414">RFC 8414</a></td><td>The issuer's published server details</td></tr>
 <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9449">RFC 9449</a></td><td>DPoP, which stops a stolen token from being used with another key</td></tr>
@@ -93,7 +93,7 @@
 <tr><td>Credential signatures</td><td>ML-DSA-65</td><td>P-256 and every other algorithm</td></tr>
 <tr><td>Collecting</td><td>Pre-authorized code, with a code for the user to type</td><td>Authorization code flow, wallet and key attestation</td></tr>
 <tr><td>Presenting</td><td>Signed request by link or QR code, with an encrypted answer</td><td>The browser Digital Credentials API</td></tr>
-<tr><td>Certificates</td><td>One certificate for each issuer or website key</td><td>Certificate chains</td></tr>
+<tr><td>Certificates</td><td>One certificate for each issuer or verifier key</td><td>Certificate chains</td></tr>
 <tr><td>Ending a credential</td><td>Short lifetimes, and no more refills</td><td>Revocation lists</td></tr>
 </tbody></table></div>
 <h3>Where Bareproof adds its own rules</h3>

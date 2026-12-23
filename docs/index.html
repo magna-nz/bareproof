@@ -36,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -54,9 +54,9 @@
 <div class="eyebrow">Overview</div>
 <h1>Introduction <a class="anchor" href="#introduction" aria-label="Link to this section">#</a></h1>
 <p class="lede">.NET libraries for age and attribute verification with minimal data disclosure, built on ISO and OpenID standards.</p>
-<p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives one-time credentials to the client, called the <strong>wallet</strong>. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI. A <strong>website</strong> asks a yes/no question over OpenID4VP. The wallet asks its owner, then sends a signed "yes" straight to the website.</p>
-<p>The website doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
-<figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
+<p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives one-time credentials to the client, called the <strong>wallet</strong>. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI. A <strong>verifier</strong> asks a yes/no question over OpenID4VP. The wallet asks its owner, then sends a signed "yes" straight to the verifier.</p>
+<p>The verifier doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
+<figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The verifier asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
 <div class="note"><p><strong>Not ready for real identities.</strong> The libraries are built and tested, but have had no outside security review and have not been used on real phones. <a href="status.html#status">See what works today.</a></p></div>
 <h3>Built on open standards</h3>
 <div class="table-wrap"><table><thead><tr><th>Part</th><th>Standard</th></tr></thead><tbody>
@@ -72,7 +72,7 @@
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Install</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># For an issuer
 dotnet add package Bareproof.Issuer.AspNetCore --prerelease
 
-# For a website
+# For a verifier
 dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div><p class="rail-note">Not on NuGet yet. <a href="install.html#from-source">Build the packages yourself</a> until the first release.</p><p class="rail-note"><a href="install.html">Start with Getting Started</a>.</p></div>
 </div>
 </section>
@@ -85,9 +85,9 @@ dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div>
 <h3>1. Collecting</h3>
 <p>The user signs in to the issuer, which checks your <a href="rules.html#rules">rule</a> against its own records. If the answer is yes, it shows a link or QR code. The wallet makes a fresh key for every credential, and the issuer signs a batch of them, 20 at most by default.</p>
 <h3>2. Proving</h3>
-<p>The website shows a request. The wallet checks who is asking, shows its owner exactly what will be shared, and signs an answer with one of the one-time keys. It then deletes that credential.</p>
+<p>The verifier shows a request. The wallet checks who is asking, shows its owner exactly what will be shared, and signs an answer with one of the one-time keys. It then deletes that credential.</p>
 <h3>3. Checking</h3>
-<p>The website checks that a trusted issuer signed the credential, that it is in date, and that the wallet signed <em>this</em> request. A copied answer is useless anywhere else.</p>
+<p>The verifier checks that a trusted issuer signed the credential, that it is in date, and that the wallet signed <em>this</em> request. A copied answer is useless anywhere else.</p>
 <h3>What keeps people anonymous</h3>
 <ul>
 <li><strong>Each credential is used once</strong>, so two visits have nothing in common.</li>
@@ -97,7 +97,7 @@ dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div>
 </ul>
 <p><a href="science.html">The science</a> covers the cryptography, the security assumptions and a <a href="science.html#zero-knowledge">comparison with zero-knowledge proofs</a>.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the website receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the verifier receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
   &quot;element&quot;: &quot;age_over_18&quot;,
   &quot;value&quot;: true

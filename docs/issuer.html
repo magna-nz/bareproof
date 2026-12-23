@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Issue credentials - Bareproof</title>
+<title>Issuer - Bareproof</title>
 <meta name="description" content="Issue credentials to your users.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html" aria-current="page">Issue credentials</a></li>
+<li><a href="issuer.html" aria-current="page">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -52,7 +52,7 @@
 <div class="row">
 <div class="prose">
 <div class="eyebrow">Guide</div>
-<h1>Issue credentials <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h1>
+<h1>Issuer <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h1>
 <p class="lede">For organisations that already know their users.</p>
 <p>You supply the facts you offer, a class that looks up a user, storage, and keys in your <a href="production.html#production">settings</a>. The library handles the wallet protocol.</p>
 <h3>Your user records</h3>
@@ -60,7 +60,7 @@
 <p>What it returns stays on your server. Values can be text, whole numbers, true or false, and dates.</p>
 <h3>The addresses wallets use</h3>
 <p><code>Bareproof.Issuer.AspNetCore</code> adds the addresses wallets call, size limits, logs and a health check. They must be at the root of your issuer address, over HTTPS. Without ASP.NET Core, call <code>OpenIdIssuer</code> directly.</p>
-<p>Websites that trust you need your public details. Give them the text below, and new text whenever you change your key.</p>
+<p>Verifiers that trust you need your public details. Give them the text below, and new text whenever you change your key.</p>
 <p>Create an offer only for the person who is signed in. The result is empty if the fact isn't true of them.</p>
 <p>The 8-digit code stops somebody who photographs the QR code from using it. Show it separately from the link.</p>
 <h3>Refills and stopping access</h3>
@@ -80,7 +80,7 @@ builder.Services.AddBareproofIssuer&lt;UserRecords&gt;(
 
 var app = builder.Build();
 app.MapBareproofIssuer()
-    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">public sealed class UserRecords : IAttributeSource
+    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div><p class="rail-note">Sets up the issuer and adds the addresses that clients call. The client collects credentials from those addresses, so you don't send them yourself.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">public sealed class UserRecords : IAttributeSource
 {
     // ...
     public Task&lt;UserAttributes?&gt; GetAsync(
@@ -90,7 +90,9 @@ app.MapBareproofIssuer()
         if (!Customers.TryGetValue(
                 userId, out var customer)
             || customer.IsClosed)
+        {
             return Task.FromResult&lt;UserAttributes?&gt;(null);
+        }
 
         // Leave out what you don&#x27;t know.
         // A missing value is never a yes.
@@ -100,7 +102,7 @@ app.MapBareproofIssuer()
                 .Set(&quot;joined&quot;, customer.Joined)
                 .Set(&quot;is_active&quot;, customer.IsActive));
     }
-}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// issuer is an injected OpenIdIssuer
+}</code></pre></div><p class="rail-note">The library calls this before every batch, including refills. Returning null stops them.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// issuer is an injected OpenIdIssuer
 var offer = await issuer.CreateOfferAsync(
     userId, &quot;age_over_18&quot;);
 
@@ -109,11 +111,11 @@ if (offer is null)
     // Not true of this user, or not known.
 }
 // Show offer.Link as a QR code or button,
-// and offer.TransactionCode as text.</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your text, for websites</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var text = (await issuer
-    .GetDescriptionAsync()).ToText();</code></pre></div></div>
+// and offer.TransactionCode as text.</code></pre></div><p class="rail-note">The link holds a one-time code. The client swaps it for a token, sends its new public keys, and receives the signed credentials in the reply.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Your text, for verifiers</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var text = (await issuer
+    .GetDescriptionAsync()).ToText();</code></pre></div><p class="rail-note">Send this to each verifier that trusts you. It is public.</p></div>
 </div>
 </section>
-<nav class="pager" aria-label="Previous and next page"><a href="website.html"><span>Previous</span>Check proofs</a><a class="next" href="production.html"><span>Next</span>Keys and storage</a></nav>
+<nav class="pager" aria-label="Previous and next page"><a href="rules.html"><span>Previous</span>Your own rules</a><a class="next" href="verifier.html"><span>Next</span>Verifier</a></nav>
 <footer class="site-foot">
 <p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>

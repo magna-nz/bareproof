@@ -36,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -57,13 +57,13 @@
 <p>You need the .NET 10 SDK. Add the packages for the part you are building:</p>
 <div class="table-wrap"><table><thead><tr><th>You are building</th><th>Package</th></tr></thead><tbody>
 <tr><td>An issuer, which confirms facts about its own users</td><td><code>Bareproof.Issuer.AspNetCore</code></td></tr>
-<tr><td>A website, which asks for a fact</td><td><code>Bareproof.Verifier.AspNetCore</code></td></tr>
+<tr><td>A verifier, which asks for a fact</td><td><code>Bareproof.Verifier.AspNetCore</code></td></tr>
 <tr><td>Tests for either one</td><td><code>Bareproof.Testing</code></td></tr>
 </tbody></table></div>
-<p>An app can be both an issuer and a website. A wallet app doesn't use these packages: see <a href="add-to-apps.html#wallet">the wallet</a>.</p>
+<p>An app can be both an issuer and a verifier. A wallet app doesn't use these packages: see <a href="add-to-apps.html#wallet">the wallet</a>.</p>
 <p>Always use the same version of every Bareproof package.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Issuer.AspNetCore --prerelease</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Website</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Tests</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Testing --prerelease</code></pre></div></div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Issuer.AspNetCore --prerelease</code></pre></div><p class="rail-note">Adds everything an issuer needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Verifier</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div><p class="rail-note">Adds everything a verifier needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Tests</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Testing --prerelease</code></pre></div><p class="rail-note">Add this to your test project, not to your app.</p></div>
 </div>
 </section>
 <section class="section" id="from-source">
@@ -75,7 +75,7 @@
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Build the packages</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
 dotnet pack bareproof/Bareproof.slnx -c Release -o bareproof-packages
-dotnet nuget add source &quot;$PWD/bareproof-packages&quot; --name bareproof</code></pre></div></div>
+dotnet nuget add source &quot;$PWD/bareproof-packages&quot; --name bareproof</code></pre></div><p class="rail-note">Builds every package into a folder, then adds that folder as a NuGet source on your computer.</p></div>
 </div>
 </section>
 <section class="section" id="other-packages">
