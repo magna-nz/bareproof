@@ -1,10 +1,9 @@
+# Publishes the docs site. ci.yml checks it on every pull request.
 name: docs
 
 on:
   push:
     branches: [main]
-    paths: [docs/**, samples/**, tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs, .github/workflows/docs.yml, .github/scripts/check-docs.py]
-  pull_request:
     paths: [docs/**, samples/**, tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs, .github/workflows/docs.yml, .github/scripts/check-docs.py]
   workflow_dispatch:
 
@@ -30,7 +29,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

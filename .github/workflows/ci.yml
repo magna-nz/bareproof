@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # From release.yml, so that a release passes the same tests.
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest] # macOS is in macos.yml.
+        os: [ubuntu-latest, windows-latest] # macOS is in macos.yml. The Redis tests need a server, so they are below.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -28,17 +29,15 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test --solution Bareproof.slnx
+      - run: dotnet test --solution Bareproof.slnx --minimum-expected-tests 1757
       - name: Sample
         run: dotnet run --project samples/Over18
-      - name: Packages build
-        run: dotnet pack Bareproof.slnx -c Release -o packages
 
   redis:
     strategy:
       fail-fast: false
       matrix:
-        image: ["redis:6.2-alpine", "redis:8.2-alpine", "valkey/valkey:8.1-alpine"]
+        image: ["redis:6.2-alpine", "redis:7.4-alpine", "redis:8.2-alpine", "valkey/valkey:8.1-alpine"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -52,9 +51,48 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test --project tests/Bareproof.Redis.Tests
+      - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 35 --fail-skips on
         env:
           BAREPROOF_REDIS: localhost:6379
+
+  redis-cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Start a cluster of one node, which holds every slot
+        run: |
+          docker run -d --name cluster --network host redis:8.2-alpine redis-server --cluster-enabled yes --cluster-announce-ip 127.0.0.1
+          timeout 30 sh -c 'until docker exec cluster redis-cli ping; do sleep 1; done'
+          docker exec cluster redis-cli cluster addslotsrange 0 16383
+          timeout 30 sh -c 'until docker exec cluster redis-cli cluster info | grep -q cluster_state:ok; do sleep 1; done'
+      - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 35 --fail-skips on
+        env:
+          BAREPROOF_REDIS: localhost:6379
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Docs
+        run: python3 .github/scripts/check-docs.py docs
+      - name: SPEC
+        run: .github/scripts/check-spec.sh
+      - name: Packages
+        run: |
+          dotnet pack Bareproof.slnx -c Release -o packages
+          .github/scripts/check-packages.sh packages
 
   multipaz:
     runs-on: ubuntu-latest
@@ -82,3 +120,17 @@ jobs:
           "$(find interop/multipaz/build/install -path '*/bin/*' ! -name '*.bat' -type f)" check "$RUNNER_TEMP/case"
       - name: Multipaz with our issuer and site, over HTTPS
         run: dotnet run --project interop/dotnet -- wallet "$(find interop/multipaz/build/install -path '*/bin/*' ! -name '*.bat' -type f)"
+
+  # The one check that main requires, so that adding a job above needs no change to the repo's settings.
+  passed:
+    if: always()
+    needs: [dotnet, redis, redis-cluster, checks, multipaz]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job must have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ]; done
