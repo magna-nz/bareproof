@@ -2,7 +2,7 @@
 
 What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.md) says where it is going.
 
-**Not ready for real identities yet.** The libraries are built, but no outside security expert has reviewed them, and they have not been used on real phones.
+**Ready for low-risk pilots.** The libraries are built, but no outside security expert has reviewed them, and they have not been used on real phones.
 
 | Piece | State | Evidence |
 |---|---|---|
@@ -27,7 +27,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample. Pushing a version tag publishes them, but that has not been used yet |
 | Independent review | Done by AI reviewers: two on all the code, a third on the fixes, then a fourth on the whole project | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs. The third reviewer found that one fix let a captured request lock its owner out for about 10 minutes. That is fixed and tested too. The fourth also found no way to forge a proof. It led to the stricter checks and limits in the 2026-12-24 log entries, with tests |
-| Review by outside security experts | Not started | Needed before real identities |
+| Review by outside security experts | Not started | Needed before anything beyond low-risk pilots |
 | Samples to copy: an issuer, a website, and tests of both | Done | 13 tests, with a pretend wallet over HTTPS. Not run in production mode with a real Redis |
 | Docs site and automated tests on GitHub | Done | A guide, rule examples and a page on the science. The rule examples, and those from the samples, are compared with code that the tests run. The science page has not been checked by an outside expert. Published on every change. All tests run on Linux and Windows for every pull request, with Redis, Valkey, a Redis cluster and Multipaz, and on macOS when GitHub has a machine free. A run fails if tests go missing or the Redis tests are skipped |
 | Android and iPhone runs | Not started | |
