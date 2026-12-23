@@ -73,7 +73,7 @@ jobs:
           timeout 30 sh -c 'until docker exec cluster redis-cli cluster info | grep -q cluster_state:ok; do sleep 1; done'
       - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 35 --fail-skips on
         env:
-          BAREPROOF_REDIS: localhost:6379
+          BAREPROOF_REDIS: 127.0.0.1:6379 # As the cluster names itself, or the client counts two servers.
 
   checks:
     runs-on: ubuntu-latest
