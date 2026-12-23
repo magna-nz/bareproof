@@ -613,6 +613,9 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <p>An issued credential cannot be recalled. Short lifetimes and refills that check the rule again limit the effect. A verifier can stop trusting an issuer at any time.</p>
 <h3 id="wallets-that-break-the-rules">12.6 Wallets that break the rules <a class="anchor" href="#wallets-that-break-the-rules" aria-label="Link to this section">#</a></h3>
 <p>An issuer cannot tell whether a wallet follows <a href="#wallet-requirements">section 11.2</a>. Wallet attestation could address this in a later version.</p>
+<h3 id="ml-dsa-alone">12.7 ML-DSA without a second algorithm <a class="anchor" href="#ml-dsa-alone" aria-label="Link to this section">#</a></h3>
+<p>Signatures use ML-DSA-65 alone, not combined with an older algorithm such as ECDSA. A combined signature would still protect against forgery if a flaw were found in ML-DSA. This profile does not use one yet, because the format for JOSE and COSE [<a href="#ref-composite">COMPOSITE</a>] is not final. It would also add a second key and signature to every credential.</p>
+<p>The cost is that a serious flaw in ML-DSA would let an attacker forge proofs until verifiers stopped accepting them. A later version may require combined signatures.</p>
 </div>
 </div>
 </section>
@@ -709,6 +712,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 </dl>
 <h3 id="informative-references">B.2 Informative references <a class="anchor" href="#informative-references" aria-label="Link to this section">#</a></h3>
 <dl>
+<dt id="ref-composite">[COMPOSITE]</dt><dd><a href="https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/">PQ/T Hybrid Composite Signatures for JOSE and COSE</a>. IETF, work in progress.</dd>
 <dt id="ref-eu-av">[EU-AV]</dt><dd><a href="https://github.com/eu-digital-identity-wallet/av-doc-technical-specification">EU age verification profile</a>. European Commission.</dd>
 <dt id="ref-haip">[HAIP]</dt><dd><a href="https://openid.net/specs/openid4vc-high-assurance-interoperability-profile-1_0.html">OpenID4VC High Assurance Interoperability Profile 1.0</a>. OpenID Foundation.</dd>
 </dl>
