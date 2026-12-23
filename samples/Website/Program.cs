@@ -1,4 +1,5 @@
 // A shop with a page that only adults may see. Copy it to start checking proofs on your own site.
+using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Bareproof.Core;
@@ -39,7 +40,7 @@ public static class WineShop
         builder.Services.AddRateLimiter(limits =>
         {
             limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress,
+            limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(Network(http),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
         });
 
@@ -87,6 +88,18 @@ public static class WineShop
         app.MapGet("/wine", () => Page("<p>Welcome to the wine section.</p>")).RequireAuthorization("adults");
         app.MapGet("/sorry", () => Page("<p>We couldn't check that. <a href=\"/\">Try again</a></p>"));
         return app;
+    }
+
+    /// <summary>The network a visitor is in. One home or phone has a whole IPv6 /64 network, so its addresses share a limit.</summary>
+    private static string Network(HttpContext http)
+    {
+        var address = http.Connection.RemoteIpAddress ?? IPAddress.None;
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+        // All of an IPv4 address, or the first half of an IPv6 one.
+        return Convert.ToHexString(address.GetAddressBytes().Take(8).ToArray());
     }
 
     private static IResult Page(string body) => Results.Content($"<!doctype html><html lang=\"en\"><title>Example Shop</title><h1>Example Shop</h1>{body}</html>", "text/html; charset=utf-8");

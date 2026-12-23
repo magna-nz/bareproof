@@ -498,7 +498,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 </ol>
 <p>If several facts were requested, the answer MUST hold exactly one of the offered groups, and no two proofs may use the same device key. Several facts do not show that they belong to one person.</p>
 <h3 id="reply-and-return">9.5 Reply and return <a class="anchor" href="#reply-and-return" aria-label="Link to this section">#</a></h3>
-<p>The verifier MUST give the same kind of reply to valid and invalid proofs. If an answer is malformed, or its <code>state</code> is unknown, used or expired, the reply is <code>{"error":"invalid_request"}</code> with status 400, and no request is used up. For a request on the same device, the reply holds a one-time code for the browser:</p>
+<p>The verifier MUST give the same kind of reply to valid and invalid proofs. The time it takes is not hidden, and can show how far the checks went. If an answer is malformed, or its <code>state</code> is unknown, used or expired, the reply is <code>{"error":"invalid_request"}</code> with status 400, and no request is used up. For a request on the same device, the reply holds a one-time code for the browser:</p>
 <div class="codeblock"><div class="cb-head"><span class="cb-title">Example 10: Reply</span><span class="cb-lang">json</span></div><pre><code class="language-json">{ &quot;redirect_uri&quot;: &quot;https://shop.example/done#response_code=...&quot; }</code></pre></div>
 <p>For a request on another device, the reply is <code>{}</code>. The verifier MUST tie each request to the session that started it. For the same device, it MUST NOT release the result without the code.</p>
 </div>

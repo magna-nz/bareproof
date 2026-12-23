@@ -25,6 +25,7 @@ public class OfferTests
             + "\",\"tx_code\":{\"length\":8,\"input_mode\":\"numeric\"}}}}", json.GetRawText());
         Assert.DoesNotContain(offer.TransactionCode!, offer.Link);
         Assert.DoesNotContain(World.User, offer.Link);
+        Assert.Equal("CredentialOffer", $"{offer}"); // Both values are secret, so neither may reach a log.
     }
 
     [Fact]
