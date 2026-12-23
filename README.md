@@ -19,7 +19,7 @@
 
 A verifier, such as a website or a mobile app, can confirm a fact about a person, such as being over 18, without receiving their name, date of birth or other personal details.
 
-> **Not ready for real identities.** The libraries have not been used on real phones. See the [status](https://magna-nz.github.io/bareproof/status.html) and [limits](https://magna-nz.github.io/bareproof/security.html#limits).
+> **Ready for low-risk pilots.** The libraries have not been used on real phones. See the [status](https://magna-nz.github.io/bareproof/status.html) and [limits](https://magna-nz.github.io/bareproof/security.html#limits).
 
 ## How it works
 
