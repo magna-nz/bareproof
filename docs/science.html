@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The science - Bareproof</title>
+<meta name="description" content="How Bareproof works underneath: the signatures, unlinkability, security assumptions, and a comparison with zero-knowledge proofs.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#summary">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<span class="title">Bareproof</span>
+<span class="sub">Prove one fact, reveal nothing else</span>
+<span class="spacer"></span>
+<a class="toplink" href="index.html">Guide</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Sections">
+<div class="nav-group"><p class="nav-label">The science</p><ul><li><a href="#summary">Overview</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#credential">Credential format</a></li><li><a href="#proving">Presentation protocol</a></li><li><a href="#unlinkable">Unlinkability</a></li><li><a href="#zero-knowledge">Zero-knowledge comparison</a></li><li><a href="#collecting">Issuance</a></li><li><a href="#encryption">Answer encryption</a></li><li><a href="#logic">Rule evaluation</a></li><li><a href="#assumptions">Security assumptions</a></li><li><a href="#reading">References</a></li></ul></div>
+<div class="nav-group"><p class="nav-label">Using it</p><ul><li><a href="index.html">The guide</a></li><li><a href="index.html#rule-examples">Rule examples</a></li></ul></div>
+</nav>
+<div class="main">
+<section class="section" id="summary">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">The science</div>
+<h2>Technical foundations <a class="anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<p class="lede">This page describes the cryptography behind Bareproof, the properties it provides and the assumptions it relies on.</p>
+<figure><img src="proof-chain.svg" alt="The website already trusts the issuer's key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this website's request." style="width:100%"></figure>
+<p>A Bareproof proof consists of two digital signatures:</p>
+<ol>
+<li><strong>The issuer's signature</strong> binds a fact, such as "over 18", to a one-time public key. It contains no name or other identifier.</li>
+<li><strong>The wallet's signature</strong>, made with the matching private key, binds the proof to one request from one website.</li>
+</ol>
+<p>The signatures provide <em>authenticity</em>: a website accepts only facts stated by an issuer it trusts. Using each key once provides <em>unlinkability</em>: websites cannot recognise a returning visitor from the proof.</p>
+<div class="note"><p><strong>Status of this analysis.</strong> The building blocks are published standards. The security argument for the complete system is informal, and has not been reviewed by an independent expert.</p></div>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="signatures">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Building block</div>
+<h2>Digital signatures: ML-DSA-65 <a class="anchor" href="#signatures" aria-label="Link to this section">#</a></h2>
+<p class="lede">The same signature algorithm is used by issuers, wallets and websites.</p>
+<p>RSA and elliptic-curve signatures are vulnerable to Shor's algorithm, which would let a sufficiently large quantum computer derive private keys from public keys. No such computer exists today. Identity systems have long lifetimes, so Bareproof avoids that dependency.</p>
+<p>All signatures use <strong>ML-DSA-65</strong>, standardised by NIST in 2024 as FIPS 204. No efficient attack is known, classical or quantum.</p>
+<h3>Underlying problem</h3>
+<p>The private key contains two vectors with small coefficients, <code>s1</code> and <code>s2</code>. The public key contains a random matrix <code>A</code> and the vector <code>t = A·s1 + s2</code>.</p>
+<p>Without the error term <code>s2</code>, <code>s1</code> could be recovered by solving linear equations. With it, elimination amplifies the error until the solution is lost. Recovering the key is an instance of <em>module learning with errors</em> (MLWE), which is equivalent to finding a nearby point in a lattice of more than 1,000 dimensions. Forging a signature without the key is related to a second lattice problem, <em>module short integer solution</em> (MSIS).</p>
+<p>The entries are polynomials with 256 coefficients, modulo <code>q = 8,380,417</code>. This structure reduces key sizes and allows fast multiplication.</p>
+<h3>Signing and verification</h3>
+<p>The signer chooses a random mask <code>y</code>, and derives a challenge <code>c</code> by hashing the message with the rounded value of <code>A·y</code>. The signature contains <code>c</code> and <code>z = y + c·s1</code>.</p>
+<p>The verifier computes <code>A·z − c·t</code>, which equals <code>A·y − c·s2</code>. Because <code>c</code> and <code>s2</code> are small, this rounds to the same value as <code>A·y</code>. The verifier hashes it with the message and compares the result with <code>c</code>.</p>
+<p>Some values of <code>z</code> would reveal information about <code>s1</code>. The signer rejects these and repeats the process, about five attempts per signature on average. This <em>rejection sampling</em> keeps the private key safe across many signatures.</p>
+<h3>Security level and size</h3>
+<p>ML-DSA-65 targets NIST security category 3: breaking it should require at least as much work as an exhaustive search for an AES-192 key.</p>
+<p>The main cost is size. A signature is about 50 times larger than an ECDSA P-256 signature.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">ML-DSA, simplified</span><span class="cb-lang">text</span></div><pre><code class="language-text">Keys
+  secret  s1, s2   (small)
+  public  A, t = A·s1 + s2
+
+Sign message M
+  1. pick a random mask y
+  2. w = round(A·y)
+  3. c = hash(M, w)
+  4. z = y + c·s1
+  5. if z could leak s1, repeat
+  signature = (c, z)
+
+Check
+  w&#x27; = round(A·z − c·t)
+  accept if z is small
+  and c = hash(M, w&#x27;)</code></pre></div><p class="rail-note">Simplified. The standard also compresses the public key and adds a hint, so that both sides round identically.</p><div class="table-wrap"><table><thead><tr><th>ML-DSA-65</th><th>Size</th></tr></thead><tbody><tr><td>Private key, as a seed</td><td>32 bytes</td></tr><tr><td>Public key</td><td>1,952 bytes</td></tr><tr><td>Signature</td><td>3,309 bytes</td></tr><tr><td>Our credential</td><td>About 11 KB</td></tr><tr><td>Our whole proof, before encryption</td><td>About 15 KB</td></tr></tbody></table></div><p class="rail-note">About half of a credential is the issuer's certificate.</p></div>
+</div>
+</section>
+<section class="section" id="credential">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Building block</div>
+<h2>Credential structure <a class="anchor" href="#credential" aria-label="Link to this section">#</a></h2>
+<p class="lede">Credentials use ISO mdoc, the format of mobile driving licences (ISO 18013-5).</p>
+<p>A credential has two parts:</p>
+<ul>
+<li><strong>The item</strong>: the name of the fact, the value <code>true</code>, and 32 random bytes.</li>
+<li><strong>The signed object</strong>: the SHA-256 digest of the item, the one-time public key and the validity dates.</li>
+</ul>
+<p>The issuer signs the digest rather than the item. SHA-256 is collision resistant: no practical method is known for finding two inputs with the same digest. A matching digest therefore identifies the item that the issuer signed.</p>
+<h3>One fact per credential</h3>
+<p>A typical mdoc holds many facts and reveals some of them. The digests of the undisclosed facts are still sent, and act as a stable identifier when the credential is reused. Bareproof credentials hold exactly one fact, so no undisclosed digests exist.</p>
+<p>Only the value <code>true</code> is issued. A credential stating that a fact is false would itself reveal information about its holder.</p>
+<h3>Strict profile</h3>
+<p>Wallets and websites reject credentials with additional fields, non-standard dates or any value other than <code>true</code>. This limits an issuer's ability to embed tracking data.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">A credential, simplified</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;item&quot;: {
+    &quot;random&quot;: &quot;32 new bytes&quot;,
+    &quot;element&quot;: &quot;age_over_18&quot;,
+    &quot;value&quot;: true
+  },
+  &quot;signed by the issuer&quot;: {
+    &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
+    &quot;sha256 of the item&quot;: &quot;9f2c...&quot;,
+    &quot;one-time public key&quot;: &quot;1952 bytes&quot;,
+    &quot;validFrom&quot;:  &quot;2026-12-21T00:00:00Z&quot;,
+    &quot;validUntil&quot;: &quot;2027-01-11T00:00:00Z&quot;
+  }
+}</code></pre></div><p class="rail-note">The encoded form is CBOR. <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> defines the exact bytes.</p></div>
+</div>
+</section>
+<section class="section" id="proving">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Protocol</div>
+<h2>Presenting a proof <a class="anchor" href="#proving" aria-label="Link to this section">#</a></h2>
+<p class="lede">Possession of a credential is not sufficient. The wallet must also demonstrate control of the one-time private key.</p>
+<p>For each request the website generates a random 32-byte <em>nonce</em>. The wallet signs a digest of the session: the website's address, the nonce, the destination of the answer, and the fingerprint of the encryption key.</p>
+<p>The website reconstructs this digest from its own stored copy of the request. Any difference causes verification to fail.</p><div class="table-wrap"><table><thead><tr><th>Attack</th><th>Mitigation</th></tr></thead><tbody><tr><td>Replay of a recorded proof</td><td>Every request has a new nonce, and the first answer uses it up. The probability that two given nonces are equal is 2<sup>−256</sup></td></tr><tr><td>A malicious website forwarding a proof to another website</td><td>The signature covers the address of the intended website</td></tr><tr><td>Altering the fact or dates</td><td>The issuer's signature no longer verifies</td></tr><tr><td>Presenting a stolen credential without its key</td><td>The wallet's signature cannot be produced</td></tr><tr><td>Impersonating an issuer</td><td>Certificates are compared byte for byte with the website's trusted list. Names are not relied on</td></tr><tr><td>Completing another visitor's check</td><td>Completion requires a random cookie from the browser that started the check and, on the same device, a one-time code</td></tr></tbody></table></div>
+<p>Without the issuer's or holder's cooperation, a false proof requires forging an ML-DSA signature, finding a SHA-256 collision or obtaining a private key.</p>
+<h3>Relayed QR codes</h3>
+<p>When a proof is requested on one device and answered on another, an attacker can present their own request to a victim. The signatures cannot detect this. The result reports whether relay protection applied, in <code>RelayProtected</code>.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Signed by the wallet</span><span class="cb-lang">text</span></div><pre><code class="language-text">SHA-256 of:
+  the website&#x27;s address
+  the nonce
+  the encryption key&#x27;s fingerprint
+  the answer&#x27;s destination
+    +
+  the document type</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Verified by the website</span><span class="cb-lang">text</span></div><pre><code class="language-text">1. The request is unanswered;
+   it is then marked as used
+2. The format matches the profile
+3. The fact is the one requested
+4. The issuer is trusted for it
+5. The issuer&#x27;s signature and
+   the digest are valid
+6. The credential is in date
+7. The wallet&#x27;s signature matches
+   the stored request</code></pre></div></div>
+</div>
+</section>
+<section class="section" id="unlinkable">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Privacy</div>
+<h2>Unlinkability <a class="anchor" href="#unlinkable" aria-label="Link to this section">#</a></h2>
+<p class="lede">Two proofs are linkable if they share a value that distinguishes their holder from other people.</p>
+<p>The table lists every value a website receives, and the group of people who share it.</p><div class="table-wrap"><table><thead><tr><th>Value</th><th>Shared by</th></tr></thead><tbody><tr><td>Fact and value</td><td>All holders of the fact</td></tr><tr><td>Issuer and its certificate</td><td>All holders from that issuer. Wallets accept only the issuer's current certificate</td></tr><tr><td>Validity dates</td><td>All credentials issued in the same week</td></tr><tr><td>One-time public key</td><td>No other credential. Randomly generated</td></tr><tr><td>Random bytes and their digest</td><td>No other credential. Randomly generated</td></tr><tr><td>Both signatures</td><td>No other proof. Computed over the random values above</td></tr></tbody></table></div>
+<p>Each value is either common to a group or used once. Two proofs from one person are therefore indistinguishable from proofs by two members of the same group, including when websites share data.</p>
+<h3>Anonymity set</h3>
+<p>The group consists of the people who hold the same fact, from the same issuer, issued in the same week. Anonymity depends on its size. An uncommon fact from a small issuer provides less anonymity than "over 18" from a large bank.</p>
+<h3>Collusion</h3>
+<p><strong>The issuer sees each one-time public key at issuance.</strong> An issuer that records these keys can identify a holder if a website discloses the keys it received. The Bareproof issuer library does not store them, but a user cannot verify this.</p>
+<h3>Conditions</h3>
+<p>Unlinkability also requires the wallet to use each credential once. It does not cover information outside the proof, such as IP addresses, cookies and logins.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="zero-knowledge">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Alternatives</div>
+<h2>Comparison with zero-knowledge proofs <a class="anchor" href="#zero-knowledge" aria-label="Link to this section">#</a></h2>
+<p class="lede">Bareproof does not use zero-knowledge proofs. Both approaches prove a fact without revealing the data behind it, but they differ in what the website receives.</p>
+<h3>How a zero-knowledge proof works</h3>
+<p>A zero-knowledge proof demonstrates that a statement is true and reveals nothing else. For credentials, the statement is of the form: "I hold a credential signed by this issuer, and its date of birth is more than 18 years ago." The website receives a mathematical proof of that statement. It does not receive the credential, its signature or its public key.</p>
+<h3>How Bareproof differs</h3>
+<p>Bareproof sends the credential itself. Privacy comes from the design of the credential: it contains a single fact, no identifier, and a key that is used once.</p>
+<p>The central difference is that <strong>the website receives values that the issuer has seen</strong>. With a zero-knowledge proof there are no such values to compare, so an issuer and a website cannot match a proof to a person even when they cooperate.</p><div class="table-wrap"><table><thead><tr><th>Property</th><th>Bareproof</th><th>Zero-knowledge proof</th></tr></thead><tbody><tr><td>Sent to the website</td><td>A one-time credential and two signatures</td><td>A proof about a credential that stays in the wallet</td></tr><tr><td>Personal data revealed</td><td>None beyond the fact. The issuer and week of issue are visible</td><td>None beyond the fact</td></tr><tr><td>Websites can link visits</td><td>No, while each credential is used once</td><td>No</td></tr><tr><td>Issuer and website together can identify the holder</td><td><strong>Yes</strong></td><td><strong>No</strong>, for the proof itself</td></tr><tr><td>Credentials needed</td><td>One per proof, issued in batches</td><td>One, reusable</td></tr><tr><td>New questions</td><td>The issuer must offer each fact</td><td>The website can ask new questions of existing data, if the proof system supports them</td></tr><tr><td>Work for the wallet</td><td>One signature</td><td>Generating a proof, which is considerably more work</td></tr><tr><td>Cryptographic complexity</td><td>Standard signatures and hashes</td><td>A specialised proof system, with more code to review</td></tr><tr><td>Resistance to quantum forgery</td><td>Yes, with ML-DSA</td><td>Depends on both the proof system and the credential's signature</td></tr></tbody></table></div>
+<p>Neither approach prevents a person from lending their device, or hides an IP address.</p>
+<h3>Available zero-knowledge schemes</h3><div class="table-wrap"><table><thead><tr><th>Scheme</th><th>Resists quantum forgery</th><th>Maturity</th></tr></thead><tbody><tr><td>BBS signatures</td><td>No. Based on elliptic-curve pairings</td><td>Draft standard</td></tr><tr><td>Proofs over ECDSA credentials, such as Longfellow</td><td>No. The ECDSA signature inside could be forged</td><td>Draft specification and open-source code</td></tr><tr><td>Proofs over ML-DSA credentials</td><td>Yes, with a suitable proof system</td><td>Research. We know of no wallet standard that supports it</td></tr></tbody></table></div>
+<h3>Reasons for the current design</h3>
+<p>One-time credentials work with existing wallet standards, rely on standard algorithms and resist quantum forgery. We know of no zero-knowledge scheme that currently offers all three. The trade-off is the collusion risk described above.</p>
+<p>Where an issuer and a website must be prevented from identifying a user together, Bareproof is not sufficient and a zero-knowledge scheme is required.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the website receives</span><span class="cb-lang">text</span></div><pre><code class="language-text">Bareproof
+  over 18: true
+  one-time public key   (issuer saw it)
+  issuer&#x27;s signature    (issuer saw it)
+  random bytes          (issuer saw it)
+  wallet&#x27;s signature
+
+Zero-knowledge
+  over 18: true
+  proof                 (issuer never
+                         saw it)</code></pre></div><p class="rail-note">Both also reveal which issuer is trusted, unless a zero-knowledge scheme is designed to hide it.</p></div>
+</div>
+</section>
+<section class="section" id="collecting">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Protocol</div>
+<h2>Issuing credentials <a class="anchor" href="#collecting" aria-label="Link to this section">#</a></h2>
+<p class="lede">Issuance ensures that credentials reach only the wallet of the authenticated user.</p>
+<ul>
+<li><strong>Single-use offer.</strong> The offer link contains a 32-byte random code. It works once and expires after 5 minutes.</li>
+<li><strong>Transaction code.</strong> An 8-digit code is shown separately. The offer is cancelled after 3 incorrect attempts, so the probability of guessing it is 3 in 100 million.</li>
+<li><strong>Proof of possession.</strong> The wallet signs a fresh issuer nonce with every new private key. Credentials cannot be issued for a key that the wallet does not hold.</li>
+<li><strong>Bound tokens.</strong> Access tokens are tied to a wallet key using DPoP (RFC 9449), so a stolen token cannot be used alone.</li>
+<li><strong>Repeated evaluation.</strong> The user's records are read, and the rule evaluated, before every batch.</li>
+</ul>
+<p>The issuer remains responsible for authenticating the user. If the wrong person is signed in, the resulting credentials are cryptographically valid and factually wrong.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="encryption">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Building block</div>
+<h2>Answer encryption <a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h2>
+<p class="lede">Answers are encrypted inside HTTPS, which protects them from intermediaries such as proxies and from request logs.</p>
+<p>The website generates a new key pair for each request, and the wallet generates another for its answer. Both derive a shared secret with elliptic-curve Diffie–Hellman on P-256. The answer is encrypted with AES-256-GCM, which also detects modification.</p>
+<p><strong>This is the only component vulnerable to a quantum computer.</strong> The wallet standards do not yet define a post-quantum alternative. An attacker would have to record the traffic and also break HTTPS. The attacker would then learn the fact and the one-time values, which contain no name. Proofs could not be forged, because authenticity does not depend on this layer.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="logic">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Building block</div>
+<h2>Rule evaluation <a class="anchor" href="#logic" aria-label="Link to this section">#</a></h2>
+<p class="lede">Rules use three-valued logic: true, false and unknown. Only true results in a credential.</p>
+<p>In two-valued logic, missing data would be treated as false, and <code>Not(is_suspended)</code> would be true for a person with no record. In three-valued logic, the negation of unknown is unknown, so missing data cannot produce a credential.</p>
+<h3>Evaluation over time</h3>
+<p>A credential is used after it is issued. A rule is therefore evaluated over the whole period until the credential expires. The result is true if the rule holds at every moment, false if it holds at none, and unknown otherwise.</p>
+<p>Dates begin at different moments around the world. Where time zones disagree about the date, an age rule is unknown.</p>
+<p>Evaluation is conservative: a qualifying person may be refused near a boundary, but a person who does not qualify should not be approved. The implementation is tested against a separate, simpler model with 20,000 random rules.</p>
+</div>
+<div class="rail"><div class="table-wrap"><table><thead><tr><th>A</th><th>B</th><th>All</th><th>Any</th></tr></thead><tbody><tr><td>true</td><td>unknown</td><td>unknown</td><td>true</td></tr><tr><td>false</td><td>unknown</td><td>false</td><td>unknown</td></tr><tr><td>unknown</td><td>unknown</td><td>unknown</td><td>unknown</td></tr></tbody></table></div><div class="table-wrap"><table><thead><tr><th>A</th><th>Not A</th></tr></thead><tbody><tr><td>true</td><td>false</td></tr><tr><td>false</td><td>true</td></tr><tr><td>unknown</td><td><strong>unknown</strong></td></tr></tbody></table></div></div>
+</div>
+</section>
+<section class="section" id="assumptions">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Limits</div>
+<h2>Security assumptions <a class="anchor" href="#assumptions" aria-label="Link to this section">#</a></h2>
+<p class="lede">The properties on this page hold only while these assumptions do.</p>
+<div class="table-wrap"><table><thead><tr><th>Assumption</th><th>Consequence if it fails</th></tr></thead><tbody><tr><td>ML-DSA-65 signatures cannot be forged</td><td>Proofs can be forged. The algorithm must be replaced and all credentials reissued</td></tr><tr><td>SHA-256 collisions cannot be found</td><td>An issuer's signature could apply to a different item</td></tr><tr><td>Random numbers are unpredictable</td><td>Keys could be guessed, or visits linked</td></tr><tr><td>Issuer records are accurate and issuer keys are secure</td><td>False facts are signed and accepted until websites stop trusting the issuer</td></tr><tr><td>Shared storage keeps its record of used values</td><td>A proof could be accepted more than once</td></tr><tr><td>Wallets follow the protocol</td><td>Visits could be linked. Issuers cannot currently verify which wallet is in use</td></tr><tr><td>The holder is the person using the device</td><td>The proof describes the holder, not the person present</td></tr><tr><td>The implementation is correct</td><td>Any property could fail. An independent review is needed before production use</td></tr></tbody></table></div>
+<p>See also the <a href="index.html#limits">known limits</a>.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="reading">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Sources</div>
+<h2>References <a class="anchor" href="#reading" aria-label="Link to this section">#</a></h2>
+<p class="lede">Standards and papers cited on this page.</p>
+<ul>
+<li><a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>: ML-DSA, in full</li>
+<li><a href="https://eprint.iacr.org/2017/633">CRYSTALS-Dilithium</a>: the paper on which ML-DSA is based, including its security analysis</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9964">RFC 9964</a>: ML-DSA in the JSON and CBOR formats that wallets use</li>
+<li><a href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html">OpenID4VCI 1.0</a>: collecting credentials</li>
+<li><a href="https://openid.net/specs/openid-4-verifiable-presentations-1_0.html">OpenID4VP 1.0</a>: presenting credentials</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9449">RFC 9449</a>: DPoP, which ties a token to a key</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc7518">RFC 7518</a>: the encryption used for answers</li>
+<li><a href="https://datatracker.ietf.org/doc/draft-irtf-cfrg-bbs-signatures/">BBS signatures</a>: a draft standard</li>
+<li><a href="https://eprint.iacr.org/2024/2010">Anonymous credentials from ECDSA</a>: the paper behind Longfellow</li>
+<li><a href="https://datatracker.ietf.org/doc/draft-google-cfrg-libzk/">Longfellow</a>: its draft specification</li>
+<li><a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a>: the Bareproof specification</li>
+</ul>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</div>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

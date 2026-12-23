@@ -1,0 +1,71 @@
+// A shop with a page that only adults may see. Copy it to start checking proofs on your own site.
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Bareproof.Core;
+using Bareproof.Redis;
+using Bareproof.Verifier.AspNetCore;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using StackExchange.Redis;
+
+WineShop.Build(args).Run();
+
+public static class WineShop
+{
+    public static WebApplication Build(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        var isDevelopment = builder.Environment.IsDevelopment();
+
+        // Always set Bareproof:Site:Issuers:ExampleBank. In production, also set Bareproof:Site:Key and Certificate. See "Keys and storage" in the docs.
+        builder.Services.AddBareproofVerifier(builder.Configuration["Address"]!, site =>
+        {
+            site.Trust("ExampleBank", MdocClaim.AgeOver18);
+            if (isDevelopment) site.UseDevelopmentDefaults();
+        });
+        if (!isDevelopment)
+        {
+            var redis = builder.Configuration.GetConnectionString("Redis") ?? throw new InvalidOperationException("ConnectionStrings:Redis is not set.");
+            builder.Services.AddSingleton<ITransactionStore>(new RedisTransactionStore(ConnectionMultiplexer.Connect(redis)));
+        }
+        builder.Services.AddHealthChecks().AddBareproofVerifier();
+
+        // Behind a proxy, set up forwarded headers too, or every visitor shares one limit.
+        builder.Services.AddRateLimiter(limits =>
+        {
+            limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress,
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+        });
+
+        // This site's own cookie, which remembers the answer for a day. With more than one server, share the data protection keys too.
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(cookie =>
+        {
+            cookie.LoginPath = "/";
+            cookie.ExpireTimeSpan = TimeSpan.FromDays(1);
+            cookie.SlidingExpiration = false;
+        });
+        builder.Services.AddAuthorization(rules => rules.AddPolicy("adults", rule => rule.RequireClaim("over_18")));
+
+        var app = builder.Build();
+        app.UseRateLimiter();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapHealthChecks("/health");
+        app.MapBareproofVerifier().RequireRateLimiting("visitors");
+
+        app.MapGet("/", () => Page("""
+            <p>You must be over 18 to see our wine.</p>
+            <form method="post" action="/age-check"><button>Prove I'm over 18</button></form>
+            """));
+
+        app.MapBareproofCheck("/age-check", MdocClaim.AgeOver18, (http, result) => result.IsValid
+            ? Results.SignIn(new ClaimsPrincipal(new ClaimsIdentity([new Claim("over_18", "yes")], "Bareproof")), new() { RedirectUri = "/wine" })
+            : Results.Redirect("/sorry")).RequireRateLimiting("visitors");
+
+        app.MapGet("/wine", () => Page("<p>Welcome to the wine section.</p>")).RequireAuthorization("adults");
+        app.MapGet("/sorry", () => Page("<p>We couldn't check your age. <a href=\"/\">Try again</a></p>"));
+        return app;
+    }
+
+    private static IResult Page(string body) => Results.Content($"<!doctype html><html lang=\"en\"><title>Example Shop</title><h1>Example Shop</h1>{body}</html>", "text/html; charset=utf-8");
+}

@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/samples/">
+    <Project Path="samples/Issuer/Issuer.csproj" />
     <Project Path="samples/Over18/Over18.csproj" />
+    <Project Path="samples/Website/Website.csproj" />
+    <Project Path="samples/Website.Tests/Website.Tests.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Bareproof.Aws/Bareproof.Aws.csproj" />

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bareproof.Issuer.AspNetCore/Bareproof.Issuer.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Redis/Bareproof.Redis.csproj" />
+  </ItemGroup>
+</Project>

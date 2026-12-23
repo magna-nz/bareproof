@@ -15,7 +15,7 @@
 
 The website learns only that answer. The issuer isn't told where it was used. Each credential is used once, so two visits can't be linked.
 
-It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signatures, which are designed to resist quantum computers. Bareproof is not an app: it works with wallets that support the same standards. It doesn't use zero-knowledge proofs, so an issuer and a website working together could still identify someone. See [all the limits](https://magna-nz.github.io/bareproof/#limits).
+It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signatures, which are designed to resist quantum computers. Bareproof is not an app: it works with wallets that support the same standards. It doesn't use zero-knowledge proofs, so an issuer and a website working together could still identify someone: see [the comparison](https://magna-nz.github.io/bareproof/science.html#zero-knowledge). See [all the limits](https://magna-nz.github.io/bareproof/#limits).
 
 ## Check a fact on your website
 
@@ -54,7 +54,34 @@ var app = builder.Build();
 app.MapBareproofIssuer().RequireRateLimiting("wallets");
 ```
 
-`UserRecords` is your class that looks up a user. [The docs](https://magna-nz.github.io/bareproof/#issuer) show how to offer someone their credentials.
+`UserRecords` is your class that looks up a user:
+
+```csharp
+public sealed class UserRecords(MyDatabase database) : IAttributeSource
+{
+    public async Task<UserAttributes?> GetAsync(string userId, CancellationToken ct = default)
+    {
+        var user = await database.FindUserAsync(userId, ct);
+        return user is null ? null : new UserAttributes().Set("birth_date", user.BirthDate);
+    }
+}
+```
+
+[The docs](https://magna-nz.github.io/bareproof/#issuer) show how to offer someone their credentials.
+
+## Write your own rules
+
+A rule can state any yes/no fact that you can calculate from your own records:
+
+```csharp
+var canDrive = Fact.Define("can_drive", version: 1, docType: "example.city.facts.1", name: "Allowed to drive",
+    Rule.All(
+        Rule.OneOf("licence_class", "car", "truck"),
+        Rule.StillValid("licence_ends"),
+        Rule.Not(Rule.IsTrue("is_suspended"))));
+```
+
+Missing data is never a yes. [More examples](https://magna-nz.github.io/bareproof/#rule-examples) cover age ranges, discounts, loyalty points, rules in a file, and facts you calculate yourself.
 
 ## Settings
 
@@ -109,6 +136,26 @@ The sample runs an issuer, a shop and a pretend wallet on your computer, over HT
 dotnet run --project samples/Over18
 ```
 
+To start your own, copy one of these:
+
+| Sample | What it is |
+|---|---|
+| [samples/Issuer](samples/Issuer/Program.cs) | A bank that gives its customers proof that they are over 18 |
+| [samples/Website](samples/Website/Program.cs) | A shop with a page only adults may see |
+| [samples/Website.Tests](samples/Website.Tests/WineShopTests.cs) | Tests of both, with a pretend wallet |
+
+They run as two separate apps. Start the bank, then give its public text to the shop in a second terminal:
+
+```bash
+dotnet run --project samples/Issuer
+```
+
+```bash
+Bareproof__Site__Issuers__ExampleBank=$(curl -sk https://localhost:7001/for-websites) dotnet run --project samples/Website
+```
+
+The bank makes a new key each time it starts, so start the shop again too. Phone wallets can't reach `localhost`, so use the tests to see a whole check. `-k` skips the certificate check: use it only with `localhost`.
+
 ## Build and test
 
 Needs the .NET 10 SDK.
@@ -124,6 +171,7 @@ The issuer and site libraries are also tested with [Multipaz](https://github.com
 ## Read more
 
 - [Documentation](https://magna-nz.github.io/bareproof/)
+- [The science](https://magna-nz.github.io/bareproof/science.html): how it works underneath, and what it depends on
 - [SPEC.md](SPEC.md): exact messages, checks and public types
 - [STATUS.md](STATUS.md): what is built and tested
 - [PLAN.md](PLAN.md): where it is going

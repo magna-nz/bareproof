@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../Issuer/Issuer.csproj" />
+    <ProjectReference Include="../Website/Website.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

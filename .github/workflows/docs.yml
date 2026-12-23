@@ -3,9 +3,9 @@ name: docs
 on:
   push:
     branches: [main]
-    paths: [docs/**, .github/workflows/docs.yml, .github/scripts/check-docs.py]
+    paths: [docs/**, samples/**, tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs, .github/workflows/docs.yml, .github/scripts/check-docs.py]
   pull_request:
-    paths: [docs/**, .github/workflows/docs.yml, .github/scripts/check-docs.py]
+    paths: [docs/**, samples/**, tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs, .github/workflows/docs.yml, .github/scripts/check-docs.py]
   workflow_dispatch:
 
 permissions:

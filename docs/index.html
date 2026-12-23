@@ -18,12 +18,14 @@
 <span class="title">Bareproof</span>
 <span class="sub">Prove one fact, reveal nothing else</span>
 <span class="spacer"></span>
+<a class="toplink" href="science.html">Science</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
 </header>
 <div class="layout">
 <nav class="sidebar" aria-label="Sections">
-<div class="nav-group"><ul><li><a href="#introduction">Introduction</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rules">Your own rules</a></li><li><a href="#verifier">Check proofs</a></li><li><a href="#issuer">Issue credentials</a></li><li><a href="#production">Keys and storage</a></li><li><a href="#security">Security</a></li><li><a href="#wallets">Wallets</a></li><li><a href="#limits">Limits</a></li><li><a href="#status">Status</a></li></ul></div>
+<div class="nav-group"><ul><li><a href="#introduction">Introduction</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rules">Your own rules</a></li><li><a href="#rule-examples">Rule examples</a></li><li><a href="#verifier">Check proofs</a></li><li><a href="#issuer">Issue credentials</a></li><li><a href="#production">Keys and storage</a></li><li><a href="#security">Security</a></li><li><a href="#wallets">Wallets</a></li><li><a href="#limits">Limits</a></li><li><a href="#status">Status</a></li></ul></div>
+<div class="nav-group"><p class="nav-label">Under the hood</p><ul><li><a href="science.html">The science</a></li></ul></div>
 </nav>
 <div class="main">
 <section class="section" id="introduction">
@@ -36,14 +38,14 @@
 <p>The website doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
 <figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
 <div class="note"><p><strong>Not ready for real identities.</strong> The libraries are built and tested, but have had no outside security review and have not been used on real phones. <a href="#status">See what works today.</a></p></div>
-<h3>Why not just upload an ID?</h3>
-<p>An ID scan gives a site everything on the card, and that copy can leak. With Bareproof there is nothing personal for the site to store, so there is nothing personal to steal.</p>
+<h3>Compared with uploading an ID</h3>
+<p>An ID scan gives a site everything on the card, and that copy can leak. A Bareproof proof contains no personal details for the site to store or lose.</p>
 <h3>Built on open standards</h3>
 <p>Credentials use ISO mdoc, the format behind mobile driving licences. They are collected with OpenID4VCI and shown with OpenID4VP. Any wallet that supports these with post-quantum signatures can take part, so there is no Bareproof app to install.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Get the code</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
 cd bareproof
-dotnet run --project samples/Over18</code></pre></div><p class="rail-note">Runs an issuer, a shop and a pretend wallet on your computer. Needs the .NET 10 SDK. NuGet packages are not published yet.</p></div>
+dotnet run --project samples/Over18</code></pre></div><p class="rail-note">Runs an issuer, a shop and a pretend wallet on your computer. Needs the .NET 10 SDK. NuGet packages are not published yet.</p><p class="rail-note">To copy a complete app, see <a href="https://github.com/magna-nz/bareproof/tree/main/samples/Issuer">samples/Issuer</a> and <a href="https://github.com/magna-nz/bareproof/tree/main/samples/Website">samples/Website</a>.</p></div>
 </div>
 </section>
 <section class="section" id="how-it-works">
@@ -63,8 +65,9 @@ dotnet run --project samples/Over18</code></pre></div><p class="rail-note">Runs 
 <li><strong>Each credential is used once</strong>, so two visits have nothing in common.</li>
 <li><strong>Everyone gets the same dates.</strong> They are rounded to the week, so they don't show when someone signed up.</li>
 <li><strong>Unknown fields are refused.</strong> An issuer can't slip a hidden tag into a credential.</li>
-<li><strong>Only a yes is ever issued.</strong> A "no" is never written down anywhere.</li>
+<li><strong>Only a yes is ever issued.</strong> A "no" is never put in a credential.</li>
 </ul>
+<p><a href="science.html">The science</a> covers the cryptography, the security assumptions and a <a href="science.html#zero-knowledge">comparison with zero-knowledge proofs</a>.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the website receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
@@ -113,6 +116,70 @@ var either = ProofPolicy.AnyOf(
     ProofPolicy.Require(student));</code></pre></div></div>
 </div>
 </section>
+<section class="section" id="rule-examples">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h2>Rule examples <a class="anchor" href="#rule-examples" aria-label="Link to this section">#</a></h2>
+<p class="lede">Example rules to copy and adapt. Each one is covered by an automated test.</p>
+<p>The names in quotes, such as <code>birth_date</code>, are yours. They must match what <a href="#issuer">your user records</a> return. To offer a rule, wrap it in <code>Fact.Define</code>, as above.</p>
+<h3>An age range</h3>
+<p>Someone who turns 20 next week gets no credential, because it would outlast the fact.</p>
+<h3>Allowed to drive</h3>
+<p>If nobody recorded whether a driver is suspended, the answer is unknown, so there is no credential. Text must match exactly: <code>Car</code> is not <code>car</code>.</p>
+<h3>One of several reasons</h3>
+<p>The website learns only that the discount applies, not whether it is for age or study.</p>
+<h3>A loyal customer</h3>
+<p>Numbers are whole numbers. For money, use cents.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Teenager</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var teenager = Rule.All(
+    Rule.AgeAtLeast(&quot;birth_date&quot;, 13),
+    Rule.AgeUnder(&quot;birth_date&quot;, 20));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Allowed to drive</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var canDrive = Rule.All(
+    Rule.OneOf(&quot;licence_class&quot;, &quot;car&quot;, &quot;truck&quot;),
+    Rule.StillValid(&quot;licence_ends&quot;),
+    Rule.Not(Rule.IsTrue(&quot;is_suspended&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Senior or student</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var getsDiscount = Rule.Any(
+    Rule.AgeAtLeast(&quot;birth_date&quot;, 65),
+    Rule.All(
+        Rule.IsTrue(&quot;is_student&quot;),
+        Rule.StillValid(&quot;course_ends&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Loyal customer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var goldMember = Rule.All(
+    Rule.AtLeast(&quot;points&quot;, 5_000),
+    Rule.OnOrBefore(&quot;joined&quot;,
+        new DateOnly(2024, 12, 31)),
+    Rule.Not(Rule.Equal(&quot;status&quot;, &quot;closed&quot;)));</code></pre></div></div>
+</div>
+<div class="row">
+<div class="prose">
+<h3>Calculated facts</h3>
+<p>Some questions don't fit the building blocks, such as comparing two values, adding up payments or searching a list. Calculate the result in your own code and pass it to the rule as an attribute. Any yes/no result that your code can calculate can become a fact.</p>
+<p>A calculated result is correct when it is calculated. The rule cannot tell that it may change before the credential expires, so use this for facts that change rarely, or where a delay of a few weeks is acceptable.</p>
+<h3>Rules in a file</h3>
+<p>Rules can be read from JSON. Unknown names, missing fields and repeated fields are refused. <code>rule.ToJson()</code> writes one. Anyone who can change the file can change what you vouch for, so protect it like code.</p>
+<h3>Testing a rule</h3>
+<p>Evaluate the rule over a period, and check for <code>Truth.True</code>. Test someone who qualifies, someone who doesn't, and someone with missing data.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Calculated in your code</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var attributes = new UserAttributes()
+    .Set(&quot;owes_nothing&quot;, balance &lt;= 0)
+    .Set(&quot;late_days&quot;, lateDays)
+    .Set(&quot;has_home_in_auckland&quot;,
+        homes.Contains(&quot;Auckland&quot;));
+
+var goodTenant = Rule.All(
+    Rule.IsTrue(&quot;owes_nothing&quot;),
+    Rule.AtMost(&quot;late_days&quot;, 5),
+    Rule.IsTrue(&quot;has_home_in_auckland&quot;));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">rule.json</span><span class="cb-lang">json</span></div><pre><code class="language-json" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">{ &quot;rule&quot;: &quot;all&quot;, &quot;rules&quot;: [
+  { &quot;rule&quot;: &quot;age_at_least&quot;,
+    &quot;attribute&quot;: &quot;birth_date&quot;, &quot;years&quot;: 18 },
+  { &quot;rule&quot;: &quot;one_of&quot;, &quot;attribute&quot;: &quot;city&quot;,
+    &quot;values&quot;: [&quot;Auckland&quot;, &quot;Wellington&quot;] } ] }</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Load the rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">using var json = JsonDocument.Parse(text);
+var rule = Rule.FromJson(json.RootElement);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Test a rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var user = new UserAttributes()
+    .Set(&quot;birth_date&quot;, new DateOnly(1990, 4, 12));
+var now = DateTimeOffset.UtcNow;
+
+// Over the three weeks that a credential may last.
+var answer = Rule.AgeAtLeast(&quot;birth_date&quot;, 18)
+    .Evaluate(user, now, now.AddDays(21));</code></pre></div></div>
+</div>
+</section>
 <section class="section" id="verifier">
 <div class="row">
 <div class="prose">
@@ -131,7 +198,8 @@ var either = ProofPolicy.AnyOf(
 <h3>Asking for several facts</h3>
 <p><code>ProofPolicy.AllOf(over18, member)</code> needs every fact. <code>ProofPolicy.AnyOf(...)</code> accepts any one of up to four options, and tells you which one was used. Two people could combine their facts, so if it must be one person, ask the issuer for a single rule that covers both.</p>
 <h3>Testing your site</h3>
-<p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone. The sample shows how.</p>
+<p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone.</p>
+<p><a href="https://github.com/magna-nz/bareproof/tree/main/samples/Website.Tests">samples/Website.Tests</a> tests a whole site this way. Copy its <code>World.cs</code>, which starts the apps and connects the wallet to them. Test someone who says no as well.</p>
 <h3>When a proof fails</h3>
 <p><code>result.Failure</code> says why, for your logs. Show visitors one general message.</p>
 <h3>Same device or another device</h3>
@@ -168,7 +236,30 @@ var request = await proofs.StartAsync(
 // Show request.Link as a QR code. Then ask
 // every few seconds, until it is answered:
 var result = await proofs.FinishAsync(
-    http, policy, responseCode: null);</code></pre></div></div>
+    http, policy, responseCode: null);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Test it with a pretend wallet</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
+var (link, code) = await world.OfferAsync(&quot;alice&quot;);
+Assert.Equal(1, await world.Wallet
+    .CollectAsync(link!, code, count: 1));
+using var browser =
+    world.Browser(&quot;https://shop.example&quot;);
+
+// The visitor presses the button, which opens their wallet.
+using var start = await browser
+    .PostAsync(&quot;/age-check&quot;, null);
+var next = await world.Wallet.PresentAsync(
+    start.Headers.Location!.OriginalString, ask =&gt;
+{
+    Assert.Equal(&quot;shop.example&quot;, ask.Host);
+    Assert.Equal(&quot;age_over_18&quot;,
+        ask.Facts.Single().Claim.Element);
+    return true; // The visitor agrees.
+});
+
+// A real browser does this step by itself.
+using var finish = await browser.PostAsync(
+    &quot;/age-check/finish&quot;, World.Code(next));
+Assert.Equal(&quot;/wine&quot;,
+    finish.Headers.Location?.OriginalString);</code></pre></div></div>
 </div>
 </section>
 <section class="section" id="issuer">
@@ -178,6 +269,10 @@ var result = await proofs.FinishAsync(
 <h2>Issue credentials <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h2>
 <p class="lede">For organisations that already know their users.</p>
 <p>You supply the facts you offer, a class that looks up a user, storage, and keys in your <a href="#production">settings</a>. The library handles the wallet protocol.</p>
+<h3>Your user records</h3>
+<p>Write one class that looks up a user and returns what your rules need. It is made fresh for each question, so it can take your database context in its constructor. Return null for someone who has left. Leave out anything you don't know.</p>
+<p>What it returns stays on your server. Values can be text, whole numbers, true or false, and dates.</p>
+<h3>The addresses wallets use</h3>
 <p><code>Bareproof.Issuer.AspNetCore</code> adds the addresses wallets call, size limits, logs and a health check. They must be at the root of your issuer address, over HTTPS. Without ASP.NET Core, call <code>OpenIdIssuer</code> directly.</p>
 <p>Websites that trust you need your public details. Give them the text below, and new text whenever you change your key.</p>
 <p>Create an offer only for the person who is signed in. The result is empty if the fact isn't true of them.</p>
@@ -199,7 +294,25 @@ builder.Services.AddBareproofIssuer&lt;UserRecords&gt;(
 
 var app = builder.Build();
 app.MapBareproofIssuer()
-    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// issuer is an injected OpenIdIssuer
+    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">public sealed class UserRecords : IAttributeSource
+{
+    // ...
+    public Task&lt;UserAttributes?&gt; GetAsync(
+        string userId, CancellationToken ct = default)
+    {
+        // Null means no credentials, and no more refills.
+        if (!Customers.TryGetValue(
+                userId, out var customer)
+            || customer.IsClosed)
+            return Task.FromResult&lt;UserAttributes?&gt;(null);
+
+        // Leave out what you don&#x27;t know.
+        // A missing value is never a yes.
+        return Task.FromResult&lt;UserAttributes?&gt;(
+            new UserAttributes()
+                .Set(&quot;birth_date&quot;, customer.BirthDate));
+    }
+}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// issuer is an injected OpenIdIssuer
 var offer = await issuer.CreateOfferAsync(
     userId, &quot;age_over_18&quot;);
 
@@ -221,7 +334,7 @@ if (offer is null)
 <h3>Settings</h3>
 <p>Keys come from .NET configuration, so they can live in Azure Key Vault, AWS Secrets Manager, Kubernetes, environment variables or a file. If one is missing or wrong, the app doesn't start, and the error names it.</p>
 <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Secret?</th><th>What it is</th></tr></thead><tbody><tr><td><code>Bareproof:Site:Key</code></td><td><strong>Yes</strong></td><td>The website's signing key</td></tr><tr><td><code>Bareproof:Site:Certificate</code></td><td>No</td><td>Made with the key</td></tr><tr><td><code>Bareproof:Site:Issuers:ExampleBank</code></td><td>No, but nobody else may change it</td><td>Text the issuer gives you, from <code>(await issuer.GetDescriptionAsync()).ToText()</code></td></tr><tr><td><code>Bareproof:Issuer:Key</code></td><td><strong>Yes</strong></td><td>The issuer's signing key</td></tr><tr><td><code>Bareproof:Issuer:Certificate</code></td><td>No</td><td>Made with the key</td></tr><tr><td><code>Bareproof:Issuer:NonceKey</code></td><td><strong>Yes</strong></td><td>32 random bytes in base64, such as from <code>openssl rand -base64 32</code></td></tr></tbody></table></div>
-<p>A certificate is about 7,300 characters and an issuer's text about 9,800, which is too long for some secret stores. They aren't secret, so an ordinary settings file is fine.</p>
+<p>A certificate is about 7,300 characters and an issuer's text about 9,800, which is too long for some secret stores. They aren't secret, so an ordinary settings file is fine. In environment variables, write <code>__</code> instead of each colon.</p>
 <h3>Making a key</h3>
 <p>Do this once, on a trusted computer. It prints a key for your secret store, and a certificate that is public.</p>
 <p>Certificates last a year. An issuer's must outlast the credentials it signs, so <strong>replace it at least 3 weeks before it ends</strong>, or earlier if you made credentials last longer than the default. After that, the app won't start. If one app is both issuer and website, that stops the website too.</p>
@@ -244,7 +357,21 @@ if (offer is null)
 <h3>Logging</h3>
 <p>The libraries never log codes, tokens, attributes, private keys or credentials. If a signing key fails, the log names it by its AWS KMS address, which includes your AWS account number.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Make a key, once</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">Console.WriteLine(
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">appsettings.json: nothing secret</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;Bareproof&quot;: {
+    &quot;Site&quot;: {
+      &quot;Certificate&quot;: &quot;MIIV...&quot;,
+      &quot;Issuers&quot;: {
+        &quot;ExampleBank&quot;: &quot;eyJp...&quot;
+      }
+    }
+  }
+}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your secret store</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># A website
+Bareproof__Site__Key=...
+
+# An issuer
+Bareproof__Issuer__Key=...
+Bareproof__Issuer__NonceKey=...</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Make a key, once</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">Console.WriteLine(
     await NewKey.ForSiteAsync(&quot;shop.example&quot;));
 Console.WriteLine(
     await NewKey.ForIssuerAsync(&quot;Example Bank&quot;));
@@ -280,8 +407,8 @@ issuer.Keys = _ =&gt; new KmsKeyRing(
 <h2>Security <a class="anchor" href="#security" aria-label="Link to this section">#</a></h2>
 <p class="lede">What is checked, and with which algorithms.</p>
 <div class="table-wrap"><table><thead><tr><th>Item</th><th>Choice</th></tr></thead><tbody><tr><td>Signatures</td><td>ML-DSA-65 (FIPS 204), designed to resist quantum computers</td></tr><tr><td>Hashes</td><td>SHA-256</td></tr><tr><td>Encrypted answers</td><td>ECDH on P-256 with AES-256-GCM, inside HTTPS</td></tr><tr><td>P-256 signatures</td><td>Never accepted</td></tr></tbody></table></div><p>P-256 appears once, as an extra layer around the answer. The wallet standards have no post-quantum option there yet. If P-256 were broken, answers would still have HTTPS around them, and nobody could forge a proof.</p>
-<h3>Is this zero-knowledge?</h3>
-<p>No. It uses one-time credentials, which are simpler and already work with standard wallets. The cost is that <strong>an issuer and a website working together can match a proof to a person</strong>. Only a zero-knowledge version would stop that.</p>
+<h3>Relationship to zero-knowledge proofs</h3>
+<p>Bareproof does not use zero-knowledge proofs. It uses one-time credentials, which are simpler and work with standard wallets. The trade-off is that <strong>an issuer and a website working together can match a proof to a person</strong>. See the <a href="science.html#zero-knowledge">full comparison</a>.</p>
 <h3>Report a problem</h3>
 <p><a href="https://github.com/magna-nz/bareproof/security/advisories/new">Open a private report</a> on GitHub. Only the maintainers can see it. Please don't use a public issue.</p>
 </div>

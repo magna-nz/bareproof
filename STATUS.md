@@ -8,9 +8,9 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 |---|---|---|
 | Specification | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 976 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 983 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
-| Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
+| Custom rules | Done | 212 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 262 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
 | Verifier (OpenID4VP) | Done | 158 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
@@ -27,7 +27,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
 | Independent review | Done by AI reviewers: two on all the code, then a third on the fixes | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs. The third reviewer found that one fix let a captured request lock its owner out for about 10 minutes. That is fixed and tested too |
 | Review by outside security experts | Not started | Needed before real identities |
-| Docs site and automated tests on GitHub | Done | Published on every change. Tests run on Linux and Windows on every change, and on macOS when GitHub has a machine free |
+| Samples to copy: an issuer, a website, and tests of both | Done | 9 tests over HTTPS, with a pretend wallet. Not run in production mode with a real Redis |
+| Docs site and automated tests on GitHub | Done | A guide, rule examples and a page on the science. The rule examples, and those from the samples, are compared with code that the tests run. The science page has not been checked by an outside expert. Published on every change. Tests run on Linux and Windows on every change, and on macOS when GitHub has a machine free |
 | Android and iPhone runs | Not started | |
 
 ## Log
@@ -47,3 +48,4 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 - **2026-12-23:** A shorter setup for issuers and websites. Keys come from settings on any cloud, one call adds a whole check, and `NewKey` makes a key and certificate. The older methods still work.
 - **2026-12-23:** The shorter setup reviewed and 14 problems fixed. The main one: a proof relayed through a QR code could finish a same-device check.
 - **2026-12-23:** Those 14 fixes reviewed, and 4 more problems fixed. The main one: a key or secret store that left ten calls hanging was not tried again until a restart.
+- **2026-12-23:** Separate sample apps for an issuer and a website, with tests to copy. The docs gained rule examples, user records, settings, and a page on how it works underneath.

@@ -1,10 +1,10 @@
 # Bareproof specification
 
-Fixes what issuers, verifiers, wallets and our libraries must agree on. Sections 1 to 12 are the protocol. Section 13 lists the C# types. [STATUS.md](STATUS.md) says what is built and tested so far.
+Fixes what issuers, verifiers, wallets and our libraries must agree on. Sections 1 to 12 are the protocol. Section 13 lists the C# types. [The science](https://magna-nz.github.io/bareproof/science.html) explains why it is built this way. [STATUS.md](STATUS.md) says what is built and tested so far.
 
 While building: follow it exactly. If it is wrong or unclear, stop and report it.
 
-**Sources:** [OpenID4VCI 1.0](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html), [OpenID4VP 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html), [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964), RFC 9449 (DPoP), and Multipaz 0.103.0 source. ISO 18013-5 is not free, so its structures here come from the OpenID text and Multipaz source. Nothing has been run against Multipaz yet.
+**Sources:** [OpenID4VCI 1.0](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html), [OpenID4VP 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html), [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964), RFC 9449 (DPoP), and Multipaz 0.103.0 source. ISO 18013-5 is not free, so its structures here come from the OpenID text and Multipaz source. [STATUS.md](STATUS.md) says what has been run against Multipaz.
 
 **Must** marks a security rule. Each one needs a test that fails when the rule is removed.
 
@@ -366,6 +366,8 @@ A credential is used later than it is issued, so a rule **must** hold from the m
 | `Not` | `{"rule":"not","of":{...}}` |
 
 Canonical form: fields in this order, no spaces, `values` sorted by UTF-16 code unit, and text escaped as JavaScript's `JSON.stringify` does. Reading refuses unknown, missing or repeated fields.
+
+More examples are [in the docs](https://magna-nz.github.io/bareproof/#rule-examples). A test runs each one, and the docs check fails if the two differ.
 
 **What a site cannot do:** invent a rule the issuer never offered. If it needs "over 37", the issuer must offer that fact. Letting sites test hidden attributes directly needs zero-knowledge proofs.
 

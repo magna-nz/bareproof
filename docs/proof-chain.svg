@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" role="img" aria-label="The website already trusts the issuer's key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this website's request." font-family="Inter, Segoe UI, system-ui, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker></defs>
+  <rect width="760" height="250" rx="8" fill="#f6f8fa"/>
+  <g fill="#fff" stroke="#d3d9e1"><rect x="24" y="56" width="190" height="124" rx="8"/><rect x="546" y="56" width="190" height="124" rx="8"/></g>
+  <rect x="285" y="56" width="190" height="124" rx="8" fill="#e6f2f0" stroke="#1f7a6d"/>
+  <g text-anchor="middle" fill="#0d1421" font-size="15" font-weight="600"><text x="119" y="86">Issuer's key</text><text x="380" y="86">Credential</text><text x="641" y="86">This request</text></g>
+  <g text-anchor="middle" fill="#5b6b7f" font-size="12">
+    <text x="119" y="112">On the website's own</text><text x="119" y="130">list of trusted issuers</text>
+    <text x="380" y="112">"Over 18: yes"</text><text x="380" y="130">A one-time public key</text><text x="380" y="148">The weeks it is valid</text>
+    <text x="641" y="112">This website's address</text><text x="641" y="130">A random number</text><text x="641" y="148">Used once, for 2 minutes</text>
+  </g>
+  <g stroke="#1f7a6d" stroke-width="1.8"><line x1="216" y1="118" x2="281" y2="118" marker-end="url(#a)"/><line x1="477" y1="118" x2="542" y2="118" marker-end="url(#a)"/></g>
+  <g text-anchor="middle" font-size="12" fill="#1f7a6d" font-weight="600"><text x="249" y="108">signed</text><text x="510" y="108">signed</text></g>
+  <text x="380" y="218" text-anchor="middle" font-size="12" fill="#5b6b7f">Break any link and the website refuses the proof</text>
+</svg>
