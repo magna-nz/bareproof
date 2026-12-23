@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check proofs - Bareproof</title>
+<meta name="description" content="Check proofs on a website.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#verifier">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html" aria-current="page">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="verifier">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h1>Check proofs <a class="anchor" href="#verifier" aria-label="Link to this section">#</a></h1>
+<p class="lede">For websites and apps that need a yes or no.</p>
+<p>Name your site, name who you trust and for which facts, and add a check. The library talks to the wallet, brings the visitor back to your site, and calls your code with the answer.</p>
+<p>Keys and trusted issuers come from your <a href="production.html#production">settings</a>. The issuer gives you its text. Get it in a way you trust, because it decides whose proofs you accept, and get it again when the issuer changes its key. For many issuers, register an <code>ITrustSource</code> such as a signed trust list.</p>
+<p>A site can have several checks. Each accepts only a proof of its own fact, from the browser that started it, once. In your handler, save the decision in your own session.</p>
+<p>Put the button on the address you gave the setup. <code>www.shop.example</code> and <code>shop.example</code> don't share cookies, so a check started on one can't finish on the other.</p>
+<p>If your page has a Content-Security-Policy with <code>form-action</code>, allow <code>'self' openid4vp:</code>. Otherwise the browser blocks the step that opens the wallet.</p>
+<h3>While developing</h3>
+<p><code>UseDevelopmentDefaults()</code> uses throwaway keys and in-memory storage for whatever you haven't set, and trusts an issuer in the same app. The app refuses to start with it outside Development. If your issuer is a separate app, make each of them a key once and keep it.</p>
+<h3>More control</h3>
+<p>For a QR code, use <code>BrowserProofs</code>. For your own return page or addresses, also set up with <code>OpenIdVerifierOptions</code>, because the short setup always returns visitors to its own page. <code>BrowserProofs</code> ties each proof to the visitor's browser with a cookie holding only a random number. State what the page needs both times, so that a proof for something weaker can't be used in its place. Without ASP.NET Core, call <code>OpenIdVerifier</code> directly.</p>
+<h3>Asking for several facts</h3>
+<p><code>ProofPolicy.AllOf(over18, member)</code> needs every fact. <code>ProofPolicy.AnyOf(...)</code> accepts any one of up to four options, and tells you which one was used. Two people could combine their facts, so if it must be one person, ask the issuer for a single rule that covers both.</p>
+<h3>Testing your site</h3>
+<p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone.</p>
+<p><a href="https://github.com/magna-nz/bareproof/tree/main/samples/Website.Tests">samples/Website.Tests</a> tests a whole site this way. Copy its <code>World.cs</code>, which starts the apps and connects the wallet to them. Test someone who says no as well.</p>
+<h3>When a proof fails</h3>
+<p><code>result.Failure</code> says why, for your logs. Show visitors one general message.</p>
+<h3>Same device or another device</h3>
+<div class="table-wrap"><table><thead><tr><th>Flow</th><th>How</th><th>Can it be relayed?</th></tr></thead><tbody><tr><td>Same device</td><td><code>MapBareproofCheck</code>. The visitor taps a button and comes back to your page</td><td>No. A code returned to that browser is required</td></tr><tr><td>Another device</td><td><code>BrowserProofs</code>. The visitor scans a QR code with a phone</td><td><strong>Yes.</strong> A scammer could show your QR code to someone else. The result says so, in <code>RelayProtected</code></td></tr></tbody></table></div>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">builder.Services
+    .AddSingleton&lt;ITransactionStore&gt;(store);
+builder.Services.AddBareproofVerifier(
+    &quot;https://shop.example&quot;, site =&gt;
+{
+    site.Trust(
+        &quot;ExampleBank&quot;, MdocClaim.AgeOver18);
+});
+
+var app = builder.Build();
+app.MapBareproofVerifier()
+    .RequireRateLimiting(&quot;visitors&quot;);
+
+app.MapBareproofCheck(
+    &quot;/age-check&quot;, MdocClaim.AgeOver18,
+    (http, result) =&gt;
+{
+    if (!result.IsValid)
+        return Results.Redirect(&quot;/sorry&quot;);
+    // The visitor is over 18.
+    // Save it in your own session, then:
+    return Results.Redirect(&quot;/wine&quot;);
+}).RequireRateLimiting(&quot;visitors&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">html</span></div><pre><code class="language-html">&lt;form method=&quot;post&quot; action=&quot;/age-check&quot;&gt;
+  &lt;button&gt;Prove I&#x27;m over 18&lt;/button&gt;
+&lt;/form&gt;</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">While developing</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">if (builder.Environment.IsDevelopment())
+    site.UseDevelopmentDefaults();</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">A QR code for another device</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// proofs is an injected BrowserProofs
+var request = await proofs.StartAsync(
+    http, policy, ProofFlow.OtherDevice);
+// Show request.Link as a QR code. Then ask
+// every few seconds, until it is answered:
+var result = await proofs.FinishAsync(
+    http, policy, responseCode: null);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Test it with a pretend wallet</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
+var (link, code) = await world.OfferAsync(&quot;alice&quot;);
+Assert.Equal(1, await world.Wallet
+    .CollectAsync(link!, code, count: 1));
+using var browser =
+    world.Browser(&quot;https://shop.example&quot;);
+
+// The visitor presses the button, which opens their wallet.
+using var start = await browser
+    .PostAsync(&quot;/age-check&quot;, null);
+var next = await world.Wallet.PresentAsync(
+    start.Headers.Location!.OriginalString, ask =&gt;
+{
+    Assert.Equal(&quot;shop.example&quot;, ask.Host);
+    Assert.Equal(&quot;age_over_18&quot;,
+        ask.Facts.Single().Claim.Element);
+    return true; // The visitor agrees.
+});
+
+// A real browser does this step by itself.
+using var finish = await browser.PostAsync(
+    &quot;/age-check/finish&quot;, World.Code(next));
+Assert.Equal(&quot;/wine&quot;,
+    finish.Headers.Location?.OriginalString);</code></pre></div></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="rules.html"><span>Previous</span>Your own rules</a><a class="next" href="issuer.html"><span>Next</span>Issue credentials</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

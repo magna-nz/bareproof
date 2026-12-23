@@ -23,6 +23,7 @@ public static class Bank
         builder.Services.AddBareproofIssuer<UserRecords>(builder.Configuration["Address"]!, issuer =>
         {
             issuer.Facts.Add(Fact.AgeAtLeast(18));
+            issuer.Facts.Add(BankFacts.LoyalCustomer);
             if (isDevelopment) issuer.UseDevelopmentDefaults();
         });
         if (!isDevelopment)
@@ -52,15 +53,17 @@ public static class Bank
         app.MapBareproofIssuer().RequireRateLimiting("wallets");
 
         app.MapGet("/", () => Page("""
-            <form method="post" action="/offer"><button>Add "over 18" to my wallet</button></form>
+            <form method="post" action="/offer/age_over_18"><button>Add "over 18" to my wallet</button></form>
+            <form method="post" action="/offer/loyal_customer_v1"><button>Add "loyal customer" to my wallet</button></form>
             """));
 
         // Only ever for the person who is signed in.
-        app.MapPost("/offer", async (ClaimsPrincipal user, OpenIdIssuer issuer, CancellationToken ct) =>
+        app.MapPost("/offer/{fact}", async (string fact, ClaimsPrincipal user, OpenIdIssuer issuer, CancellationToken ct) =>
         {
-            var offer = await issuer.CreateOfferAsync(user.FindFirstValue(ClaimTypes.NameIdentifier)!, "age_over_18", ct: ct);
+            if (fact != "age_over_18" && fact != BankFacts.LoyalCustomer.Id) return Results.NotFound();
+            var offer = await issuer.CreateOfferAsync(user.FindFirstValue(ClaimTypes.NameIdentifier)!, fact, ct: ct);
             return offer is null
-                ? Page("<p>We can't confirm that you are over 18.</p>")
+                ? Page("<p>We can't confirm this for you.</p>")
                 : Page($"""
                     <p><a href="{HtmlEncoder.Default.Encode(offer.Link)}">Open my wallet</a></p>
                     <p>When it asks for a code, type <strong>{offer.TransactionCode}</strong></p>

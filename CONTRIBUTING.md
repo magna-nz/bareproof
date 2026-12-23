@@ -1,0 +1,37 @@
+# Contributing
+
+Every change to `main` goes through a pull request. It needs approval from the [code owner](.github/CODEOWNERS), and the `passed` check, which means that these jobs passed:
+
+- all .NET tests on Linux and Windows
+- the Redis tests on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster
+- the Multipaz wallet tests
+- the docs, the types and examples in SPEC.md, and a new project that uses only the packages
+
+The tests also run on macOS. That isn't required, because GitHub can take hours to find a free machine.
+
+## Build and test
+
+Needs the .NET 10 SDK.
+
+```bash
+dotnet test --solution Bareproof.slnx
+```
+
+The Redis tests are skipped unless `BAREPROOF_REDIS` holds the address of an empty Redis, such as `localhost:6379`.
+
+The issuer and site libraries are also tested with [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library, over HTTPS. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md).
+
+## Releasing
+
+1. Merge a pull request that sets `<Version>` in [Directory.Build.props](Directory.Build.props).
+2. Tag that commit on `main` with the same version, and push the tag:
+
+```bash
+git tag v0.1.0-preview.1 origin/main
+```
+
+```bash
+git push origin v0.1.0-preview.1
+```
+
+GitHub then runs all the tests again, publishes every package to NuGet, and creates a GitHub release. It stops if the tag isn't on `main` or doesn't match the version. A version on NuGet can be hidden, but never replaced.

@@ -8,11 +8,11 @@ using Bareproof.Issuer.OpenId;
 public sealed class UserRecords : IAttributeSource
 {
     // Pretend customers. Use your database instead.
-    private static readonly Dictionary<string, (DateOnly BirthDate, bool IsClosed)> Customers = new()
+    private static readonly Dictionary<string, (DateOnly BirthDate, DateOnly Joined, bool IsActive, bool IsClosed)> Customers = new()
     {
-        ["alice"] = (new DateOnly(1990, 4, 12), false),
-        ["ben"] = (DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-15), false),
-        ["carol"] = (new DateOnly(1985, 9, 30), true),
+        ["alice"] = (new DateOnly(1990, 4, 12), new DateOnly(2015, 6, 1), true, false),
+        ["ben"] = (DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-15), new DateOnly(2026, 1, 10), true, false),
+        ["carol"] = (new DateOnly(1985, 9, 30), new DateOnly(2012, 3, 8), true, true),
     };
 
     public Task<UserAttributes?> GetAsync(string userId, CancellationToken ct = default)
@@ -24,6 +24,8 @@ public sealed class UserRecords : IAttributeSource
         // Leave out what you don't know.
         // A missing value is never a yes.
         return Task.FromResult<UserAttributes?>(new UserAttributes()
-            .Set("birth_date", customer.BirthDate));
+            .Set("birth_date", customer.BirthDate)
+            .Set("joined", customer.Joined)
+            .Set("is_active", customer.IsActive));
     }
 }

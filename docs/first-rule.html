@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creating your first rule - Bareproof</title>
+<meta name="description" content="Define a yes/no fact, offer it from an issuer and ask for it on a website.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#first-rule">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html" aria-current="page">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="first-rule">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Getting Started</div>
+<h1>Creating your first rule <a class="anchor" href="#first-rule" aria-label="Link to this section">#</a></h1>
+<p class="lede">Define a yes/no fact of your own, offer it, and ask for it on a website.</p>
+<p>In this example, a bank confirms that someone is a loyal customer, and a shop gives them a discount. The shop doesn't learn their name, or when they joined.</p>
+<h3>1. Define the fact</h3>
+<p>A fact is a rule with a name. This one is true for an active customer who joined before 2025.</p>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>What it is</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td>A short name in lower case. The version is added to it, which gives <code>loyal_customer_v1</code></td></tr>
+<tr><td><code>version</code></td><td>Increase it whenever you change the rule</td></tr>
+<tr><td><code>docType</code></td><td>A name for your group of facts. Start it with a domain name you own, reversed</td></tr>
+<tr><td><code>name</code></td><td>What people see in their wallet</td></tr>
+</tbody></table></div>
+<h3>2. Supply the data</h3>
+<p>The names in the rule, such as <code>joined</code>, must match what your user records return.</p>
+<h3>3. Offer it</h3>
+<p>Add the fact to the issuer. Then create an offer with its full name, <code>loyal_customer_v1</code>.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">BankFacts.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/BankFacts.cs">public static readonly Fact LoyalCustomer = Fact.Define(
+    id: &quot;loyal_customer&quot;,
+    version: 1,
+    docType: &quot;example.bank.facts.1&quot;,
+    name: &quot;Loyal customer&quot;,
+    Rule.All(
+        Rule.OnOrBefore(&quot;joined&quot;,
+            new DateOnly(2024, 12, 31)),
+        Rule.IsTrue(&quot;is_active&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">new UserAttributes()
+    .Set(&quot;birth_date&quot;, customer.BirthDate)
+    .Set(&quot;joined&quot;, customer.Joined)
+    .Set(&quot;is_active&quot;, customer.IsActive)</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">The issuer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">issuer.Facts.Add(BankFacts.LoyalCustomer);</code></pre></div></div>
+</div>
+<div class="row">
+<div class="prose">
+<h3>4. Ask for it on the website</h3>
+<p>The issuer tells you the document type and the full name. Trust the issuer for that fact, and add a check.</p>
+<h3>5. Test it</h3>
+<p>Test someone who qualifies and someone who doesn't. The <a href="testing.html">next page</a> explains the test wallet used here.</p>
+<h3>Points to remember</h3>
+<ul>
+<li>Missing data is never a yes. If <code>joined</code> isn't known, no credential is issued.</li>
+<li>The fact must stay true until the credential expires, which is up to three weeks by default.</li>
+<li>To change a rule, increase its version. Old credentials then can't pass under the new meaning.</li>
+</ul>
+<p>See <a href="rules.html">Your own rules</a> for every building block, and <a href="rules.html#rule-examples">more examples</a>.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">The website</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website/Program.cs">private static readonly MdocClaim LoyalCustomer = new(
+    &quot;example.bank.facts.1&quot;,
+    &quot;example.bank.facts.1&quot;,
+    &quot;loyal_customer_v1&quot;);
+// ...
+site.Trust(&quot;ExampleBank&quot;,
+    MdocClaim.AgeOver18, LoyalCustomer);
+// ...
+app.MapBareproofCheck(&quot;/discount&quot;,
+    LoyalCustomer, (http, result) =&gt; result.IsValid
+    ? Page(&quot;&lt;p&gt;Your discount code is EXAMPLE10.&lt;/p&gt;&quot;)
+    : Results.Redirect(&quot;/sorry&quot;))</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">A test</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
+var (link, code) = await world.OfferAsync(
+    &quot;alice&quot;, &quot;loyal_customer_v1&quot;);
+await world.Wallet.CollectAsync(link!, code, count: 1);
+using var browser =
+    world.Browser(&quot;https://shop.example&quot;);
+
+using var start =
+    await browser.PostAsync(&quot;/discount&quot;, null);
+var next = await world.Wallet.PresentAsync(
+    start.Headers.Location!.OriginalString, _ =&gt; true);
+using var finish = await browser.PostAsync(
+    &quot;/discount/finish&quot;, World.Code(next));
+
+Assert.Contains(&quot;EXAMPLE10&quot;,
+    await finish.Content.ReadAsStringAsync());</code></pre></div></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="add-to-apps.html"><span>Previous</span>Adding it to your apps</a><a class="next" href="testing.html"><span>Next</span>Testing without a phone</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

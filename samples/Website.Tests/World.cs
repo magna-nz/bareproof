@@ -31,7 +31,7 @@ internal sealed class World : IAsyncDisposable
         var text = await http.GetStringAsync("https://id.example/for-websites");
         apps["shop.example"] = await StartAsync(WineShop.Build, "https://shop.example", "--Bareproof:Site:Issuers:ExampleBank", text);
 
-        var trust = new StaticTrustSource(new TrustSnapshot([new TrustedIssuer(IssuerDescription.Parse(text), new HashSet<MdocClaim> { MdocClaim.AgeOver18 })], []));
+        var trust = new StaticTrustSource(new TrustSnapshot([new TrustedIssuer(IssuerDescription.Parse(text), new HashSet<MdocClaim> { MdocClaim.AgeOver18, BankFacts.LoyalCustomer.Claim })], []));
         var world = new World { Wallet = new TestWallet(Handler(apps), trust) };
         foreach (var (host, app) in apps) world._apps[host] = app;
         return world;
@@ -41,11 +41,11 @@ internal sealed class World : IAsyncDisposable
     public HttpClient Browser(string address) => new(Handler(_apps)) { BaseAddress = new Uri(address) };
 
     /// <summary>What the user sees after signing in to the bank and pressing the button. No link if the bank cannot say yes.</summary>
-    public async Task<(string? Link, string Code)> OfferAsync(string user)
+    public async Task<(string? Link, string Code)> OfferAsync(string user, string fact = "age_over_18")
     {
         using var browser = Browser("https://id.example");
         using var signIn = await browser.GetAsync($"/sign-in/{user}");
-        using var reply = await browser.PostAsync("/offer", null);
+        using var reply = await browser.PostAsync($"/offer/{fact}", null);
         var page = await reply.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
         var link = Regex.Match(page, "href=\"([^\"]*)\"");
         return (link.Success ? WebUtility.HtmlDecode(link.Groups[1].Value) : null, Regex.Match(page, "<strong>([0-9]*)<").Groups[1].Value);

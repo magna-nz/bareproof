@@ -15,24 +15,43 @@
 <a class="skip" href="#summary">Skip to content</a>
 <header class="topbar">
 <img src="mark.svg" alt="">
-<span class="title">Bareproof</span>
+<a class="title" href="index.html">Bareproof</a>
 <span class="sub">Documentation</span>
 <span class="spacer"></span>
-<a class="toplink" href="index.html">Guide</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
 </header>
 <div class="layout">
-<nav class="sidebar" aria-label="Sections">
-<div class="nav-group"><p class="nav-label">The science</p><ul><li><a href="#summary">Overview</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#credential">Credential format</a></li><li><a href="#proving">Presentation protocol</a></li><li><a href="#unlinkable">Unlinkability</a></li><li><a href="#zero-knowledge">Zero-knowledge comparison</a></li><li><a href="#collecting">Issuance</a></li><li><a href="#encryption">Answer encryption</a></li><li><a href="#logic">Rule evaluation</a></li><li><a href="#assumptions">Security assumptions</a></li><li><a href="#reading">References</a></li></ul></div>
-<div class="nav-group"><p class="nav-label">Using it</p><ul><li><a href="index.html">The guide</a></li><li><a href="index.html#rule-examples">Rule examples</a></li></ul></div>
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html" aria-current="page">The science</a><ul class="sub-nav"><li><a href="#summary">Overview</a></li><li><a href="#signatures">Signatures</a></li><li><a href="#credential">Credential format</a></li><li><a href="#proving">Presentation protocol</a></li><li><a href="#unlinkable">Unlinkability</a></li><li><a href="#zero-knowledge">Zero-knowledge comparison</a></li><li><a href="#collecting">Issuance</a></li><li><a href="#encryption">Answer encryption</a></li><li><a href="#logic">Rule evaluation</a></li><li><a href="#assumptions">Security assumptions</a></li><li><a href="#reading">References</a></li></ul></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
 </nav>
-<div class="main">
+<main class="main">
 <section class="section" id="summary">
 <div class="row">
 <div class="prose">
 <div class="eyebrow">The science</div>
-<h2>Technical foundations <a class="anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<h1>Technical foundations <a class="anchor" href="#summary" aria-label="Link to this section">#</a></h1>
 <p class="lede">This page describes the cryptography behind Bareproof, the properties it provides and the assumptions it relies on.</p>
 <figure><img src="proof-chain.svg" alt="The website already trusts the issuer's key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this website's request." style="width:100%"></figure>
 <p>A Bareproof proof consists of two digital signatures:</p>
@@ -256,7 +275,7 @@ Zero-knowledge
 <h2>Security assumptions <a class="anchor" href="#assumptions" aria-label="Link to this section">#</a></h2>
 <p class="lede">The properties on this page hold only while these assumptions do.</p>
 <div class="table-wrap"><table><thead><tr><th>Assumption</th><th>Consequence if it fails</th></tr></thead><tbody><tr><td>ML-DSA-65 signatures cannot be forged</td><td>Proofs can be forged. The algorithm must be replaced and all credentials reissued</td></tr><tr><td>SHA-256 collisions cannot be found</td><td>An issuer's signature could apply to a different item</td></tr><tr><td>Random numbers are unpredictable</td><td>Keys could be guessed, or visits linked</td></tr><tr><td>Issuer records are accurate and issuer keys are secure</td><td>False facts are signed and accepted until websites stop trusting the issuer</td></tr><tr><td>Shared storage keeps its record of used values</td><td>A proof could be accepted more than once</td></tr><tr><td>Wallets follow the protocol</td><td>Visits could be linked. Issuers cannot currently verify which wallet is in use</td></tr><tr><td>The holder is the person using the device</td><td>The proof describes the holder, not the person present</td></tr><tr><td>The implementation is correct</td><td>Any property could fail. An independent review is needed before production use</td></tr></tbody></table></div>
-<p>See also the <a href="index.html#limits">known limits</a>.</p>
+<p>See also the <a href="security.html#limits">known limits</a>.</p>
 </div>
 <div class="rail"></div>
 </div>
@@ -284,10 +303,11 @@ Zero-knowledge
 <div class="rail"></div>
 </div>
 </section>
+<nav class="pager" aria-label="Previous and next page"><a href="production.html"><span>Previous</span>Keys and storage</a><a class="next" href="security.html"><span>Next</span>Security and limits</a></nav>
 <footer class="site-foot">
 <p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
-</div>
+</main>
 </div>
 <script src="site.js"></script>
 </body>

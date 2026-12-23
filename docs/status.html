@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status - Bareproof</title>
+<meta name="description" content="What works today.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#status">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html" aria-current="page">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="status">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Project</div>
+<h1>Status <a class="anchor" href="#status" aria-label="Link to this section">#</a></h1>
+<p class="lede">What works today.</p>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>State</th></tr></thead><tbody><tr><td>Credential format, signatures, certificates</td><td>Done</td></tr><tr><td>Same bytes as Multipaz, in both directions</td><td>Done</td></tr><tr><td>Custom rules</td><td>Done</td></tr><tr><td>Keys, trust lists, encrypted answers</td><td>Done</td></tr><tr><td>Issuer library</td><td>Done</td></tr><tr><td>Website library</td><td>Done</td></tr><tr><td>Redis and Valkey storage</td><td>Done</td></tr><tr><td>ASP.NET Core hosting</td><td>Done</td></tr><tr><td>Test wallet library</td><td>Done</td></tr><tr><td>NuGet packages</td><td>Built, not published</td></tr><tr><td>Signing inside AWS KMS</td><td>Done, not yet tried on a real AWS account</td></tr><tr><td>Check for approved wallets</td><td>Planned</td></tr><tr><td>Security review by outside experts</td><td>Planned</td></tr><tr><td>Android and iPhone tests</td><td>Planned</td></tr></tbody></table></div><p>The repository has the detail: <a href="https://github.com/magna-nz/bareproof/blob/main/STATUS.md">STATUS.md</a> for progress and <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> for the full specification.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="wallets.html"><span>Previous</span>Wallets</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

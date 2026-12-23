@@ -1,6 +1,6 @@
 """Fails if the docs site has a broken local link, a missing file, a repeated id or unbalanced HTML.
 
-Also fails if an example with data-source is not in that file, spaces aside. A line "// ..." marks something left out."""
+Also fails if the pages have different menus, or if an example with data-source is not in that file, spaces aside. A line "// ..." marks something left out."""
 import pathlib
 import re
 import sys
@@ -50,6 +50,13 @@ def squeeze(text):
 root = pathlib.Path(sys.argv[1])
 pages = {path.resolve(): Page(path) for path in root.rglob("*.html")}
 errors = [] if pages else ["no pages found"]
+menus = {}
+for path in pages:
+    menu = re.search(r'<nav class="sidebar".*?</nav>', path.read_text(encoding="utf-8"), re.S)
+    menu = re.sub(r' aria-current="page"|<ul class="sub-nav">.*?</ul>', "", menu[0]) if menu else ""
+    menus.setdefault(menu, []).append(path.name)
+if len(menus) > 1:
+    errors.append("the pages have different menus: " + " / ".join(", ".join(names) for names in menus.values()))
 for path, page in pages.items():
     errors += [f"{path.name}: {error}" for error in page.errors]
     for source, text in page.examples:

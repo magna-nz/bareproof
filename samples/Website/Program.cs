@@ -11,6 +11,9 @@ WineShop.Build(args).Run();
 
 public static class WineShop
 {
+    // The bank's own fact. The bank tells you its document type and name, which ends with the version.
+    private static readonly MdocClaim LoyalCustomer = new("example.bank.facts.1", "example.bank.facts.1", "loyal_customer_v1");
+
     public static WebApplication Build(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -19,7 +22,7 @@ public static class WineShop
         // Always set Bareproof:Site:Issuers:ExampleBank. In production, also set Bareproof:Site:Key and Certificate. See "Keys and storage" in the docs.
         builder.Services.AddBareproofVerifier(builder.Configuration["Address"]!, site =>
         {
-            site.Trust("ExampleBank", MdocClaim.AgeOver18);
+            site.Trust("ExampleBank", MdocClaim.AgeOver18, LoyalCustomer);
             if (isDevelopment) site.UseDevelopmentDefaults();
         });
         if (!isDevelopment)
@@ -56,14 +59,19 @@ public static class WineShop
         app.MapGet("/", () => Page("""
             <p>You must be over 18 to see our wine.</p>
             <form method="post" action="/age-check"><button>Prove I'm over 18</button></form>
+            <form method="post" action="/discount"><button>Get the loyal customer discount</button></form>
             """));
 
         app.MapBareproofCheck("/age-check", MdocClaim.AgeOver18, (http, result) => result.IsValid
             ? Results.SignIn(new ClaimsPrincipal(new ClaimsIdentity([new Claim("over_18", "yes")], "Bareproof")), new() { RedirectUri = "/wine" })
             : Results.Redirect("/sorry")).RequireRateLimiting("visitors");
 
+        app.MapBareproofCheck("/discount", LoyalCustomer, (http, result) => result.IsValid
+            ? Page("<p>Your discount code is EXAMPLE10.</p>")
+            : Results.Redirect("/sorry")).RequireRateLimiting("visitors");
+
         app.MapGet("/wine", () => Page("<p>Welcome to the wine section.</p>")).RequireAuthorization("adults");
-        app.MapGet("/sorry", () => Page("<p>We couldn't check your age. <a href=\"/\">Try again</a></p>"));
+        app.MapGet("/sorry", () => Page("<p>We couldn't check that. <a href=\"/\">Try again</a></p>"));
         return app;
     }
 

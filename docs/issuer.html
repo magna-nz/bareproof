@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issue credentials - Bareproof</title>
+<meta name="description" content="Issue credentials to your users.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#issuer">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html" aria-current="page">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="issuer">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h1>Issue credentials <a class="anchor" href="#issuer" aria-label="Link to this section">#</a></h1>
+<p class="lede">For organisations that already know their users.</p>
+<p>You supply the facts you offer, a class that looks up a user, storage, and keys in your <a href="production.html#production">settings</a>. The library handles the wallet protocol.</p>
+<h3>Your user records</h3>
+<p>Write one class that looks up a user and returns what your rules need. It is made fresh for each question, so it can take your database context in its constructor. Return null for someone who has left. Leave out anything you don't know.</p>
+<p>What it returns stays on your server. Values can be text, whole numbers, true or false, and dates.</p>
+<h3>The addresses wallets use</h3>
+<p><code>Bareproof.Issuer.AspNetCore</code> adds the addresses wallets call, size limits, logs and a health check. They must be at the root of your issuer address, over HTTPS. Without ASP.NET Core, call <code>OpenIdIssuer</code> directly.</p>
+<p>Websites that trust you need your public details. Give them the text below, and new text whenever you change your key.</p>
+<p>Create an offer only for the person who is signed in. The result is empty if the fact isn't true of them.</p>
+<p>The 8-digit code stops somebody who photographs the QR code from using it. Show it separately from the link.</p>
+<h3>Refills and stopping access</h3>
+<p>Wallets collect new batches without the user signing in again. Your user records are read before every batch, so when a user leaves or a rule stops being true, refills stop. <code>StopUserAsync</code> stops them at once. Change your own user records first, so they can't start again with a new offer.</p>
+<p>Each user can collect 10 batches of a fact a day. <code>MaxBatchesPerDay</code> changes that.</p>
+<h3>When something goes wrong</h3>
+<p>Callers get only a standard error code. Your logs get the reason, without codes, tokens or user data. If your storage, secrets or user records are down, nothing is issued and the wallet can try again.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">builder.Services
+    .AddSingleton&lt;ITransactionStore&gt;(store);
+builder.Services.AddBareproofIssuer&lt;UserRecords&gt;(
+    &quot;https://id.example&quot;, issuer =&gt;
+{
+    issuer.Facts.Add(Fact.AgeAtLeast(18));
+    issuer.Facts.Add(localAdult);
+});
+
+var app = builder.Build();
+app.MapBareproofIssuer()
+    .RequireRateLimiting(&quot;wallets&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">UserRecords.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/UserRecords.cs">public sealed class UserRecords : IAttributeSource
+{
+    // ...
+    public Task&lt;UserAttributes?&gt; GetAsync(
+        string userId, CancellationToken ct = default)
+    {
+        // Null means no credentials, and no more refills.
+        if (!Customers.TryGetValue(
+                userId, out var customer)
+            || customer.IsClosed)
+            return Task.FromResult&lt;UserAttributes?&gt;(null);
+
+        // Leave out what you don&#x27;t know.
+        // A missing value is never a yes.
+        return Task.FromResult&lt;UserAttributes?&gt;(
+            new UserAttributes()
+                .Set(&quot;birth_date&quot;, customer.BirthDate)
+                .Set(&quot;joined&quot;, customer.Joined)
+                .Set(&quot;is_active&quot;, customer.IsActive));
+    }
+}</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// issuer is an injected OpenIdIssuer
+var offer = await issuer.CreateOfferAsync(
+    userId, &quot;age_over_18&quot;);
+
+if (offer is null)
+{
+    // Not true of this user, or not known.
+}
+// Show offer.Link as a QR code or button,
+// and offer.TransactionCode as text.</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your text, for websites</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var text = (await issuer
+    .GetDescriptionAsync()).ToText();</code></pre></div></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="website.html"><span>Previous</span>Check proofs</a><a class="next" href="production.html"><span>Next</span>Keys and storage</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

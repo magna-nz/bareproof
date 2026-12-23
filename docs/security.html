@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security and limits - Bareproof</title>
+<meta name="description" content="What Bareproof checks, and what the design cannot do.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#security">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html" aria-current="page">Security and limits</a><ul class="sub-nav"><li><a href="#security">Security</a></li><li><a href="#limits">Limits</a></li></ul></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="security">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Reference</div>
+<h1>Security <a class="anchor" href="#security" aria-label="Link to this section">#</a></h1>
+<p class="lede">What is checked, and with which algorithms.</p>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Choice</th></tr></thead><tbody><tr><td>Signatures</td><td>ML-DSA-65 (FIPS 204), designed to resist quantum computers</td></tr><tr><td>Hashes</td><td>SHA-256</td></tr><tr><td>Encrypted answers</td><td>ECDH on P-256 with AES-256-GCM, inside HTTPS</td></tr><tr><td>P-256 signatures</td><td>Never accepted</td></tr></tbody></table></div><p>P-256 appears once, as an extra layer around the answer. The wallet standards have no post-quantum option there yet. If P-256 were broken, answers would still have HTTPS around them, and nobody could forge a proof.</p>
+<h3>Relationship to zero-knowledge proofs</h3>
+<p>Bareproof does not use zero-knowledge proofs. It uses one-time credentials, which are simpler and work with standard wallets. The trade-off is that <strong>an issuer and a website working together can match a proof to a person</strong>. See the <a href="science.html#zero-knowledge">full comparison</a>.</p>
+<h3>Report a problem</h3>
+<p><a href="https://github.com/magna-nz/bareproof/security/advisories/new">Open a private report</a> on GitHub. Only the maintainers can see it. Please don't use a public issue.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="limits">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Reference</div>
+<h2>Limits <a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<p class="lede">What the design can't do, and what helps.</p>
+<div class="table-wrap"><table><thead><tr><th>Limit</th><th>What helps</th></tr></thead><tbody><tr><td>An issuer and a website together can identify a user</td><td>Only zero-knowledge proofs fix this. The issuer library never stores the values that would make it possible</td></tr><tr><td>Someone can lend their phone, or answer for a friend</td><td>Wallets can ask for a fingerprint or face first</td></tr><tr><td>A QR code proof can be relayed</td><td>Use the same-device flow for anything important</td></tr><tr><td>Any wallet can collect credentials, even one that breaks the rules</td><td>Not solved yet. A check for approved wallets is planned</td></tr><tr><td>An issued credential can't be recalled</td><td>Credentials last two to three weeks by default, and refills stop at once</td></tr><tr><td>IP addresses, cookies and accounts still identify people</td><td>Outside what this library controls</td></tr></tbody></table></div>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="science.html"><span>Previous</span>The science</a><a class="next" href="wallets.html"><span>Next</span>Wallets</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>
