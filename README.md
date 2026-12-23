@@ -12,7 +12,7 @@
     <a href="https://magna-nz.github.io/bareproof/standards.html"><img src="https://img.shields.io/badge/standards-ISO%20mdoc%20%C2%B7%20OpenID4VCI%20%C2%B7%20OpenID4VP-1F7A6D" alt="Standards: ISO mdoc, OpenID4VCI and OpenID4VP" /></a>
     <a href="https://magna-nz.github.io/bareproof/science.html#signatures"><img src="https://img.shields.io/badge/signatures-ML--DSA--65-3E5470" alt="Signatures: ML-DSA-65" /></a>
   </p>
-  <p><a href="https://magna-nz.github.io/bareproof/">Documentation</a></p>
+  <p><a href="https://magna-nz.github.io/bareproof/">Documentation</a> · <a href="https://magna-nz.github.io/bareproof/specification.html">Specification</a></p>
 </div>
 
 <br />
@@ -24,12 +24,18 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 ## How it works
 
 <div align="center">
-  <img src="docs/protocol-diagram.svg" alt="Issuing: the issuer sends an offer link with a one-time code. The wallet swaps the code for an access token that is tied to its key, makes a new key pair for each credential, and sends the public keys. The issuer checks the rule, signs each credential with ML-DSA-65 and returns them. Presenting: the verifier sends a signed request with a random nonce. The wallet asks its owner, signs the request with a one-time key, deletes that key and sends an encrypted answer. The verifier checks both signatures." width="860" />
+  <img src="docs/overview-diagram.svg" alt="The issuer signs a batch of credentials and gives them to the wallet. The verifier sends a signed request. The wallet answers with a signed yes. The issuer is never told where a proof is used." width="820" />
 </div>
 
 1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI.
 2. A **verifier**, such as a website or a mobile app, asks a yes/no question over OpenID4VP.
 3. The client, called the **wallet**, asks its owner, then sends a signed "yes" straight to the verifier.
+
+## Specification
+
+Issuers, wallets and verifiers must all follow the [Bareproof Protocol Specification](https://magna-nz.github.io/bareproof/specification.html), so that they work together and keep people private. It can be implemented in any language. These .NET libraries are one implementation.
+
+It is a draft, not a recognised standard. Each role has its own requirements: [issuers](https://magna-nz.github.io/bareproof/specification.html#issuer-requirements), [wallets](https://magna-nz.github.io/bareproof/specification.html#wallet-requirements) and [verifiers](https://magna-nz.github.io/bareproof/specification.html#verifier-requirements).
 
 ## How it is secure
 
@@ -68,6 +74,8 @@ For an app that asks for a fact and checks the answer.
 
 ## Issuer
 
+An issuer must meet the [issuer requirements](https://magna-nz.github.io/bareproof/specification.html#issuer-requirements). The library handles the messages, dates and signatures.
+
 Set it up:
 
 ```csharp
@@ -104,6 +112,8 @@ app.MapPost("/offer", async (ClaimsPrincipal user, OpenIdIssuer issuer) =>
 The link holds a one-time code, not the credentials. The client opens it, swaps the code for a token, and sends a new public key for each credential. The library checks the rule again, signs the credentials, and returns them in the reply over HTTPS. [Full steps](https://magna-nz.github.io/bareproof/add-to-apps.html#issuer-app)
 
 ## Verifier
+
+A verifier must meet the [verifier requirements](https://magna-nz.github.io/bareproof/specification.html#verifier-requirements). The library makes the checks.
 
 Set it up, and add a check:
 
@@ -142,6 +152,8 @@ It opens the wallet on the same device, and brings the visitor back afterwards. 
 
 ## Add a rule
 
+A rule must follow the [naming and versioning requirements](https://magna-nz.github.io/bareproof/specification.html#facts).
+
 ```csharp
 var loyalCustomer = Fact.Define("loyal_customer", version: 1, docType: "example.bank.facts.1", name: "Loyal customer",
     Rule.All(
@@ -155,4 +167,4 @@ The issuer checks this rule against its own records. The verifier learns only th
 
 ## More
 
-[Contributing](CONTRIBUTING.md) · [Specification](SPEC.md) · [Status](STATUS.md) · [Report a security problem](SECURITY.md) · [MIT licence](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Specification](https://magna-nz.github.io/bareproof/specification.html) · [.NET design](SPEC.md) · [Status](STATUS.md) · [Report a security problem](SECURITY.md) · [MIT licence](LICENSE)

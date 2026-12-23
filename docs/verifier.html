@@ -18,13 +18,14 @@
 <a class="title" href="index.html">Bareproof</a>
 <span class="sub">Documentation</span>
 <span class="spacer"></span>
-<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="specification.html">Specification</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
 </header>
 <div class="layout">
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="specification.html">Specification</a></li>
 <li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
@@ -55,6 +56,7 @@
 <h1>Verifier <a class="anchor" href="#verifier" aria-label="Link to this section">#</a></h1>
 <p class="lede">For any service that needs a yes or no about a person.</p>
 <p>A verifier can be a website, the server behind a mobile app, or another online service. The library runs on your server. <code>MapBareproofCheck</code> is made for websites, because it ties each check to the visitor's browser. For a mobile app, call <code>OpenIdVerifier</code> from its server, and tie each check to the app's own session. We have a sample for a website, but not yet for a mobile app.</p>
+<div class="note"><p><strong>Verifiers must follow the specification.</strong> See the <a href="specification.html#verifier-requirements">verifier requirements</a>. The library makes the checks. You must get each issuer's text safely, choose which facts to trust it for, and not log or keep proofs.</p></div>
 <p>To set up a website, name your site, name who you trust and for which facts, and add a check. The library talks to the wallet, brings the visitor back to your site, and calls your code with the answer.</p>
 <p>Keys and trusted issuers come from your <a href="production.html#production">settings</a>. The issuer gives you its text. Get it in a way you trust, because it decides whose proofs you accept, and get it again when the issuer changes its key. For many issuers, register an <code>ITrustSource</code> such as a signed trust list.</p>
 <p>A site can have several checks. Each accepts only a proof of its own fact, from the browser that started it, once. In your handler, save the decision in your own session.</p>
@@ -137,7 +139,7 @@ Assert.Equal(&quot;/wine&quot;,
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="issuer.html"><span>Previous</span>Issuer</a><a class="next" href="production.html"><span>Next</span>Keys and storage</a></nav>
 <footer class="site-foot">
-<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
 </main>
 </div>

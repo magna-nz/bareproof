@@ -18,13 +18,14 @@
 <a class="title" href="index.html">Bareproof</a>
 <span class="sub">Documentation</span>
 <span class="spacer"></span>
-<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="specification.html">Specification</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
 </header>
 <div class="layout">
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="specification.html">Specification</a></li>
 <li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
@@ -54,6 +55,7 @@
 <div class="eyebrow">Reference</div>
 <h1>Wallets <a class="anchor" href="#wallets" aria-label="Link to this section">#</a></h1>
 <p class="lede">Bareproof is not an app. It works with wallets that follow the same standards.</p>
+<div class="note"><p><strong>Wallets must follow the specification.</strong> See the <a href="specification.html#wallet-requirements">wallet requirements</a>. They must use each credential once, ask their owner before sharing, and never report where a credential was used.</p></div>
 <p>We test with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library for Android and iPhone from the OpenWallet Foundation.</p>
 <p><strong>If you build an app on Multipaz:</strong> version 0.103.0 presents an old credential again once it runs out, which lets sites link visits. Collect more before that happens: Multipaz does it only when your app asks.</p><div class="table-wrap"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td>Multipaz reads our credentials and proofs</td><td>Works, on desktop Java</td></tr><tr><td>We read credentials and proofs from Multipaz</td><td>Works, on desktop Java</td></tr><tr><td>Collecting and proving over HTTPS</td><td>Works with our own servers, on desktop Java</td></tr><tr><td>Android and iPhone</td><td>Not tested yet</td></tr><tr><td>Apple Wallet and Google Wallet</td><td>Not supported. We know of no ML-DSA credential support in either</td></tr></tbody></table></div>
 </div>
@@ -63,7 +65,7 @@ gradle --no-daemon test</code></pre></div><p class="rail-note">Needs Java 21 and
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="security.html"><span>Previous</span>Security and limits</a><a class="next" href="status.html"><span>Next</span>Status</a></nav>
 <footer class="site-foot">
-<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
 </main>
 </div>

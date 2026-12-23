@@ -1,6 +1,8 @@
-# Bareproof specification
+# Bareproof .NET design
 
-Fixes what issuers, verifiers, wallets and our libraries must agree on. Sections 1 to 12 are the protocol. Section 13 lists the C# types. [The science](https://magna-nz.github.io/bareproof/science.html) explains why it is built this way. [STATUS.md](STATUS.md) says what is built and tested so far.
+How the .NET libraries implement the [Bareproof Protocol Specification](https://magna-nz.github.io/bareproof/specification.html). Anyone building their own issuer, wallet or verifier should read that instead. If the two disagree, that is a mistake: report it. Change both together.
+
+Sections 1 to 12 are the protocol, with details of these libraries. Section 13 lists the C# types. [The science](https://magna-nz.github.io/bareproof/science.html) explains why it is built this way. [STATUS.md](STATUS.md) says what is built and tested so far.
 
 While building: follow it exactly. If it is wrong or unclear, stop and report it.
 

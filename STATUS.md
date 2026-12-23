@@ -6,7 +6,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 
 | Piece | State | Evidence |
 |---|---|---|
-| Specification | Written | C# types compile, JSON examples parse |
+| [Protocol specification](https://magna-nz.github.io/bareproof/specification.html) | Draft 1 | Written from SPEC.md and the code. Nobody outside has reviewed or implemented it |
+| .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
 | Core: credentials, signatures, certificates, JSON | Done | 983 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |

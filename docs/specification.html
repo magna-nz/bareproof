@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bareproof Protocol Specification</title>
+<meta name="description" content="The specification that issuers, wallets and verifiers follow to exchange a single yes/no fact. It can be implemented in any language.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#specification">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="specification.html">Specification</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+<li><a href="specification.html" aria-current="page">Specification</a><ul class="sub-nav"><li><a href="#specification">Abstract</a></li><li><a href="#spec-introduction">1. Introduction</a></li><li><a href="#overview">2. Overview</a></li><li><a href="#common">3. Common requirements</a></li><li><a href="#facts">4. Facts</a></li><li><a href="#credential-format">5. Credential format</a></li><li><a href="#issuing">6. Issuing</a></li><li><a href="#presenting">7. Presenting</a></li><li><a href="#trust">8. Trust</a></li><li><a href="#requirements">9. Requirements by role</a></li><li><a href="#security-considerations">10. Security considerations</a></li><li><a href="#privacy">11. Privacy considerations</a></li><li><a href="#test-vectors">12. Testing an implementation</a></li><li><a href="#spec-references">13. References</a></li><li><a href="#rule-format">Appendix A. Rule format</a></li></ul></li>
+<li><a href="standards.html">Open standards</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="specification">
+<div class="row row-wide">
+<div class="prose">
+<div class="eyebrow">Specification</div>
+<h1>Bareproof Protocol Specification <a class="anchor" href="#specification" aria-label="Link to this section">#</a></h1>
+<p class="lede">What an issuer, a wallet and a verifier must do to work together.</p>
+<h2>Abstract</h2>
+<p>This document defines how an issuer, a wallet and a verifier exchange a single yes/no fact about a person, such as "over 18", without sharing anything else about them. It is a profile of OpenID for Verifiable Credential Issuance 1.0, OpenID for Verifiable Presentations 1.0 and ISO/IEC 18013-5. It selects options from those standards and adds rules that keep a person's visits unlinkable.</p>
+<p>It can be implemented in any programming language. The Bareproof .NET libraries are one implementation.</p>
+<div class="note"><p><strong>Status: draft 1, 23 December 2026.</strong> This is not a recognised standard. It has not been reviewed by an outside expert and may change without notice. Comments are welcome as <a href="https://github.com/magna-nz/bareproof/issues">GitHub issues</a>. Report security problems <a href="https://github.com/magna-nz/bareproof/security/advisories/new">privately</a>.</p></div>
+</div>
+</div>
+</section>
+<section class="section" id="spec-introduction">
+<div class="row row-wide">
+<div class="prose">
+<h2>1. Introduction <a class="anchor" href="#spec-introduction" aria-label="Link to this section">#</a></h2>
+<h3 id="s1-1">1.1 Who must follow it <a class="anchor" href="#s1-1" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>What it does</th><th>Requirements</th></tr></thead><tbody>
+<tr><td>Issuer</td><td>Knows the person, decides whether a fact is true, and signs it</td><td><a href="#issuer-requirements">Section 9.1</a></td></tr>
+<tr><td>Wallet</td><td>Holds credentials for the person, asks before sharing, and signs each answer</td><td><a href="#wallet-requirements">Section 9.2</a></td></tr>
+<tr><td>Verifier</td><td>Asks for a fact and checks the answer</td><td><a href="#verifier-requirements">Section 9.3</a></td></tr>
+</tbody></table></div>
+<p>An implementation conforms to this specification in a role if it meets every requirement for that role. One product may have several roles.</p>
+<h3 id="s1-2">1.2 Requirement words <a class="anchor" href="#s1-2" aria-label="Link to this section">#</a></h3>
+<p>The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted as described in <a href="https://www.rfc-editor.org/info/bcp14">BCP 14</a>, when they appear in capitals. Examples are not normative.</p>
+<p>Where this document is silent, the standard it profiles applies. Where they differ, this document applies.</p>
+<h3 id="s1-3">1.3 Terms <a class="anchor" href="#s1-3" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Fact</td><td>A yes/no statement about a person, identified by a document type and an element name</td></tr>
+<tr><td>Credential</td><td>An mdoc, signed by an issuer, that states one fact and holds one device key</td></tr>
+<tr><td>Device key</td><td>An ML-DSA-65 key pair that the wallet makes for one credential</td></tr>
+<tr><td>Proof</td><td>A credential together with a signature made by its device key over one request</td></tr>
+<tr><td>Rule</td><td>The condition an issuer evaluates to decide a fact</td></tr>
+<tr><td>Issuer description</td><td>The public information a wallet or verifier needs to trust an issuer</td></tr>
+</tbody></table></div>
+<h3 id="s1-4">1.4 Out of scope <a class="anchor" href="#s1-4" aria-label="Link to this section">#</a></h3>
+<p>How an issuer checks a person's identity, who may act as an issuer, presentation in person, revocation, wallet attestation, and other credential formats.</p>
+</div>
+</div>
+</section>
+<section class="section" id="overview">
+<div class="row row-wide">
+<div class="prose">
+<h2>2. Overview <a class="anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<figure><img src="overview-diagram.svg" alt="The issuer signs a batch of credentials and gives them to the wallet. The verifier sends a signed request. The wallet answers with a signed yes. The issuer is never told where a proof is used." style="width:100%;max-width:760px"></figure>
+<p>A person collects a batch of credentials for one fact. Later, each proof uses up one of them. The issuer takes no part in presentation. This diagram shows every step:</p>
+<figure><img src="protocol-diagram.svg" alt="Issuing: the issuer sends an offer link with a one-time code. The wallet swaps the code for an access token that is tied to its key, makes a new key pair for each credential, and sends the public keys. The issuer checks the rule, signs each credential with ML-DSA-65 and returns them. Presenting: the verifier sends a signed request with a random nonce. The wallet asks its owner, signs the request with a one-time key, deletes that key and sends an encrypted answer. The verifier checks both signatures." style="width:100%;max-width:860px"></figure>
+</div>
+</div>
+</section>
+<section class="section" id="common">
+<div class="row row-wide">
+<div class="prose">
+<h2>3. Common requirements <a class="anchor" href="#common" aria-label="Link to this section">#</a></h2>
+<h3 id="s3-1">3.1 Algorithms <a class="anchor" href="#s3-1" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Use</th><th>Algorithm</th></tr></thead><tbody>
+<tr><td>Every signature</td><td>ML-DSA-65 (<a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>) with an empty context. JOSE name <code>ML-DSA-65</code>, COSE identifier <code>-49</code>, X.509 identifier <code>2.16.840.1.101.3.4.3.18</code> with no parameters</td></tr>
+<tr><td>Hashing</td><td>SHA-256</td></tr>
+<tr><td>Encrypted answers</td><td>ECDH-ES on P-256 with A256GCM (<a href="https://www.rfc-editor.org/rfc/rfc7518">RFC 7518</a>)</td></tr>
+</tbody></table></div>
+<p>Implementations MUST NOT accept any other signature algorithm. Section 10.3 explains why P-256 is allowed for encryption.</p>
+<h3 id="s3-2">3.2 Encoding <a class="anchor" href="#s3-2" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>Every address MUST use HTTPS. Clients MUST NOT follow redirects.</li>
+<li>Binary values are base64url with no padding, unless this document says base64. Readers MUST reject padding and other characters in base64url.</li>
+<li>JSON MUST be UTF-8. Readers MUST reject repeated names, trailing content and nesting deeper than 16. Readers MUST ignore JSON fields they do not know.</li>
+<li>Random values MUST have at least 16 bytes from a secure generator, and 32 bytes where stated.</li>
+</ul>
+<h3 id="s3-3">3.3 Signed JSON <a class="anchor" href="#s3-3" aria-label="Link to this section">#</a></h3>
+<p>Signed messages are compact JWS values. Readers MUST check that <code>alg</code> is <code>ML-DSA-65</code> and that <code>typ</code> is exactly the value given for that message, and MUST reject a <code>crit</code> header.</p>
+<p>A public key is written as a JWK (<a href="https://www.rfc-editor.org/rfc/rfc9964">RFC 9964</a>). Readers MUST reject one that has a <code>priv</code> field.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">JWK</span><span class="cb-lang">json</span></div><pre><code class="language-json">{ &quot;kty&quot;: &quot;AKP&quot;, &quot;alg&quot;: &quot;ML-DSA-65&quot;, &quot;pub&quot;: &quot;...&quot; }</code></pre></div>
+<p>Its thumbprint is the SHA-256 hash of <code>{"alg":"ML-DSA-65","kty":"AKP","pub":"..."}</code>, with no spaces and in that order.</p>
+<h3 id="s3-4">3.4 Certificates <a class="anchor" href="#s3-4" aria-label="Link to this section">#</a></h3>
+<p>Each issuer key and verifier key has one self-signed X.509 version 3 certificate, sent on its own.</p>
+<ul>
+<li>The key and signature algorithm MUST be ML-DSA-65, and the certificate MUST be signed by its own key.</li>
+<li>Key Usage MUST be <code>digitalSignature</code> only. Basic Constraints MUST be present and state that it is not a CA.</li>
+<li>A verifier's certificate MUST have exactly one Subject Alternative Name, a <code>dNSName</code> holding its host.</li>
+<li>Certificate chains MUST NOT be used.</li>
+</ul>
+<p>Trust in an issuer comes from comparing the <strong>exact bytes</strong> of its certificate with a trusted issuer description (section 8). Names in a certificate MUST NOT be relied on.</p>
+<h3 id="s3-5">3.5 Weekly dates <a class="anchor" href="#s3-5" aria-label="Link to this section">#</a></h3>
+<p>Everyone who collects in the same week receives the same dates, so dates do not identify a person. Weeks start on Monday at 00:00:00 UTC. With times in Unix seconds:</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Dates</span><span class="cb-lang">text</span></div><pre><code class="language-text">weekStart(t) = floor((t - 345600) / 604800) * 604800 + 345600
+
+signed     = weekStart(now)
+validFrom  = weekStart(now)
+validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800</code></pre></div>
+<p><code>lifetimeWeeks</code> is a whole number from 1 to 12. An issuer MUST publish it and MUST use the same value for everyone. For example, with a value of 2, a credential issued at any time in the week of 21 December 2026 is valid from <code>2026-12-21T00:00:00Z</code> until <code>2027-01-11T00:00:00Z</code>.</p>
+</div>
+</div>
+</section>
+<section class="section" id="facts">
+<div class="row row-wide">
+<div class="prose">
+<h2>4. Facts <a class="anchor" href="#facts" aria-label="Link to this section">#</a></h2>
+<h3 id="s4-1">4.1 Names <a class="anchor" href="#s4-1" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>Requirement</th></tr></thead><tbody>
+<tr><td>Document type</td><td>3 to 100 characters: at least two parts separated by dots, each of <code>a-z</code>, <code>0-9</code> and inner hyphens, starting with a letter. An example is <code>example.bank.facts.1</code>. It SHOULD start with a domain name that its owner controls, reversed</td></tr>
+<tr><td>Namespace</td><td>MUST be the same as the document type</td></tr>
+<tr><td>Element name</td><td><code>&lt;id&gt;_v&lt;version&gt;</code>, such as <code>loyal_customer_v1</code>. The id is 1 to 40 characters of <code>a-z</code>, <code>0-9</code> and <code>_</code>, starting with a letter. The version is 1 to 9999</td></tr>
+<tr><td>Value</td><td>MUST be <code>true</code>. An issuer MUST NOT issue a credential for a fact that is false or not known</td></tr>
+</tbody></table></div>
+<h3 id="s4-2">4.2 Age facts <a class="anchor" href="#s4-2" aria-label="Link to this section">#</a></h3>
+<p>Age facts use the names from the <a href="https://github.com/eu-digital-identity-wallet/av-doc-technical-specification">EU age verification profile</a>: document type and namespace <code>eu.europa.ec.av.1</code>, and element names <code>age_over_NN</code> with two digits, such as <code>age_over_18</code>. These have no version. Other facts MUST NOT use a document type under <code>eu.europa.ec.av</code>.</p>
+<h3 id="s4-3">4.3 Meaning <a class="anchor" href="#s4-3" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>An issuer MUST publish the rule behind each fact, in the form given in <a href="#rule-format">Appendix A</a>.</li>
+<li>If a rule changes, its fact MUST get a new version.</li>
+<li>A rule MUST be true from the moment of issue until the credential expires, not only when it is issued.</li>
+<li>Missing or badly typed data MUST count as "not known". The negation of "not known" is also "not known".</li>
+<li>An age MUST count as reached only when that date has begun everywhere on Earth. A person born on 29 February reaches an age on 1 March in other years.</li>
+</ul>
+<h3 id="s4-4">4.4 Facts shared by several issuers <a class="anchor" href="#s4-4" aria-label="Link to this section">#</a></h3>
+<p>Issuers that want verifiers to treat their facts as the same MUST use the same document type, element name and rule. One party SHOULD own the document type and publish the rule. A verifier can confirm that two rules match by comparing the SHA-256 hash of their canonical form.</p>
+<h3 id="s4-5">4.5 How a fact was checked <a class="anchor" href="#s4-5" aria-label="Link to this section">#</a></h3>
+<p>A signature shows who stated a fact, not how carefully they checked it. An issuer SHOULD publish how it established each fact, such as from a passport or from the person's own statement, so that verifiers can decide whether to trust it.</p>
+</div>
+</div>
+</section>
+<section class="section" id="credential-format">
+<div class="row row-wide">
+<div class="prose">
+<h2>5. Credential format <a class="anchor" href="#credential-format" aria-label="Link to this section">#</a></h2>
+<p>Credentials are mdocs from ISO/IEC 18013-5, restricted as follows. The notation is similar to CDDL. <code>24(x)</code> is CBOR tag 24 around a byte string that holds encoded <code>x</code>.</p>
+<h3 id="s5-1">5.1 Issued credential <a class="anchor" href="#s5-1" aria-label="Link to this section">#</a></h3>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">IssuerSigned</span><span class="cb-lang">text</span></div><pre><code class="language-text">IssuerSigned = {
+  &quot;nameSpaces&quot;: { namespace: [ 24(IssuerSignedItem) ] },
+  &quot;issuerAuth&quot;: COSE_Sign1
+}
+IssuerSignedItem = {
+  &quot;digestID&quot;: 0,
+  &quot;random&quot;: 32 random bytes,
+  &quot;elementIdentifier&quot;: element name,
+  &quot;elementValue&quot;: true
+}
+COSE_Sign1 = [ protected, unprotected, payload, signature ]
+
+issuerAuth:  protected   { 1: -49 }
+             unprotected { 33: issuer certificate, DER }
+             payload     24(MSO)
+MSO = {
+  &quot;version&quot;: &quot;1.0&quot;,
+  &quot;digestAlgorithm&quot;: &quot;SHA-256&quot;,
+  &quot;docType&quot;: document type,
+  &quot;valueDigests&quot;: { namespace: { 0: SHA-256 of 24(IssuerSignedItem) } },
+  &quot;deviceKeyInfo&quot;: { &quot;deviceKey&quot;: { 1: 7, 3: -49, -1: public key } },
+  &quot;validityInfo&quot;: { &quot;signed&quot;: 0(date), &quot;validFrom&quot;: 0(date), &quot;validUntil&quot;: 0(date) }
+}</code></pre></div>
+<p>Dates are CBOR tag 0 text with no fractions of a second. The signature covers <code>["Signature1", protected, h'', payload]</code>. <code>random</code> MUST be new for every credential.</p>
+<h3 id="s5-2">5.2 Presented credential <a class="anchor" href="#s5-2" aria-label="Link to this section">#</a></h3>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">DeviceResponse</span><span class="cb-lang">text</span></div><pre><code class="language-text">DeviceResponse = { &quot;version&quot;: &quot;1.0&quot;, &quot;status&quot;: 0, &quot;documents&quot;: [ Document ] }
+Document = {
+  &quot;docType&quot;: document type,
+  &quot;issuerSigned&quot;: IssuerSigned,
+  &quot;deviceSigned&quot;: {
+    &quot;nameSpaces&quot;: 24({}),
+    &quot;deviceAuth&quot;: { &quot;deviceSignature&quot;: COSE_Sign1 }
+  }
+}
+deviceSignature:  protected { 1: -49 }, unprotected {}, payload null
+
+DeviceAuthentication =
+  [ &quot;DeviceAuthentication&quot;, SessionTranscript, document type, 24({}) ]
+SessionTranscript = [ null, null, [ &quot;OpenID4VPHandover&quot;, SHA-256(info) ] ]
+info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</code></pre></div>
+<p>The device signature covers <code>24(DeviceAuthentication)</code> as a detached payload. The thumbprint is the 32-byte JWK thumbprint of the key that encrypts the answer, or null if the answer is not encrypted.</p>
+<h3 id="s5-3">5.3 Reading a credential <a class="anchor" href="#s5-3" aria-label="Link to this section">#</a></h3>
+<p>Writers MUST use definite lengths and the shortest form of each integer. Readers MUST accept map keys in any order. Signatures and digests MUST be checked over the bytes received, not over a new encoding of them.</p>
+<p>Wallets and verifiers MUST reject a credential that:</p>
+<ul>
+<li>is larger than 64 KiB, or has nesting deeper than 16, repeated keys, invalid UTF-8 or bytes left over</li>
+<li>has any field, COSE header or key parameter that is not shown above, because it could carry a tracking value</li>
+<li>has more than one namespace, item or digest</li>
+<li>has a fixed value other than the one shown, or a value other than <code>true</code></li>
+<li>has dates that are not the start of a week, a <code>signed</code> date different from <code>validFrom</code>, or a life of more than 13 weeks</li>
+</ul>
+</div>
+</div>
+</section>
+<section class="section" id="issuing">
+<div class="row row-wide">
+<div class="prose">
+<h2>6. Issuing <a class="anchor" href="#issuing" aria-label="Link to this section">#</a></h2>
+<p>Issuing uses OpenID4VCI 1.0 with the pre-authorized code flow. The issuer identifier is an HTTPS address with no path, query or final slash.</p>
+<h3 id="s6-1">6.1 Offer <a class="anchor" href="#s6-1" aria-label="Link to this section">#</a></h3>
+<p>The issuer MUST create an offer only for a person who is signed in to it. The offer is a link:</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Link</span><span class="cb-lang">text</span></div><pre><code class="language-text">openid-credential-offer://?credential_offer=&lt;URL-encoded JSON&gt;</code></pre></div>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Offer</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;credential_issuer&quot;: &quot;https://id.example&quot;,
+  &quot;credential_configuration_ids&quot;: [&quot;age_over_18&quot;],
+  &quot;grants&quot;: {
+    &quot;urn:ietf:params:oauth:grant-type:pre-authorized_code&quot;: {
+      &quot;pre-authorized_code&quot;: &quot;...&quot;,
+      &quot;tx_code&quot;: { &quot;length&quot;: 8, &quot;input_mode&quot;: &quot;numeric&quot; }
+    }
+  }
+}</code></pre></div>
+<ul>
+<li>The code MUST work once, and MUST expire within 5 minutes.</li>
+<li>The issuer SHOULD require a transaction code, shown to the person separately from the link. It MUST stop working after 3 wrong attempts.</li>
+</ul>
+<h3 id="s6-2">6.2 Metadata <a class="anchor" href="#s6-2" aria-label="Link to this section">#</a></h3>
+<p>The issuer publishes two documents.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">/.well-known/openid-credential-issuer</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;credential_issuer&quot;: &quot;https://id.example&quot;,
+  &quot;credential_endpoint&quot;: &quot;https://id.example/credential&quot;,
+  &quot;nonce_endpoint&quot;: &quot;https://id.example/nonce&quot;,
+  &quot;batch_credential_issuance&quot;: { &quot;batch_size&quot;: 20 },
+  &quot;credential_configurations_supported&quot;: {
+    &quot;age_over_18&quot;: {
+      &quot;format&quot;: &quot;mso_mdoc&quot;,
+      &quot;doctype&quot;: &quot;eu.europa.ec.av.1&quot;,
+      &quot;cryptographic_binding_methods_supported&quot;: [&quot;cose_key&quot;],
+      &quot;credential_signing_alg_values_supported&quot;: [-49],
+      &quot;proof_types_supported&quot;: {
+        &quot;jwt&quot;: { &quot;proof_signing_alg_values_supported&quot;: [&quot;ML-DSA-65&quot;] }
+      },
+      &quot;bareproof_rule&quot;: &quot;{\&quot;rule\&quot;:\&quot;age_at_least\&quot;,\&quot;attribute\&quot;:\&quot;birth_date\&quot;,\&quot;years\&quot;:18}&quot;,
+      &quot;credential_metadata&quot;: {
+        &quot;display&quot;: [{ &quot;name&quot;: &quot;Over 18&quot; }],
+        &quot;claims&quot;: [{ &quot;path&quot;: [&quot;eu.europa.ec.av.1&quot;, &quot;age_over_18&quot;] }]
+      }
+    }
+  }
+}</code></pre></div>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">/.well-known/oauth-authorization-server</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;issuer&quot;: &quot;https://id.example&quot;,
+  &quot;token_endpoint&quot;: &quot;https://id.example/token&quot;,
+  &quot;grant_types_supported&quot;: [
+    &quot;urn:ietf:params:oauth:grant-type:pre-authorized_code&quot;,
+    &quot;refresh_token&quot;
+  ],
+  &quot;token_endpoint_auth_methods_supported&quot;: [&quot;none&quot;],
+  &quot;dpop_signing_alg_values_supported&quot;: [&quot;ML-DSA-65&quot;],
+  &quot;pre-authorized_grant_anonymous_access_supported&quot;: true
+}</code></pre></div>
+<p>Each configuration MUST have exactly one claim. <code>bareproof_rule</code> is the rule in its canonical form, as one text value. Every endpoint MUST be under the issuer identifier.</p>
+<h3 id="s6-3">6.3 Token <a class="anchor" href="#s6-3" aria-label="Link to this section">#</a></h3>
+<p>The wallet sends the code to the token endpoint as a form, with <code>tx_code</code> if the offer asks for one. Token and credential requests MUST carry a DPoP proof (<a href="https://www.rfc-editor.org/rfc/rfc9449">RFC 9449</a>) with <code>typ</code> <code>dpop+jwt</code>, signed by a key that the wallet uses for nothing else.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Token reply</span><span class="cb-lang">json</span></div><pre><code class="language-json">{ &quot;access_token&quot;: &quot;...&quot;, &quot;token_type&quot;: &quot;DPoP&quot;, &quot;expires_in&quot;: 600 }</code></pre></div>
+<p>The issuer MUST check the proof's signature, <code>htm</code>, <code>htu</code>, that <code>iat</code> is within 5 minutes, and that <code>jti</code> has not been used before with that key. The access token MUST work only with the same DPoP key, and for one batch.</p>
+<h3 id="s6-4">6.4 Nonce <a class="anchor" href="#s6-4" aria-label="Link to this section">#</a></h3>
+<p>The wallet sends an empty <code>POST</code> to the nonce endpoint and receives <code>c_nonce</code>. A nonce MUST expire within 5 minutes and MUST work for one successful request.</p>
+<h3 id="s6-5">6.5 Credentials <a class="anchor" href="#s6-5" aria-label="Link to this section">#</a></h3>
+<p>The wallet makes a new device key for every credential, and sends one key proof for each. It MUST store device keys so that other apps cannot read or copy them. The request has the headers <code>Authorization: DPoP &lt;access token&gt;</code> and <code>DPoP</code>.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Credential request</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;credential_configuration_id&quot;: &quot;age_over_18&quot;,
+  &quot;proofs&quot;: { &quot;jwt&quot;: [&quot;...&quot;, &quot;...&quot;] }
+}</code></pre></div>
+<p>If the token reply had <code>authorization_details</code>, the wallet sends <code>credential_identifier</code> from it instead. Each key proof has <code>typ</code> <code>openid4vci-proof+jwt</code>, its public key in <code>jwk</code>, and the claims <code>aud</code> (the issuer identifier), <code>iat</code> and <code>nonce</code>.</p>
+<p>The issuer MUST check that:</p>
+<ul>
+<li>there are between 1 and <code>batch_size</code> proofs, each signed by its own key</li>
+<li>every key is different, and none is the DPoP key</li>
+<li><code>aud</code> is correct, <code>iat</code> is within 5 minutes, and all proofs hold the same valid nonce</li>
+<li>the DPoP proof's <code>ath</code> matches the access token</li>
+<li>the rule is true for this person now, using current records</li>
+</ul>
+<p>If any check fails, the issuer MUST refuse the whole batch. The issuer MUST NOT store or log device keys, random values or credentials.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Credential reply</span><span class="cb-lang">json</span></div><pre><code class="language-json">{ &quot;credentials&quot;: [{ &quot;credential&quot;: &quot;&lt;base64url IssuerSigned&gt;&quot; }] }</code></pre></div>
+<p>Credentials MUST be in the same order as the proofs.</p>
+<p>Before it keeps them, the wallet MUST check that each one:</p>
+<ul>
+<li>follows section 5, states the fact it asked for, and holds the device key it sent in that position</li>
+<li>has a correct signature, made under the issuer's current certificate (section 8.2)</li>
+<li>has exactly the dates from section 3.5, worked out for now, 5 minutes ago or 5 minutes ahead</li>
+<li>has a random value that no other credential in the batch has</li>
+</ul>
+<p>If any check fails, the wallet MUST refuse the whole batch.</p>
+<h3 id="s6-6">6.6 Refills <a class="anchor" href="#s6-6" aria-label="Link to this section">#</a></h3>
+<p>An issuer MAY give the wallet a refresh token, to collect later batches without signing in again. It MUST work only with the DPoP key it was issued to. The issuer MUST evaluate the rule again on every use, and MUST delete the token if the rule is no longer true.</p>
+<h3 id="s6-7">6.7 Errors <a class="anchor" href="#s6-7" aria-label="Link to this section">#</a></h3>
+<p>An error reply is <code>{"error":"..."}</code> with status 400, unless another is shown. It MUST NOT explain further.</p>
+<div class="table-wrap"><table><thead><tr><th>Error</th><th>When</th></tr></thead><tbody>
+<tr><td><code>invalid_request</code></td><td>The token request is malformed, or <code>tx_code</code> is missing or not expected</td></tr>
+<tr><td><code>unsupported_grant_type</code></td><td>Any other grant type</td></tr>
+<tr><td><code>invalid_grant</code></td><td>The code, transaction code or refresh token is wrong, used or expired, or the fact is no longer true</td></tr>
+<tr><td><code>invalid_dpop_proof</code></td><td>The DPoP proof is refused. Status 401 at the credential endpoint</td></tr>
+<tr><td><code>invalid_token</code></td><td>The access token is unknown, used, expired or tied to another key. Status 401</td></tr>
+<tr><td><code>invalid_credential_request</code></td><td>The credential request is malformed</td></tr>
+<tr><td><code>unknown_credential_configuration</code>, <code>unknown_credential_identifier</code></td><td>The token is not for that credential</td></tr>
+<tr><td><code>invalid_proof</code></td><td>A key proof is refused, or has no nonce</td></tr>
+<tr><td><code>invalid_nonce</code></td><td>The nonce is wrong, used or expired. The wallet can get another and try again</td></tr>
+<tr><td><code>credential_request_denied</code></td><td>The fact is no longer true</td></tr>
+<tr><td><code>temporarily_unavailable</code></td><td>Status 503 for an outage, or 429 for too many requests</td></tr>
+</tbody></table></div>
+</div>
+</div>
+</section>
+<section class="section" id="presenting">
+<div class="row row-wide">
+<div class="prose">
+<h2>7. Presenting <a class="anchor" href="#presenting" aria-label="Link to this section">#</a></h2>
+<p>Presenting uses OpenID4VP 1.0 with a signed request and a direct reply.</p>
+<h3 id="s7-1">7.1 Request <a class="anchor" href="#s7-1" aria-label="Link to this section">#</a></h3>
+<p>The verifier gives the wallet a link, or shows it as a QR code:</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Link</span><span class="cb-lang">text</span></div><pre><code class="language-text">openid4vp://?client_id=x509_san_dns%3Ashop.example&amp;request_uri=&lt;URL-encoded address&gt;</code></pre></div>
+<p>The wallet gets the signed request from <code>request_uri</code>. Its <code>typ</code> is <code>oauth-authz-req+jwt</code>, and its <code>x5c</code> header holds the verifier's certificate.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Request</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;client_id&quot;: &quot;x509_san_dns:shop.example&quot;,
+  &quot;response_type&quot;: &quot;vp_token&quot;,
+  &quot;response_mode&quot;: &quot;direct_post.jwt&quot;,
+  &quot;response_uri&quot;: &quot;https://shop.example/bareproof/response&quot;,
+  &quot;aud&quot;: &quot;https://self-issued.me/v2&quot;,
+  &quot;nonce&quot;: &quot;...&quot;,
+  &quot;state&quot;: &quot;...&quot;,
+  &quot;iat&quot;: 1766300000,
+  &quot;exp&quot;: 1766300120,
+  &quot;dcql_query&quot;: {
+    &quot;credentials&quot;: [{
+      &quot;id&quot;: &quot;proof&quot;,
+      &quot;format&quot;: &quot;mso_mdoc&quot;,
+      &quot;meta&quot;: { &quot;doctype_value&quot;: &quot;eu.europa.ec.av.1&quot; },
+      &quot;claims&quot;: [{
+        &quot;path&quot;: [&quot;eu.europa.ec.av.1&quot;, &quot;age_over_18&quot;],
+        &quot;intent_to_retain&quot;: false
+      }]
+    }]
+  },
+  &quot;client_metadata&quot;: {
+    &quot;jwks&quot;: { &quot;keys&quot;: [{
+      &quot;kty&quot;: &quot;EC&quot;, &quot;crv&quot;: &quot;P-256&quot;, &quot;x&quot;: &quot;...&quot;, &quot;y&quot;: &quot;...&quot;,
+      &quot;use&quot;: &quot;enc&quot;, &quot;alg&quot;: &quot;ECDH-ES&quot;, &quot;kid&quot;: &quot;1&quot;
+    }] },
+    &quot;encrypted_response_enc_values_supported&quot;: [&quot;A256GCM&quot;],
+    &quot;vp_formats_supported&quot;: { &quot;mso_mdoc&quot;: {
+      &quot;issuerauth_alg_values&quot;: [-49],
+      &quot;deviceauth_alg_values&quot;: [-49]
+    } }
+  }
+}</code></pre></div>
+<ul>
+<li><code>nonce</code> and <code>state</code> MUST be separate, new random values for each request.</li>
+<li>A request SHOULD expire within 2 minutes.</li>
+<li>Each entry MUST ask for exactly one fact. A request MUST NOT ask for more than 8.</li>
+<li>A request for several facts MAY offer alternatives with one <code>credential_sets</code> entry.</li>
+</ul>
+<h3 id="s7-2">7.2 Checks by the wallet <a class="anchor" href="#s7-2" aria-label="Link to this section">#</a></h3>
+<p>Before it asks its owner, the wallet MUST check that:</p>
+<ul>
+<li>the request is signed by the key in its certificate, and has not expired</li>
+<li>the certificate is valid now, and follows section 3.4</li>
+<li><code>client_id</code> is the same in the link and the request, and names the certificate's host</li>
+<li><code>response_uri</code> uses HTTPS and has the same host</li>
+<li><code>aud</code> is <code>https://self-issued.me/v2</code></li>
+<li>no fact is asked for twice in one group</li>
+<li>there is no <code>transaction_data</code></li>
+</ul>
+<p>The wallet MUST then show its owner who is asking and which facts will be shared, and MUST wait for them to agree.</p>
+<h3 id="s7-3">7.3 Answer <a class="anchor" href="#s7-3" aria-label="Link to this section">#</a></h3>
+<p>The wallet MUST use a credential that has not been used before, and MUST delete it and its device key <strong>before</strong> it sends the answer. It MUST NOT present the same credential twice, even if sending fails.</p>
+<p>The answer is a form sent to <code>response_uri</code>. A verifier SHOULD ask for encryption, using a new key for every request. The form then has one field, <code>response</code>: a compact JWE with <code>alg</code> <code>ECDH-ES</code>, <code>enc</code> <code>A256GCM</code>, the <code>kid</code> from the request, and the content below. The verifier MUST accept only those values, MUST reject <code>zip</code>, and MUST check that the sender's key is a valid P-256 point. It MUST refuse an unencrypted proof if it asked for encryption. Without encryption, <code>response_mode</code> is <code>direct_post</code>, and the form has the fields <code>vp_token</code> and <code>state</code>.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Answer, before encryption</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;vp_token&quot;: { &quot;proof&quot;: [&quot;&lt;base64url DeviceResponse&gt;&quot;] },
+  &quot;state&quot;: &quot;...&quot;
+}</code></pre></div>
+<p>If the owner says no, the wallet sends <code>error</code> with the value <code>access_denied</code>, and <code>state</code>. It MUST NOT use up a credential.</p>
+<h3 id="s7-4">7.4 Checks by the verifier <a class="anchor" href="#s7-4" aria-label="Link to this section">#</a></h3>
+<p>The verifier MUST make these checks, and MUST refuse the proof if any fails:</p>
+<ul>
+<li><code>state</code> belongs to a request that is waiting for an answer. It is then used up, whether or not the proof is accepted</li>
+<li>the credential follows section 5</li>
+<li>the document type and element name are the ones requested</li>
+<li>the certificate is byte for byte one that belongs to a trusted issuer, and that issuer is trusted for this fact</li>
+<li>the issuer's signature and the digest are correct, and the document type is the same in both places</li>
+<li>the time now is at or after <code>validFrom</code> and before <code>validUntil</code>, and <code>signed</code> is within the certificate's validity</li>
+<li>the device signature is correct for the request that the verifier saved, not for values sent by the wallet</li>
+</ul>
+<p>If several facts were requested, the answer MUST hold exactly one of the offered groups, and no two proofs may use the same device key. Several facts do not show that they belong to one person.</p>
+<h3 id="s7-5">7.5 Reply and return <a class="anchor" href="#s7-5" aria-label="Link to this section">#</a></h3>
+<p>The verifier MUST give the same kind of reply to valid and invalid proofs. If an answer is malformed, or its <code>state</code> is unknown, used or expired, the reply is <code>{"error":"invalid_request"}</code> with status 400, and no request is used up. For a request on the same device, the reply holds a one-time code for the browser:</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Reply</span><span class="cb-lang">json</span></div><pre><code class="language-json">{ &quot;redirect_uri&quot;: &quot;https://shop.example/done#response_code=...&quot; }</code></pre></div>
+<p>For a request on another device, the reply is <code>{}</code>. The verifier MUST tie each request to the session that started it. For the same device, it MUST NOT release the result without the code.</p>
+</div>
+</div>
+</section>
+<section class="section" id="trust">
+<div class="row row-wide">
+<div class="prose">
+<h2>8. Trust <a class="anchor" href="#trust" aria-label="Link to this section">#</a></h2>
+<h3 id="s8-1">8.1 Issuer description <a class="anchor" href="#s8-1" aria-label="Link to this section">#</a></h3>
+<p>An issuer gives verifiers and wallets this information. It is public, but they MUST get it in a way that nobody else can change.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer description</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;issuer_id&quot;: &quot;https://id.example&quot;,
+  &quot;lifetime_weeks&quot;: 2,
+  &quot;certificates&quot;: [&quot;&lt;base64 DER&gt;&quot;]
+}</code></pre></div>
+<p>A verifier MUST choose which facts it accepts from each issuer.</p>
+<h3 id="s8-2">8.2 Changing an issuer's key <a class="anchor" href="#s8-2" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>The <strong>current</strong> certificate is the one with the latest start date that is not after the start of this week. No two may start at the same time.</li>
+<li>An issuer MUST sign only with the key of its current certificate. A wallet MUST reject new credentials under any other. This stops an issuer from marking people by choosing between certificates.</li>
+<li>A certificate MUST cover the whole life of the credentials signed under it.</li>
+<li>An issuer MUST publish a new certificate before it starts, and SHOULD do so at least a week ahead. It MUST keep an old one listed until its last credential expires.</li>
+</ul>
+<h3 id="s8-3">8.3 Trust lists <a class="anchor" href="#s8-3" aria-label="Link to this section">#</a></h3>
+<p>A group MAY publish a signed list of issuers and the facts each may state. The list is a JWS with <code>typ</code> <code>bareproof-trust-list+jwt</code>.</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Trust list</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;iss&quot;: &quot;https://trust.example&quot;,
+  &quot;sequence&quot;: 42,
+  &quot;iat&quot;: 1766300000,
+  &quot;exp&quot;: 1766904800,
+  &quot;issuers&quot;: [{
+    &quot;issuer_id&quot;: &quot;https://id.example&quot;,
+    &quot;lifetime_weeks&quot;: 2,
+    &quot;certificates&quot;: [&quot;&lt;base64 DER&gt;&quot;],
+    &quot;facts&quot;: [{
+      &quot;doctype&quot;: &quot;eu.europa.ec.av.1&quot;,
+      &quot;namespace&quot;: &quot;eu.europa.ec.av.1&quot;,
+      &quot;element&quot;: &quot;age_over_18&quot;
+    }]
+  }]
+}</code></pre></div>
+<p>A reader MUST check the signature with a key it already trusts, <code>iss</code> and <code>exp</code>, and MUST refuse a list with a lower <code>sequence</code> than one it has seen. It MUST refuse the whole list if any entry is invalid, or if two issuers share a key. When a list expires and cannot be replaced, the reader MUST trust nobody on it.</p>
+</div>
+</div>
+</section>
+<section class="section" id="requirements">
+<div class="row row-wide">
+<div class="prose">
+<h2>9. Requirements by role <a class="anchor" href="#requirements" aria-label="Link to this section">#</a></h2>
+<p>These lists summarise sections 3 to 8. Those sections apply in full.</p>
+<h3 id="issuer-requirements">9.1 Issuers <a class="anchor" href="#issuer-requirements" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>ID</th><th>An issuer MUST</th><th>Section</th></tr></thead><tbody>
+<tr><td>I1</td><td>Offer a credential only to the signed-in person it is about</td><td><a href="#s6-1">6.1</a></td></tr>
+<tr><td>I2</td><td>Issue only facts that are true, and will stay true until the credential expires</td><td><a href="#s4-3">4.3</a></td></tr>
+<tr><td>I3</td><td>Publish the rule for each fact, and give a changed rule a new version</td><td><a href="#s4-3">4.3</a></td></tr>
+<tr><td>I4</td><td>Put exactly one fact and no other information in a credential</td><td><a href="#credential-format">5</a></td></tr>
+<tr><td>I5</td><td>Give everyone the same weekly dates and the same lifetime</td><td><a href="#s3-5">3.5</a></td></tr>
+<tr><td>I6</td><td>Sign with ML-DSA-65, under its current certificate only</td><td><a href="#s8-2">8.2</a></td></tr>
+<tr><td>I7</td><td>Check every key proof, and refuse the whole batch if one fails</td><td><a href="#s6-5">6.5</a></td></tr>
+<tr><td>I8</td><td>Never store or log device keys, random values or credentials</td><td><a href="#s6-5">6.5</a></td></tr>
+<tr><td>I9</td><td>Evaluate the rule again before every batch</td><td><a href="#s6-6">6.6</a></td></tr>
+<tr><td>I10</td><td>Publish its issuer description, and new certificates before they start</td><td><a href="#trust">8</a></td></tr>
+</tbody></table></div>
+<h3 id="wallet-requirements">9.2 Wallets <a class="anchor" href="#wallet-requirements" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>ID</th><th>A wallet MUST</th><th>Section</th></tr></thead><tbody>
+<tr><td>W1</td><td>Make a new device key for every credential, and protect it from being copied</td><td><a href="#s6-5">6.5</a></td></tr>
+<tr><td>W2</td><td>Reject credentials with extra fields, unexpected dates, repeated random values or a certificate that is not current</td><td><a href="#s5-3">5.3</a>, <a href="#s8-2">8.2</a></td></tr>
+<tr><td>W3</td><td>Check who is asking before it asks its owner</td><td><a href="#s7-2">7.2</a></td></tr>
+<tr><td>W4</td><td>Show its owner who is asking and what will be shared, and wait for them to agree</td><td><a href="#s7-2">7.2</a></td></tr>
+<tr><td>W5</td><td>Use each credential once, and delete it before answering</td><td><a href="#s7-3">7.3</a></td></tr>
+<tr><td>W6</td><td>Never tell the issuer, or anyone else, where a credential was used</td><td><a href="#privacy">11</a></td></tr>
+<tr><td>W7</td><td>Collect more credentials at a random time, not straight after using one</td><td><a href="#privacy">11</a></td></tr>
+</tbody></table></div>
+<h3 id="verifier-requirements">9.3 Verifiers <a class="anchor" href="#verifier-requirements" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>ID</th><th>A verifier MUST</th><th>Section</th></tr></thead><tbody>
+<tr><td>V1</td><td>Get each issuer's description in a way that nobody else can change</td><td><a href="#s8-1">8.1</a></td></tr>
+<tr><td>V2</td><td>Choose which facts it trusts each issuer for</td><td><a href="#s8-1">8.1</a></td></tr>
+<tr><td>V3</td><td>Sign every request, with a new nonce and state</td><td><a href="#s7-1">7.1</a></td></tr>
+<tr><td>V4</td><td>Make every check in section 7.4</td><td><a href="#s7-4">7.4</a></td></tr>
+<tr><td>V5</td><td>Accept each answer once, only for the request and session it belongs to</td><td><a href="#s7-4">7.4</a>, <a href="#s7-5">7.5</a></td></tr>
+<tr><td>V6</td><td>Accept only the fact it asked for</td><td><a href="#s7-4">7.4</a></td></tr>
+<tr><td>V7</td><td>Not keep proofs, device keys or signatures after the check</td><td><a href="#privacy">11</a></td></tr>
+</tbody></table></div>
+</div>
+</div>
+</section>
+<section class="section" id="security-considerations">
+<div class="row row-wide">
+<div class="prose">
+<h2>10. Security considerations <a class="anchor" href="#security-considerations" aria-label="Link to this section">#</a></h2>
+<h3 id="s10-1">10.1 Relayed requests <a class="anchor" href="#s10-1" aria-label="Link to this section">#</a></h3>
+<p>A QR code can be shown to someone else, who may answer it without knowing where it came from. The same-device flow prevents this, because the result needs a code that only that browser receives. Verifiers SHOULD use the same-device flow for anything important.</p>
+<h3 id="s10-2">10.2 Borrowed devices <a class="anchor" href="#s10-2" aria-label="Link to this section">#</a></h3>
+<p>A proof shows that a device holds a credential, not who is holding the device. Wallets SHOULD ask for a fingerprint, face or passcode before they answer.</p>
+<h3 id="s10-3">10.3 Encryption with P-256 <a class="anchor" href="#s10-3" aria-label="Link to this section">#</a></h3>
+<p>The wallet standards have no post-quantum option for encrypting answers yet. If P-256 were broken, answers would still be protected by HTTPS, and nobody could forge a proof.</p>
+<h3 id="s10-4">10.4 Stolen or copied credentials <a class="anchor" href="#s10-4" aria-label="Link to this section">#</a></h3>
+<p>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA.</p>
+<h3 id="s10-5">10.5 No recall <a class="anchor" href="#s10-5" aria-label="Link to this section">#</a></h3>
+<p>An issued credential cannot be recalled. Short lifetimes and refills that check the rule again limit the effect. A verifier can stop trusting an issuer at any time.</p>
+<h3 id="s10-6">10.6 Wallets that break the rules <a class="anchor" href="#s10-6" aria-label="Link to this section">#</a></h3>
+<p>An issuer cannot tell whether a wallet follows section 9.2. Wallet attestation could address this in a later version.</p>
+</div>
+</div>
+</section>
+<section class="section" id="privacy">
+<div class="row row-wide">
+<div class="prose">
+<h2>11. Privacy considerations <a class="anchor" href="#privacy" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Issuer and verifier together.</strong> Both see the device key, the random value and the issuer's signature. If they share them, they can identify the person. This profile does not prevent that, and only zero-knowledge proofs would. The rules against storing these values reduce the risk.</li>
+<li><strong>Reused credentials.</strong> Two proofs from one credential can be linked. This is why a wallet uses each one once.</li>
+<li><strong>Wallets made by an issuer.</strong> The wallet learns which verifiers ask. It MUST NOT send that to the issuer, including in logs or analytics.</li>
+<li><strong>Timing.</strong> A wallet that collects credentials straight after using one tells the issuer when it was used. Wallets MUST choose a random time.</li>
+<li><strong>Rare facts.</strong> A person is hidden only among others with the same fact, issuer and week. Issuers SHOULD NOT offer facts that are true of very few people.</li>
+<li><strong>Stored proofs.</strong> A verifier MUST NOT keep proofs, device keys or signatures after the check. It needs only the answer.</li>
+<li><strong>Other signals.</strong> Network addresses, cookies and accounts can still identify a person. They are outside this profile.</li>
+</ul>
+</div>
+</div>
+</section>
+<section class="section" id="test-vectors">
+<div class="row row-wide">
+<div class="prose">
+<h2>12. Testing an implementation <a class="anchor" href="#test-vectors" aria-label="Link to this section">#</a></h2>
+<p>There is no conformance test suite or certification yet. These files help to check an implementation:</p>
+<ul>
+<li><a href="https://github.com/magna-nz/bareproof/tree/main/interop/multipaz/samples">Example credential, proof and transcript</a>, made by Multipaz, with the certificate and the values they were made from</li>
+<li><a href="https://github.com/magna-nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/openid4vp-handover.json">Session transcript examples</a> from OpenID4VP</li>
+<li>ML-DSA examples for <a href="https://github.com/magna-nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/rfc9964-cose.json">COSE</a> and <a href="https://github.com/magna-nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/rfc9964-jose.json">JOSE</a> from RFC 9964</li>
+</ul>
+<p>The keys in these files are public. Never trust them in a live system.</p>
+</div>
+</div>
+</section>
+<section class="section" id="spec-references">
+<div class="row row-wide">
+<div class="prose">
+<h2>13. References <a class="anchor" href="#spec-references" aria-label="Link to this section">#</a></h2>
+<h3>Normative</h3>
+<ul>
+<li><a href="https://www.iso.org/standard/69084.html">ISO/IEC 18013-5</a>: the mdoc format</li>
+<li><a href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html">OpenID4VCI 1.0</a>: issuing</li>
+<li><a href="https://openid.net/specs/openid-4-verifiable-presentations-1_0.html">OpenID4VP 1.0</a>: presenting</li>
+<li><a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>: ML-DSA</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9964">RFC 9964</a> and <a href="https://www.rfc-editor.org/rfc/rfc9881">RFC 9881</a>: ML-DSA in JOSE, COSE and X.509</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9449">RFC 9449</a>: DPoP</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc7516">RFC 7516</a> and <a href="https://www.rfc-editor.org/rfc/rfc7518">RFC 7518</a>: encryption</li>
+<li><a href="https://www.rfc-editor.org/info/bcp14">BCP 14</a>: requirement words</li>
+</ul>
+<h3>Informative</h3>
+<ul>
+<li><a href="https://openid.net/specs/openid4vc-high-assurance-interoperability-profile-1_0.html">OpenID4VC High Assurance Interoperability Profile 1.0</a>: another profile of the same standards</li>
+<li><a href="https://github.com/eu-digital-identity-wallet/av-doc-technical-specification">EU age verification profile</a>: the source of the age fact names</li>
+</ul>
+</div>
+</div>
+</section>
+<section class="section" id="rule-format">
+<div class="row row-wide">
+<div class="prose">
+<h2>Appendix A. Rule format <a class="anchor" href="#rule-format" aria-label="Link to this section">#</a></h2>
+<p>A rule is a JSON object. Each kind has exactly the fields shown.</p>
+<div class="table-wrap"><table><thead><tr><th>Rule</th><th>Fields after <code>rule</code></th><th>True when</th></tr></thead><tbody>
+<tr><td><code>age_at_least</code>, <code>age_under</code></td><td><code>attribute</code>, <code>years</code></td><td>The date of birth gives that age</td></tr>
+<tr><td><code>is_true</code></td><td><code>attribute</code></td><td>The value is true</td></tr>
+<tr><td><code>equal</code></td><td><code>attribute</code>, <code>value</code></td><td>The text is exactly the same</td></tr>
+<tr><td><code>one_of</code></td><td><code>attribute</code>, <code>values</code></td><td>The text is exactly one of the values</td></tr>
+<tr><td><code>at_least</code></td><td><code>attribute</code>, <code>minimum</code></td><td>The whole number is that or more</td></tr>
+<tr><td><code>at_most</code></td><td><code>attribute</code>, <code>maximum</code></td><td>The whole number is that or less</td></tr>
+<tr><td><code>on_or_after</code>, <code>on_or_before</code></td><td><code>attribute</code>, <code>date</code></td><td>The stored date is on that side of the date</td></tr>
+<tr><td><code>still_valid</code></td><td><code>attribute</code></td><td>The stored end date is after the credential expires</td></tr>
+<tr><td><code>all</code>, <code>any</code></td><td><code>rules</code></td><td>All, or at least one, of the rules are true</td></tr>
+<tr><td><code>not</code></td><td><code>of</code></td><td>The rule is false</td></tr>
+</tbody></table></div>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Example</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;rule&quot;: &quot;all&quot;,
+  &quot;rules&quot;: [
+    { &quot;rule&quot;: &quot;on_or_before&quot;, &quot;attribute&quot;: &quot;joined&quot;, &quot;date&quot;: &quot;2024-12-31&quot; },
+    { &quot;rule&quot;: &quot;is_true&quot;, &quot;attribute&quot;: &quot;is_active&quot; }
+  ]
+}</code></pre></div>
+<p>The canonical form has the fields in the order shown, no spaces, <code>values</code> sorted by UTF-16 code unit, and text escaped as <code>JSON.stringify</code> does in JavaScript. Readers MUST refuse unknown, missing or repeated fields. A rule has at most 8 levels and 64 parts. Text is 1 to 256 characters. Whole numbers are at most 2^53 - 1 either side of zero.</p>
+<p>Each part of a rule is true, false or not known:</p>
+<ul>
+<li><code>all</code> is false if any part is false. Otherwise it is not known if any part is not known.</li>
+<li><code>any</code> is true if any part is true. Otherwise it is not known if any part is not known.</li>
+<li><code>not</code> leaves "not known" as it is.</li>
+<li><code>age_under</code> MUST stop being true as soon as the date begins anywhere on Earth. For a person born on 29 February, that is 28 February in other years.</li>
+</ul>
+</div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Introduction</a><a class="next" href="standards.html"><span>Next</span>Open standards</a></nav>
+<footer class="site-foot">
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>
