@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Creates requests and checks responses.</Description>
+    <Description>Asks a wallet to prove one fact, such as being over 18, over OpenID4VP, and checks the answer. For ASP.NET Core, install Bareproof.Verifier.AspNetCore.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Bareproof.Core/Bareproof.Core.csproj" />

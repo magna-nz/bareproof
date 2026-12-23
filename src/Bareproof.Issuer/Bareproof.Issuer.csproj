@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Issues batches of one-time credentials.</Description>
+    <Description>Issues one-time ISO mdoc credentials that each prove one fact, such as being over 18, over OpenID4VCI. For ASP.NET Core, install Bareproof.Issuer.AspNetCore.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Bareproof.Core/Bareproof.Core.csproj" />

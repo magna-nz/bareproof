@@ -1,6 +1,7 @@
 <Project>
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
-    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" />
+    <!-- Not the README on GitHub: nuget.org shows no HTML or relative images, and a published version never changes. -->
+    <None Include="$(MSBuildThisFileDirectory)src/nuget/README.md;$(MSBuildThisFileDirectory)src/nuget/icon.png" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
   <!-- The packages use each other's internals, so each one asks for exactly its own version of the others. -->

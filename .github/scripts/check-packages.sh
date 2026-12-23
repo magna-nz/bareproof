@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check-packages.sh <folder of .nupkg files>
-# Fails if a package is missing, or if a new project that uses only the packages cannot run the sample.
+# Fails if a package is missing or lacks its page and icon for nuget.org, or if a new project that uses only the packages cannot run the sample.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 packages=$(cd "$1" && pwd)
@@ -14,6 +14,9 @@ for project in src/*/*.csproj; do
   name=$(basename "$project" .csproj)
   for kind in nupkg snupkg; do
     [ -f "$packages/$name.$version.$kind" ] || { echo "::error::$name.$version.$kind is missing"; exit 1; }
+  done
+  for file in README.md icon.png; do
+    unzip -p "$packages/$name.$version.nupkg" "$file" | cmp - "src/nuget/$file" || { echo "::error::$name has the wrong $file"; exit 1; }
   done
   references="$references<PackageReference Include=\"$name\" Version=\"[$version]\" />"
 done
