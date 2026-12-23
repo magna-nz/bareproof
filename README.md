@@ -12,9 +12,9 @@
 
 ![The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used.](docs/overview-diagram.svg)
 
-1. An **issuer** that already knows the person, such as a bank, gives their phone wallet one-time credentials.
-2. A **website** asks a yes/no question.
-3. The **wallet** asks its owner, then sends a signed "yes".
+1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI.
+2. A **website** asks a yes/no question over OpenID4VP.
+3. The client, called the **wallet**, asks its owner, then sends a signed "yes" straight to the website.
 
 ## Built on open standards
 

@@ -54,7 +54,7 @@
 <div class="eyebrow">Overview</div>
 <h1>Introduction <a class="anchor" href="#introduction" aria-label="Link to this section">#</a></h1>
 <p class="lede">.NET libraries for age and attribute verification with minimal data disclosure, built on ISO and OpenID standards.</p>
-<p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives their phone wallet a batch of one-time credentials. A <strong>website</strong> asks a yes/no question. The <strong>wallet</strong> asks its owner, then sends a signed "yes".</p>
+<p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives one-time credentials to the client, called the <strong>wallet</strong>. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI. A <strong>website</strong> asks a yes/no question over OpenID4VP. The wallet asks its owner, then sends a signed "yes" straight to the website.</p>
 <p>The website doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
 <figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
 <div class="note"><p><strong>Not ready for real identities.</strong> The libraries are built and tested, but have had no outside security review and have not been used on real phones. <a href="status.html#status">See what works today.</a></p></div>
