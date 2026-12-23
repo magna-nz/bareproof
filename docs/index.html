@@ -103,6 +103,12 @@ dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div>
   &quot;value&quot;: true
 }</code></pre></div><p class="rail-note">Simplified. The real message is binary, and also holds the signatures, a one-time key and the week it is valid.</p></div>
 </div>
+<div class="row row-wide">
+<div class="prose">
+<h3>Every step</h3>
+<figure><img src="protocol-diagram.svg" alt="Issuing: the issuer sends an offer link with a one-time code. The wallet swaps the code for an access token that is tied to its key, makes a new key pair for each credential, and sends the public keys. The issuer checks the rule, signs each credential with ML-DSA-65 and returns them. Presenting: the verifier sends a signed request with a random nonce. The wallet asks its owner, signs the request with a one-time key, deletes that key and sends an encrypted answer. The verifier checks both signatures." style="width:100%;max-width:860px"></figure>
+</div>
+</div>
 </section>
 <nav class="pager" aria-label="Previous and next page"><a class="next" href="standards.html"><span>Next</span>Open standards</a></nav>
 <footer class="site-foot">

@@ -24,12 +24,20 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 ## How it works
 
 <div align="center">
-  <img src="docs/overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The verifier asks, and the wallet answers yes. The issuer is never told where a proof is used." width="820" />
+  <img src="docs/protocol-diagram.svg" alt="Issuing: the issuer sends an offer link with a one-time code. The wallet swaps the code for an access token that is tied to its key, makes a new key pair for each credential, and sends the public keys. The issuer checks the rule, signs each credential with ML-DSA-65 and returns them. Presenting: the verifier sends a signed request with a random nonce. The wallet asks its owner, signs the request with a one-time key, deletes that key and sends an encrypted answer. The verifier checks both signatures." width="860" />
 </div>
 
 1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI.
 2. A **verifier**, such as a website or a mobile app, asks a yes/no question over OpenID4VP.
 3. The client, called the **wallet**, asks its owner, then sends a signed "yes" straight to the verifier.
+
+## How it is secure
+
+Each proof has two digital signatures. The issuer's signature shows that the fact came from an issuer the verifier trusts. The wallet's signature ties the proof to one request from one verifier, so a copied proof is useless anywhere else.
+
+Both use ML-DSA-65, a NIST standard designed to resist quantum computers. Its security rests on lattice problems, which have no known efficient solution on an ordinary or a quantum computer.
+
+Each credential has its own key and is used once, so verifiers can't link two visits by comparing proofs. This is not a zero-knowledge proof: an issuer and a verifier that work together could still identify someone. [Read the science](https://magna-nz.github.io/bareproof/science.html)
 
 ## Built on open standards
 
