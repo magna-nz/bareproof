@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Hosts a Bareproof verifier in ASP.NET Core.</Description>
+    <Description>Adds a Bareproof verifier to an ASP.NET Core app, to check one fact about a visitor, such as being over 18, without receiving their personal details.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

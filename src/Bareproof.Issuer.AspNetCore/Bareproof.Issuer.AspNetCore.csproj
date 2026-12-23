@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Hosts a Bareproof issuer in ASP.NET Core.</Description>
+    <Description>Adds a Bareproof issuer to an ASP.NET Core app, to give users one-time credentials that each prove one fact, such as being over 18.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

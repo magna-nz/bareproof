@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Shared formats and cryptography. Not used directly by apps.</Description>
+    <Description>Shared credential formats and cryptography for the Bareproof issuer and verifier. Installed by the other Bareproof packages.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />

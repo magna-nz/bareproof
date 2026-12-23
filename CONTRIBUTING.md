@@ -23,6 +23,19 @@ The issuer and site libraries are also tested with [Multipaz](https://github.com
 
 ## Releasing
 
+Before the first release, the NuGet account's owner adds a [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) policy on nuget.org. No API key is stored in GitHub.
+
+| Field | Value |
+|---|---|
+| Package owner | `magnanz` |
+| Repository owner | `magna-nz` |
+| Repository | `bareproof` |
+| Workflow file | `release.yml` |
+| Environment | `nuget` |
+| Scopes, if asked | New packages and new versions, matching `Bareproof.*` |
+
+For each release:
+
 1. Merge a pull request that sets `<Version>` in [Directory.Build.props](Directory.Build.props).
 2. Tag that commit on `main` with the same version, and push the tag:
 
@@ -34,4 +47,6 @@ git tag v0.1.0-preview.1 origin/main
 git push origin v0.1.0-preview.1
 ```
 
-GitHub then runs all the tests again, publishes every package to NuGet, and creates a GitHub release. It stops if the tag isn't on `main` or doesn't match the version. A version on NuGet can be hidden, but never replaced.
+GitHub then runs all the tests again, publishes every package to NuGet, and creates a GitHub release. It stops if the tag isn't on `main` or doesn't match the version. A version on NuGet can be hidden, but never replaced. If publishing fails part way, run the failed jobs again: packages that are already there are skipped.
+
+Every package shows [src/nuget/README.md](src/nuget/README.md) on nuget.org, so keep it in step with the main README.
