@@ -35,7 +35,7 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 
 Issuers, wallets and verifiers must all follow the [Bareproof Protocol Specification](https://magna-nz.github.io/bareproof/specification.html), so that they work together and keep people private. It can be implemented in any language. These .NET libraries are one implementation.
 
-It is a draft, not a recognised standard. Each role has its own requirements: [issuers](https://magna-nz.github.io/bareproof/specification.html#issuer-requirements), [wallets](https://magna-nz.github.io/bareproof/specification.html#wallet-requirements) and [verifiers](https://magna-nz.github.io/bareproof/specification.html#verifier-requirements).
+The [one-page summary](https://magna-nz.github.io/bareproof/specification-summary.html) covers the main rules. It is a draft, not a recognised standard. Each role has its own requirements: [issuers](https://magna-nz.github.io/bareproof/specification.html#issuer-requirements), [wallets](https://magna-nz.github.io/bareproof/specification.html#wallet-requirements) and [verifiers](https://magna-nz.github.io/bareproof/specification.html#verifier-requirements).
 
 ## How it is secure
 

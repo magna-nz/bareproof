@@ -25,6 +25,7 @@
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html" aria-current="page">Introduction</a><ul class="sub-nav"><li><a href="#introduction">Overview</a></li><li><a href="#how-it-works">How it works</a></li></ul></li>
+<li><a href="specification-summary.html">Specification summary</a></li>
 <li><a href="specification.html">Specification</a></li>
 <li><a href="standards.html">Open standards</a></li>
 </ul></div>
@@ -59,7 +60,7 @@
 <p>The verifier doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
 <figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The verifier asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
 <h3>The specification</h3>
-<p>Issuers, wallets and verifiers can come from different suppliers, so each must follow the same rules. The <a href="specification.html"><strong>Bareproof Protocol Specification</strong></a> sets them out. It can be implemented in any language, and these .NET libraries are one implementation.</p>
+<p>Issuers, wallets and verifiers can come from different suppliers, so each must follow the same rules. The <a href="specification.html"><strong>Bareproof Protocol Specification</strong></a> sets them out. It can be implemented in any language, and these .NET libraries are one implementation. The <a href="specification-summary.html">summary</a> covers the main rules in one page.</p>
 <div class="table-wrap"><table><thead><tr><th>If you build</th><th>You must follow</th></tr></thead><tbody>
 <tr><td>An issuer</td><td><a href="specification.html#issuer-requirements">Issuer requirements</a></td></tr>
 <tr><td>A wallet</td><td><a href="specification.html#wallet-requirements">Wallet requirements</a></td></tr>
@@ -112,7 +113,7 @@ dotnet add package Bareproof.Verifier.AspNetCore --prerelease</code></pre></div>
 }</code></pre></div><p class="rail-note">Simplified. The real message is binary, and also holds the signatures, a one-time key and the week it is valid.</p></div>
 </div>
 </section>
-<nav class="pager" aria-label="Previous and next page"><a class="next" href="specification.html"><span>Next</span>Specification</a></nav>
+<nav class="pager" aria-label="Previous and next page"><a class="next" href="specification-summary.html"><span>Next</span>Specification summary</a></nav>
 <footer class="site-foot">
 <p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>

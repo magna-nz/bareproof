@@ -471,3 +471,12 @@ figcaption { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
 @media (max-width: 640px) {
   .topbar .sub { display: none; }
 }
+
+/* ---------- definition lists (specification) ---------- */
+
+.prose dl { margin: 0 0 20px; }
+.prose dt { margin-top: 10px; font-weight: 600; color: var(--ink-strong); scroll-margin-top: calc(var(--topbar-h) + 8px); }
+.prose dd { margin: 2px 0 0 20px; }
+.prose dfn { font-style: normal; }
+.prose tr[id] { scroll-margin-top: calc(var(--topbar-h) + 8px); }
+.prose tr[id] > td:first-child { white-space: nowrap; }

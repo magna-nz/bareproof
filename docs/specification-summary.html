@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification summary - Bareproof</title>
+<meta name="description" content="A one-page summary of what an issuer, a wallet and a verifier must do to follow the Bareproof specification.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#summary">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="specification.html">Specification</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+<li><a href="specification-summary.html" aria-current="page">Specification summary</a><ul class="sub-nav"><li><a href="#summary">Overview</a></li><li><a href="#summary-facts">Naming a fact</a></li><li><a href="#summary-issuer">Issuer</a></li><li><a href="#summary-wallet">Wallet</a></li><li><a href="#summary-verifier">Verifier</a></li><li><a href="#summary-limits">What it does not do</a></li></ul></li>
+<li><a href="specification.html">Specification</a></li>
+<li><a href="standards.html">Open standards</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="summary">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Specification</div>
+<h1>Specification summary <a class="anchor" href="#summary" aria-label="Link to this section">#</a></h1>
+<p class="lede">The main rules for an issuer, a wallet and a verifier, in one page.</p>
+<p>This page is a guide. To build your own implementation, follow the <a href="specification.html">full specification</a>, which has every message, check and limit. If the two differ, the full specification is right.</p>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>Job</th></tr></thead><tbody>
+<tr><td><a href="#summary-issuer">Issuer</a></td><td>Knows the person, and signs credentials that each say one thing is true</td></tr>
+<tr><td><a href="#summary-wallet">Wallet</a></td><td>Holds the credentials, asks its owner, and signs each answer</td></tr>
+<tr><td><a href="#summary-verifier">Verifier</a></td><td>Asks for one fact, and checks both signatures</td></tr>
+</tbody></table></div>
+<h3>Rules for everyone</h3>
+<ul>
+<li>Sign with ML-DSA-65 only, and use HTTPS for every address.</li>
+<li>Put one fact in each credential. Its value is always <code>true</code>. A "no" is never issued.</li>
+<li>Use each credential once.</li>
+<li>Refuse anything with extra fields, because they could be used to track someone.</li>
+</ul>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="summary-facts">
+<div class="row">
+<div class="prose">
+<h2>Naming a fact <a class="anchor" href="#summary-facts" aria-label="Link to this section">#</a></h2>
+<p>Everyone must use the same name for the same fact. A name has two parts: a document type, which says who defined it, and an element name.</p>
+<div class="table-wrap"><table><thead><tr><th>Fact</th><th>Document type</th><th>Element name</th></tr></thead><tbody>
+<tr><td>An age</td><td><code>eu.europa.ec.av.1</code></td><td><code>age_over_18</code></td></tr>
+<tr><td>Your own</td><td><code>example.bank.facts.1</code></td><td><code>loyal_customer_v1</code></td></tr>
+</tbody></table></div>
+<p>The issuer publishes the rule behind each fact, so verifiers know what a "yes" means. If the rule changes, the fact gets a new version, such as <code>loyal_customer_v2</code>. <a href="specification.html#facts">Full rules for facts</a></p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">A published rule</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;rule&quot;: &quot;age_at_least&quot;,
+  &quot;attribute&quot;: &quot;birth_date&quot;,
+  &quot;years&quot;: 18
+}</code></pre></div><p class="rail-note">The issuer checks this against its own records. The birth date never leaves the issuer.</p></div>
+</div>
+</section>
+<section class="section" id="summary-issuer">
+<div class="row">
+<div class="prose">
+<h2>Issuer <a class="anchor" href="#summary-issuer" aria-label="Link to this section">#</a></h2>
+<h3>What to do</h3>
+<ol>
+<li>Publish your details: your address, the facts you offer and the rule for each one.</li>
+<li>Sign the person in, check the rule, and give them an offer link with a one-time code.</li>
+<li>Swap the code for an access token that works only with that wallet's key.</li>
+<li>Receive one new public key for each credential, each with proof that the wallet holds the private key.</li>
+<li>Check the rule again, then sign one credential for each key and return them in the same order.</li>
+</ol>
+<h3>What to be careful of</h3>
+<ul>
+<li>Give everyone the same dates, rounded to the week.</li>
+<li>Issue only if the fact will stay true until the credential expires.</li>
+<li>Never store or log the wallet's keys or the credentials.</li>
+<li>Publish a new certificate before you start using it.</li>
+</ul>
+<p><a href="specification.html#issuer-requirements">All issuer requirements</a> · <a href="specification.html#issuing">Issuing messages</a> · <a href="issuer.html">Do it in .NET</a></p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Asking for credentials</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;credential_configuration_id&quot;: &quot;age_over_18&quot;,
+  &quot;proofs&quot;: { &quot;jwt&quot;: [&quot;...&quot;, &quot;...&quot;] }
+}</code></pre></div><p class="rail-note">The wallet sends one signed proof for each credential it wants.</p></div>
+</div>
+</section>
+<section class="section" id="summary-wallet">
+<div class="row">
+<div class="prose">
+<h2>Wallet <a class="anchor" href="#summary-wallet" aria-label="Link to this section">#</a></h2>
+<h3>What to do</h3>
+<ol>
+<li>Open the offer link, and collect a batch of credentials with a new key for each.</li>
+<li>Check each one: the signature, the certificate, the dates, and that there is nothing extra in it.</li>
+<li>When a verifier asks, check its signature and that its address matches its certificate.</li>
+<li>Show the owner who is asking and what will be shared, and wait for them to agree.</li>
+<li>Sign the answer with an unused credential's key. Delete that credential and key, then send the answer.</li>
+</ol>
+<h3>What to be careful of</h3>
+<ul>
+<li>Never use a credential twice, even if sending fails.</li>
+<li>Never tell the issuer, or anyone else, where a credential was used.</li>
+<li>Collect more at a random time, not straight after using one.</li>
+</ul>
+<p><a href="specification.html#wallet-requirements">All wallet requirements</a> · <a href="specification.html#presenting">Presenting messages</a> · <a href="wallets.html">Tested wallets</a></p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">The answer, before encryption</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;vp_token&quot;: {
+    &quot;proof&quot;: [&quot;&lt;credential and signature&gt;&quot;]
+  },
+  &quot;state&quot;: &quot;...&quot;
+}</code></pre></div><p class="rail-note"><code>state</code> is the value the verifier sent, so it can find its request.</p></div>
+</div>
+</section>
+<section class="section" id="summary-verifier">
+<div class="row">
+<div class="prose">
+<h2>Verifier <a class="anchor" href="#summary-verifier" aria-label="Link to this section">#</a></h2>
+<h3>What to do</h3>
+<ol>
+<li>Get each issuer's public details in a way that nobody else can change, and choose which facts you trust it for.</li>
+<li>Send a signed request with a new random value, as a link or QR code.</li>
+<li>Receive the wallet's answer, and mark the request as used.</li>
+<li>Check the fact, the issuer's certificate and signature, the dates, and the wallet's signature over your request.</li>
+<li>Give the result only to the browser session that started the check.</li>
+</ol>
+<h3>What to be careful of</h3>
+<ul>
+<li>Accept only the fact you asked for.</li>
+<li>Reply to the wallet in the same way whether or not the proof is valid.</li>
+<li>Don't keep the proof. Save only your decision.</li>
+</ul>
+<p><a href="specification.html#verifier-requirements">All verifier requirements</a> · <a href="specification.html#presenting">Presenting messages</a> · <a href="verifier.html">Do it in .NET</a></p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the request asks for</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;id&quot;: &quot;proof&quot;,
+  &quot;format&quot;: &quot;mso_mdoc&quot;,
+  &quot;meta&quot;: { &quot;doctype_value&quot;: &quot;eu.europa.ec.av.1&quot; },
+  &quot;claims&quot;: [{
+    &quot;path&quot;: [&quot;eu.europa.ec.av.1&quot;, &quot;age_over_18&quot;],
+    &quot;intent_to_retain&quot;: false
+  }]
+}</code></pre></div><p class="rail-note">This is one part of the signed request.</p></div>
+</div>
+</section>
+<section class="section" id="summary-limits">
+<div class="row">
+<div class="prose">
+<h2>What it does not do <a class="anchor" href="#summary-limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>It is not a zero-knowledge proof. An issuer and a verifier that work together can identify someone.</li>
+<li>It shows that a phone holds a credential, not who is holding the phone.</li>
+<li>A credential can't be recalled, so lifetimes are short.</li>
+</ul>
+<p>The full specification covers <a href="specification.html#security-considerations">security</a> and <a href="specification.html#privacy">privacy</a> in detail. It is a draft, and nobody outside the project has reviewed it.</p>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Introduction</a><a class="next" href="specification.html"><span>Next</span>Specification</a></nav>
+<footer class="site-foot">
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>
