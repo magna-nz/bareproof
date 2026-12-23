@@ -263,7 +263,7 @@ SessionTranscript = [ null, null, [ &quot;OpenID4VPHandover&quot;, SHA-256(info)
 info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</code></pre></div>
 <p>The device signature covers <code>24(DeviceAuthentication)</code> as a detached payload. The thumbprint is the 32-byte JWK thumbprint of the key that encrypts the answer, or null if the answer is not encrypted.</p>
 <h3 id="reading-a-credential">7.3 Reading a credential <a class="anchor" href="#reading-a-credential" aria-label="Link to this section">#</a></h3>
-<p>Writers MUST use definite lengths and the shortest form of each integer. Readers MUST accept map keys in any order. Signatures and digests MUST be checked over the bytes received, not over a new encoding of them.</p>
+<p>Writers MUST use definite lengths and the shortest form of each integer. Writers MUST write map keys in the order shown above. Readers MUST accept them in any order in the parts that the issuer does not sign. Signatures and digests MUST be checked over the bytes received, not over a new encoding of them.</p>
 <p>Wallets and verifiers MUST reject a credential that:</p>
 <ul>
 <li>is larger than 64 KiB, or has nesting deeper than 16, repeated keys, invalid UTF-8 or bytes left over</li>
@@ -271,6 +271,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <li>has more than one namespace, item or digest</li>
 <li>has a fixed value other than the one shown, or a value other than <code>true</code></li>
 <li>has dates that are not the start of a week, a <code>signed</code> date different from <code>validFrom</code>, or a life of more than 13 weeks</li>
+<li>has an <code>IssuerSignedItem</code> or MSO that is not exactly the bytes a writer following this document would produce, for example because its map keys are in another order. A credential's form must say nothing about its owner</li>
 </ul>
 </div>
 </div>

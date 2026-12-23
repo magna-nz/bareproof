@@ -52,6 +52,9 @@ internal sealed class Fields
         return this;
     }
 
+    /// <summary>The same fields, written in the opposite order.</summary>
+    public void Reverse() => _fields.Reverse();
+
     /// <summary>Adds the field even if it is already there.</summary>
     public void AddAgain(string key, byte[] value) => _fields.Add((Cbor.Text(key), value));
 

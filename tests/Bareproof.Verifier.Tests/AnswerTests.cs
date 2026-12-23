@@ -50,7 +50,7 @@ public class AnswerTests
     public static TheoryData<string, ProofFailure> Changes => new()
     {
         { "inner doctype", ProofFailure.WrongClaim }, { "outer doctype", ProofFailure.WrongClaim }, { "element", ProofFailure.WrongClaim },
-        { "value", ProofFailure.ProfileViolation }, { "tracking field", ProofFailure.ProfileViolation }, { "outer field", ProofFailure.ProfileViolation }, { "dates", ProofFailure.ProfileViolation },
+        { "value", ProofFailure.ProfileViolation }, { "tracking field", ProofFailure.ProfileViolation }, { "outer field", ProofFailure.ProfileViolation }, { "field order", ProofFailure.ProfileViolation }, { "dates", ProofFailure.ProfileViolation },
         { "issuer key", ProofFailure.InvalidIssuerSignature }, { "issuer signature", ProofFailure.InvalidIssuerSignature }, { "digest", ProofFailure.InvalidIssuerSignature },
         { "device session", ProofFailure.InvalidDeviceSignature }, { "device doctype", ProofFailure.InvalidDeviceSignature }, { "device key", ProofFailure.InvalidDeviceSignature },
         { "missing part", ProofFailure.Malformed },
@@ -67,6 +67,7 @@ public class AnswerTests
             case "element": credential.Item.Set("elementIdentifier", Text("age_over_16")); break;
             case "value": credential.Item.Set("elementValue", False); break;
             case "tracking field": credential.Mso.Set("status", Int(1)); break;
+            case "field order": credential.Item.Reverse(); break;
             case "outer field": builder.Top.Set("tag", Int(1)); break;
             case "dates": credential.Validity.Set("validUntil", Date("2027-01-11T00:00:01Z")); break;
             case "issuer key": credential.Seed = TestKeys.Seed(77); break;

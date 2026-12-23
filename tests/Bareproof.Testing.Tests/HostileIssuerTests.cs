@@ -72,7 +72,7 @@ public class HostileIssuerTests
 
     public static TheoryData<string, string> Credentials => new()
     {
-        { "dates", "unexpected dates" }, { "other week", "unexpected dates" }, { "tracking field", "UnknownField" }, { "element", "another fact" }, { "issuer key", "signature is wrong" },
+        { "dates", "unexpected dates" }, { "other week", "unexpected dates" }, { "tracking field", "UnknownField" }, { "field order", "WrongEncoding" }, { "element", "another fact" }, { "issuer key", "signature is wrong" },
         { "certificate", "current certificate" }, { "false", "ValueNotTrue" }, { "none", "" },
     };
 
@@ -94,6 +94,7 @@ public class HostileIssuerTests
                     foreach (var (name, date) in new[] { ("signed", "2026-12-14"), ("validFrom", "2026-12-14"), ("validUntil", "2027-01-04") }) builder.Validity.Set(name, Date($"{date}T00:00:00Z"));
                     break;
                 case "tracking field": builder.Mso.Set("status", Int(5)); break;
+                case "field order": builder.Validity.Reverse(); break;
                 case "element": builder.Item.Set("elementIdentifier", Text("age_over_21")); break;
                 case "issuer key": builder.Seed = TestKeys.Seed(50); break;
                 case "certificate": builder.UnprotectedHeaders.Set(33, Bytes(otherCertificate)); break;
