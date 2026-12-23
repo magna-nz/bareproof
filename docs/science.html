@@ -25,6 +25,7 @@
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
 <li><a href="install.html">Installing Bareproof</a></li>
@@ -35,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -53,13 +54,13 @@
 <div class="eyebrow">The science</div>
 <h1>Technical foundations <a class="anchor" href="#summary" aria-label="Link to this section">#</a></h1>
 <p class="lede">This page describes the cryptography behind Bareproof, the properties it provides and the assumptions it relies on.</p>
-<figure><img src="proof-chain.svg" alt="The website already trusts the issuer's key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this website's request." style="width:100%"></figure>
+<figure><img src="proof-chain.svg" alt="The verifier already trusts the issuer's key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this verifier's request." style="width:100%"></figure>
 <p>A Bareproof proof consists of two digital signatures:</p>
 <ol>
 <li><strong>The issuer's signature</strong> binds a fact, such as "over 18", to a one-time public key. It contains no name or other identifier.</li>
-<li><strong>The wallet's signature</strong>, made with the matching private key, binds the proof to one request from one website.</li>
+<li><strong>The wallet's signature</strong>, made with the matching private key, binds the proof to one request from one verifier.</li>
 </ol>
-<p>The signatures provide <em>authenticity</em>: a website accepts only facts stated by an issuer it trusts. Using each key once provides <em>unlinkability</em>: websites cannot recognise a returning visitor from the proof.</p>
+<p>The signatures provide <em>authenticity</em>: a verifier accepts only facts stated by an issuer it trusts. Using each key once provides <em>unlinkability</em>: verifiers cannot recognise a returning visitor from the proof.</p>
 <div class="note"><p><strong>Status of this analysis.</strong> The building blocks are published standards. The security argument for the complete system is informal, and has not been reviewed by an independent expert.</p></div>
 </div>
 <div class="rail"></div>
@@ -70,7 +71,7 @@
 <div class="prose">
 <div class="eyebrow">Building block</div>
 <h2>Digital signatures: ML-DSA-65 <a class="anchor" href="#signatures" aria-label="Link to this section">#</a></h2>
-<p class="lede">The same signature algorithm is used by issuers, wallets and websites.</p>
+<p class="lede">The same signature algorithm is used by issuers, wallets and verifiers.</p>
 <p>RSA and elliptic-curve signatures are vulnerable to Shor's algorithm, which would let a sufficiently large quantum computer derive private keys from public keys. No such computer exists today. Identity systems have long lifetimes, so Bareproof avoids that dependency.</p>
 <p>All signatures use <strong>ML-DSA-65</strong>, standardised by NIST in 2024 as FIPS 204. No efficient attack is known, classical or quantum.</p>
 <h3>Underlying problem</h3>
@@ -121,7 +122,7 @@ Check
 <p>A typical mdoc holds many facts and reveals some of them. The digests of the undisclosed facts are still sent, and act as a stable identifier when the credential is reused. Bareproof credentials hold exactly one fact, so no undisclosed digests exist.</p>
 <p>Only the value <code>true</code> is issued. A credential stating that a fact is false would itself reveal information about its holder.</p>
 <h3>Strict profile</h3>
-<p>Wallets and websites reject credentials with additional fields, non-standard dates or any value other than <code>true</code>. This limits an issuer's ability to embed tracking data.</p>
+<p>Wallets and verifiers reject credentials with additional fields, non-standard dates or any value other than <code>true</code>. This limits an issuer's ability to embed tracking data.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">A credential, simplified</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;item&quot;: {
@@ -145,21 +146,21 @@ Check
 <div class="eyebrow">Protocol</div>
 <h2>Presenting a proof <a class="anchor" href="#proving" aria-label="Link to this section">#</a></h2>
 <p class="lede">Possession of a credential is not sufficient. The wallet must also demonstrate control of the one-time private key.</p>
-<p>For each request the website generates a random 32-byte <em>nonce</em>. The wallet signs a digest of the session: the website's address, the nonce, the destination of the answer, and the fingerprint of the encryption key.</p>
-<p>The website reconstructs this digest from its own stored copy of the request. Any difference causes verification to fail.</p>
-<figure><img src="presentation-sequence.svg" alt="Presenting a proof. The browser starts a check. The website stores a nonce and a new encryption key, and sends a link. The wallet fetches the signed request, checks it, asks the user, deletes the credential and sends an encrypted answer. The website verifies it and returns a one-time code, which the browser uses to finish." style="width:100%"><figcaption>A same-device check. The answer travels directly from the wallet to the website.</figcaption></figure>
-<div class="table-wrap"><table><thead><tr><th>Attack</th><th>Mitigation</th></tr></thead><tbody><tr><td>Replay of a recorded proof</td><td>Every request has a new nonce, and the first answer uses it up. The probability that two given nonces are equal is 2<sup>−256</sup></td></tr><tr><td>A malicious website forwarding a proof to another website</td><td>The signature covers the address of the intended website</td></tr><tr><td>Altering the fact or dates</td><td>The issuer's signature no longer verifies</td></tr><tr><td>Presenting a stolen credential without its key</td><td>The wallet's signature cannot be produced</td></tr><tr><td>Impersonating an issuer</td><td>Certificates are compared byte for byte with the website's trusted list. Names are not relied on</td></tr><tr><td>Completing another visitor's check</td><td>Completion requires a random cookie from the browser that started the check and, on the same device, a one-time code</td></tr></tbody></table></div>
+<p>For each request the verifier generates a random 32-byte <em>nonce</em>. The wallet signs a digest of the session: the verifier's address, the nonce, the destination of the answer, and the fingerprint of the encryption key.</p>
+<p>The verifier reconstructs this digest from its own stored copy of the request. Any difference causes verification to fail.</p>
+<figure><img src="presentation-sequence.svg" alt="Presenting a proof. The browser starts a check. The verifier stores a nonce and a new encryption key, and sends a link. The wallet fetches the signed request, checks it, asks the user, deletes the credential and sends an encrypted answer. The verifier checks it and returns a one-time code, which the browser uses to finish." style="width:100%"><figcaption>A same-device check. The answer travels directly from the wallet to the verifier.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Attack</th><th>Mitigation</th></tr></thead><tbody><tr><td>Replay of a recorded proof</td><td>Every request has a new nonce, and the first answer uses it up. The probability that two given nonces are equal is 2<sup>−256</sup></td></tr><tr><td>A malicious verifier forwarding a proof to another verifier</td><td>The signature covers the address of the intended verifier</td></tr><tr><td>Altering the fact or dates</td><td>The issuer's signature no longer verifies</td></tr><tr><td>Presenting a stolen credential without its key</td><td>The wallet's signature cannot be produced</td></tr><tr><td>Impersonating an issuer</td><td>Certificates are compared byte for byte with the verifier's trusted list. Names are not relied on</td></tr><tr><td>Completing another visitor's check</td><td>Completion requires a random cookie from the browser that started the check and, on the same device, a one-time code</td></tr></tbody></table></div>
 <p>Without the issuer's or holder's cooperation, a false proof requires forging an ML-DSA signature, finding a SHA-256 collision or obtaining a private key.</p>
 <h3>Relayed QR codes</h3>
 <p>When a proof is requested on one device and answered on another, an attacker can present their own request to a victim. The signatures cannot detect this. The result reports whether relay protection applied, in <code>RelayProtected</code>.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Signed by the wallet</span><span class="cb-lang">text</span></div><pre><code class="language-text">SHA-256 of:
-  the website&#x27;s address
+  the verifier&#x27;s address
   the nonce
   the encryption key&#x27;s fingerprint
   the answer&#x27;s destination
     +
-  the document type</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Verified by the website</span><span class="cb-lang">text</span></div><pre><code class="language-text">1. The request is unanswered;
+  the document type</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Verified by the verifier</span><span class="cb-lang">text</span></div><pre><code class="language-text">1. The request is unanswered;
    it is then marked as used
 2. The format matches the profile
 3. The fact is the one requested
@@ -177,12 +178,12 @@ Check
 <div class="eyebrow">Privacy</div>
 <h2>Unlinkability <a class="anchor" href="#unlinkable" aria-label="Link to this section">#</a></h2>
 <p class="lede">Two proofs are linkable if they share a value that distinguishes their holder from other people.</p>
-<p>The table lists every value a website receives, and the group of people who share it.</p><div class="table-wrap"><table><thead><tr><th>Value</th><th>Shared by</th></tr></thead><tbody><tr><td>Fact and value</td><td>All holders of the fact</td></tr><tr><td>Issuer and its certificate</td><td>All holders from that issuer. Wallets accept only the issuer's current certificate</td></tr><tr><td>Validity dates</td><td>All credentials issued in the same week</td></tr><tr><td>One-time public key</td><td>No other credential. Randomly generated</td></tr><tr><td>Random bytes and their digest</td><td>No other credential. Randomly generated</td></tr><tr><td>Both signatures</td><td>No other proof. Computed over the random values above</td></tr></tbody></table></div>
-<p>Each value is either common to a group or used once. Two proofs from one person are therefore indistinguishable from proofs by two members of the same group, including when websites share data.</p>
+<p>The table lists every value a verifier receives, and the group of people who share it.</p><div class="table-wrap"><table><thead><tr><th>Value</th><th>Shared by</th></tr></thead><tbody><tr><td>Fact and value</td><td>All holders of the fact</td></tr><tr><td>Issuer and its certificate</td><td>All holders from that issuer. Wallets accept only the issuer's current certificate</td></tr><tr><td>Validity dates</td><td>All credentials issued in the same week</td></tr><tr><td>One-time public key</td><td>No other credential. Randomly generated</td></tr><tr><td>Random bytes and their digest</td><td>No other credential. Randomly generated</td></tr><tr><td>Both signatures</td><td>No other proof. Computed over the random values above</td></tr></tbody></table></div>
+<p>Each value is either common to a group or used once. Two proofs from one person are therefore indistinguishable from proofs by two members of the same group, including when verifiers share data.</p>
 <h3>Anonymity set</h3>
 <p>The group consists of the people who hold the same fact, from the same issuer, issued in the same week. Anonymity depends on its size. An uncommon fact from a small issuer provides less anonymity than "over 18" from a large bank.</p>
 <h3>Collusion</h3>
-<p><strong>The issuer sees each one-time public key at issuance.</strong> An issuer that records these keys can identify a holder if a website discloses the keys it received. The Bareproof issuer library does not store them, but a user cannot verify this.</p>
+<p><strong>The issuer sees each one-time public key at issuance.</strong> An issuer that records these keys can identify a holder if a verifier discloses the keys it received. The Bareproof issuer library does not store them, but a user cannot verify this.</p>
 <h3>Conditions</h3>
 <p>Unlinkability also requires the wallet to use each credential once. It does not cover information outside the proof, such as IP addresses, cookies and logins.</p>
 </div>
@@ -194,21 +195,21 @@ Check
 <div class="prose">
 <div class="eyebrow">Alternatives</div>
 <h2>Comparison with zero-knowledge proofs <a class="anchor" href="#zero-knowledge" aria-label="Link to this section">#</a></h2>
-<p class="lede">Bareproof does not use zero-knowledge proofs. Both approaches prove a fact without revealing the data behind it, but they differ in what the website receives.</p>
+<p class="lede">Bareproof does not use zero-knowledge proofs. Both approaches prove a fact without revealing the data behind it, but they differ in what the verifier receives.</p>
 <h3>How a zero-knowledge proof works</h3>
-<p>A zero-knowledge proof demonstrates that a statement is true and reveals nothing else. For credentials, the statement is of the form: "I hold a credential signed by this issuer, and its date of birth is more than 18 years ago." The website receives a mathematical proof of that statement. It does not receive the credential, its signature or its public key.</p>
+<p>A zero-knowledge proof demonstrates that a statement is true and reveals nothing else. For credentials, the statement is of the form: "I hold a credential signed by this issuer, and its date of birth is more than 18 years ago." The verifier receives a mathematical proof of that statement. It does not receive the credential, its signature or its public key.</p>
 <h3>How Bareproof differs</h3>
 <p>Bareproof sends the credential itself. Privacy comes from the design of the credential: it contains a single fact, no identifier, and a key that is used once.</p>
-<p>The central difference is that <strong>the website receives values that the issuer has seen</strong>. With a zero-knowledge proof there are no such values to compare, so an issuer and a website cannot match a proof to a person even when they cooperate.</p>
-<figure><img src="collusion-comparison.svg" alt="If an issuer and a website cooperate. With Bareproof both have seen the same one-time key, so they can identify the holder. With a zero-knowledge proof the website receives only a proof, so they have no common value." style="width:100%"><figcaption>What an issuer and a website can compare if they cooperate.</figcaption></figure>
-<div class="table-wrap"><table><thead><tr><th>Property</th><th>Bareproof</th><th>Zero-knowledge proof</th></tr></thead><tbody><tr><td>Sent to the website</td><td>A one-time credential and two signatures</td><td>A proof about a credential that stays in the wallet</td></tr><tr><td>Personal data revealed</td><td>None beyond the fact. The issuer and week of issue are visible</td><td>None beyond the fact</td></tr><tr><td>Websites can link visits</td><td>No, while each credential is used once</td><td>No</td></tr><tr><td>Issuer and website together can identify the holder</td><td><strong>Yes</strong></td><td><strong>No</strong>, for the proof itself</td></tr><tr><td>Credentials needed</td><td>One per proof, issued in batches</td><td>One, reusable</td></tr><tr><td>New questions</td><td>The issuer must offer each fact</td><td>The website can ask new questions of existing data, if the proof system supports them</td></tr><tr><td>Work for the wallet</td><td>One signature</td><td>Generating a proof, which is considerably more work</td></tr><tr><td>Cryptographic complexity</td><td>Standard signatures and hashes</td><td>A specialised proof system, with more code to review</td></tr><tr><td>Resistance to quantum forgery</td><td>Yes, with ML-DSA</td><td>Depends on both the proof system and the credential's signature</td></tr></tbody></table></div>
+<p>The central difference is that <strong>the verifier receives values that the issuer has seen</strong>. With a zero-knowledge proof there are no such values to compare, so an issuer and a verifier cannot match a proof to a person even when they cooperate.</p>
+<figure><img src="collusion-comparison.svg" alt="If an issuer and a verifier cooperate. With Bareproof both have seen the same one-time key, so they can identify the holder. With a zero-knowledge proof the verifier receives only a proof, so they have no common value." style="width:100%"><figcaption>What an issuer and a verifier can compare if they cooperate.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Property</th><th>Bareproof</th><th>Zero-knowledge proof</th></tr></thead><tbody><tr><td>Sent to the verifier</td><td>A one-time credential and two signatures</td><td>A proof about a credential that stays in the wallet</td></tr><tr><td>Personal data revealed</td><td>None beyond the fact. The issuer and week of issue are visible</td><td>None beyond the fact</td></tr><tr><td>Verifiers can link visits</td><td>No, while each credential is used once</td><td>No</td></tr><tr><td>Issuer and verifier together can identify the holder</td><td><strong>Yes</strong></td><td><strong>No</strong>, for the proof itself</td></tr><tr><td>Credentials needed</td><td>One per proof, issued in batches</td><td>One, reusable</td></tr><tr><td>New questions</td><td>The issuer must offer each fact</td><td>The verifier can ask new questions of existing data, if the proof system supports them</td></tr><tr><td>Work for the wallet</td><td>One signature</td><td>Generating a proof, which is considerably more work</td></tr><tr><td>Cryptographic complexity</td><td>Standard signatures and hashes</td><td>A specialised proof system, with more code to review</td></tr><tr><td>Resistance to quantum forgery</td><td>Yes, with ML-DSA</td><td>Depends on both the proof system and the credential's signature</td></tr></tbody></table></div>
 <p>Neither approach prevents a person from lending their device, or hides an IP address.</p>
 <h3>Available zero-knowledge schemes</h3><div class="table-wrap"><table><thead><tr><th>Scheme</th><th>Resists quantum forgery</th><th>Maturity</th></tr></thead><tbody><tr><td>BBS signatures</td><td>No. Based on elliptic-curve pairings</td><td>Draft standard</td></tr><tr><td>Proofs over ECDSA credentials, such as Longfellow</td><td>No. The ECDSA signature inside could be forged</td><td>Draft specification and open-source code</td></tr><tr><td>Proofs over ML-DSA credentials</td><td>Yes, with a suitable proof system</td><td>Research. We know of no wallet standard that supports it</td></tr></tbody></table></div>
 <h3>Reasons for the current design</h3>
 <p>One-time credentials work with existing wallet standards, rely on standard algorithms and resist quantum forgery. We know of no zero-knowledge scheme that currently offers all three. The trade-off is the collusion risk described above.</p>
-<p>Where an issuer and a website must be prevented from identifying a user together, Bareproof is not sufficient and a zero-knowledge scheme is required.</p>
+<p>Where an issuer and a verifier must be prevented from identifying a user together, Bareproof is not sufficient and a zero-knowledge scheme is required.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the website receives</span><span class="cb-lang">text</span></div><pre><code class="language-text">Bareproof
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the verifier receives</span><span class="cb-lang">text</span></div><pre><code class="language-text">Bareproof
   over 18: true
   one-time public key   (issuer saw it)
   issuer&#x27;s signature    (issuer saw it)
@@ -246,7 +247,7 @@ Zero-knowledge
 <div class="eyebrow">Building block</div>
 <h2>Answer encryption <a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h2>
 <p class="lede">Answers are encrypted inside HTTPS, which protects them from intermediaries such as proxies and from request logs.</p>
-<p>The website generates a new key pair for each request, and the wallet generates another for its answer. Both derive a shared secret with elliptic-curve Diffie–Hellman on P-256. The answer is encrypted with AES-256-GCM, which also detects modification.</p>
+<p>The verifier generates a new key pair for each request, and the wallet generates another for its answer. Both derive a shared secret with elliptic-curve Diffie–Hellman on P-256. The answer is encrypted with AES-256-GCM, which also detects modification.</p>
 <p><strong>This is the only component vulnerable to a quantum computer.</strong> The wallet standards do not yet define a post-quantum alternative. An attacker would have to record the traffic and also break HTTPS. The attacker would then learn the fact and the one-time values, which contain no name. Proofs could not be forged, because authenticity does not depend on this layer.</p>
 </div>
 <div class="rail"></div>
@@ -274,7 +275,7 @@ Zero-knowledge
 <div class="eyebrow">Limits</div>
 <h2>Security assumptions <a class="anchor" href="#assumptions" aria-label="Link to this section">#</a></h2>
 <p class="lede">The properties on this page hold only while these assumptions do.</p>
-<div class="table-wrap"><table><thead><tr><th>Assumption</th><th>Consequence if it fails</th></tr></thead><tbody><tr><td>ML-DSA-65 signatures cannot be forged</td><td>Proofs can be forged. The algorithm must be replaced and all credentials reissued</td></tr><tr><td>SHA-256 collisions cannot be found</td><td>An issuer's signature could apply to a different item</td></tr><tr><td>Random numbers are unpredictable</td><td>Keys could be guessed, or visits linked</td></tr><tr><td>Issuer records are accurate and issuer keys are secure</td><td>False facts are signed and accepted until websites stop trusting the issuer</td></tr><tr><td>Shared storage keeps its record of used values</td><td>A proof could be accepted more than once</td></tr><tr><td>Wallets follow the protocol</td><td>Visits could be linked. Issuers cannot currently verify which wallet is in use</td></tr><tr><td>The holder is the person using the device</td><td>The proof describes the holder, not the person present</td></tr><tr><td>The implementation is correct</td><td>Any property could fail. An independent review is needed before production use</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Assumption</th><th>Consequence if it fails</th></tr></thead><tbody><tr><td>ML-DSA-65 signatures cannot be forged</td><td>Proofs can be forged. The algorithm must be replaced and all credentials reissued</td></tr><tr><td>SHA-256 collisions cannot be found</td><td>An issuer's signature could apply to a different item</td></tr><tr><td>Random numbers are unpredictable</td><td>Keys could be guessed, or visits linked</td></tr><tr><td>Issuer records are accurate and issuer keys are secure</td><td>False facts are signed and accepted until verifiers stop trusting the issuer</td></tr><tr><td>Shared storage keeps its record of used values</td><td>A proof could be accepted more than once</td></tr><tr><td>Wallets follow the protocol</td><td>Visits could be linked. Issuers cannot currently verify which wallet is in use</td></tr><tr><td>The holder is the person using the device</td><td>The proof describes the holder, not the person present</td></tr><tr><td>The implementation is correct</td><td>Any property could fail. An independent review is needed before production use</td></tr></tbody></table></div>
 <p>See also the <a href="security.html#limits">known limits</a>.</p>
 </div>
 <div class="rail"></div>

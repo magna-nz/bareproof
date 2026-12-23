@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Testing without a phone - Bareproof</title>
-<meta name="description" content="Test an issuer and a website with the Bareproof test wallet.">
+<meta name="description" content="Test an issuer and a verifier with the Bareproof test wallet.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,6 +25,7 @@
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
 <li><a href="install.html">Installing Bareproof</a></li>
@@ -35,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -67,7 +68,7 @@
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">See it work</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">git clone https://github.com/magna-nz/bareproof
 cd bareproof
-dotnet run --project samples/Over18</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">A whole check</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
+dotnet run --project samples/Over18</code></pre></div><p class="rail-note">Everything runs on your computer. It needs the .NET 10 SDK and nothing else.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">A whole check</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Website.Tests/WineShopTests.cs">await using var world = await World.StartAsync();
 var (link, code) = await world.OfferAsync(&quot;alice&quot;);
 Assert.Equal(1, await world.Wallet
     .CollectAsync(link!, code, count: 1));
@@ -90,7 +91,7 @@ var next = await world.Wallet.PresentAsync(
 using var finish = await browser.PostAsync(
     &quot;/age-check/finish&quot;, World.Code(next));
 Assert.Equal(&quot;/wine&quot;,
-    finish.Headers.Location?.OriginalString);</code></pre></div></div>
+    finish.Headers.Location?.OriginalString);</code></pre></div><p class="rail-note">The test wallet collects a credential from the issuer, then answers the verifier's request over HTTPS.</p></div>
 </div>
 </section>
 <section class="section" id="run-samples">
@@ -101,7 +102,7 @@ Assert.Equal(&quot;/wine&quot;,
 <p>Start the bank. In a second terminal, give its public text to the shop and start that. Sign in to the bank as a test user at <code>https://localhost:7001/sign-in/alice</code>.</p>
 <p>The bank makes a new key each time it starts, so start the shop again too. Phone wallets can't reach <code>localhost</code>, so the browser shows only the pages, not a finished check.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Terminal 1</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet run --project samples/Issuer</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Terminal 2</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">Bareproof__Site__Issuers__ExampleBank=$(curl -sk https://localhost:7001/for-websites) \
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Terminal 1</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet run --project samples/Issuer</code></pre></div><p class="rail-note">The bank runs at <code>https://localhost:7001</code>.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Terminal 2</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">Bareproof__Site__Issuers__ExampleBank=$(curl -sk https://localhost:7001/for-verifiers) \
   dotnet run --project samples/Website</code></pre></div><p class="rail-note"><code>-k</code> skips the certificate check. Use it only with <code>localhost</code>.</p></div>
 </div>
 </section>

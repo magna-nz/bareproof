@@ -62,3 +62,5 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-23:** Separate sample apps for an issuer and a website, with tests to copy. The docs gained rule examples, user records, settings, and a page on how it works underneath.
 - **2026-12-23:** Every change to `main` now needs a pull request, the code owner's approval and passing tests. A version tag publishes to NuGet.
 - **2026-12-23:** The docs are now separate pages, with a Getting Started section. The samples also show a custom rule, from the issuer to the website.
+- **2026-12-23:** The docs and README now lead with the open standards used, what is supported from each, and that no certification has been done. They also explain how an issuer can build the wallet into its own app, and the privacy limit that brings.
+- **2026-12-23:** The docs and README now say *verifier* instead of *website*, because it can also be the server behind a mobile app. Each example has a short explanation under it.

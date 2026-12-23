@@ -436,6 +436,7 @@ What the design cannot fix yet, and what lowers the risk:
 | **Issuer and site working together can identify a user**, by matching keys, signatures or random values | Only zero-knowledge proofs fix this. The issuer library never stores the values that would allow it |
 | **A person can lend their phone or answer for someone else** | Ask the wallet to check a fingerprint or face |
 | **A proof from another device can be relayed** | Use the same-device flow for anything important. The site is told which it got |
+| **The wallet sees which sites ask**, so an issuer that makes the wallet could learn this too | The wallet must not report it to the issuer. Nothing in the protocol prevents it |
 | **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
 | **IP addresses, cookies and accounts** still identify users | Outside this library |
 | **A restarted server forgets the highest trust list sequence**, so it could accept an older list that has not expired | Keep list lifetimes short, such as a week |

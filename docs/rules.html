@@ -25,6 +25,7 @@
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
 <li><a href="install.html">Installing Bareproof</a></li>
@@ -35,8 +36,8 @@
 </ul></div>
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html" aria-current="page">Your own rules</a><ul class="sub-nav"><li><a href="#rules">Building blocks</a></li><li><a href="#rule-examples">Examples</a></li></ul></li>
-<li><a href="website.html">Check proofs</a></li>
-<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Reference</p><ul>
@@ -65,7 +66,7 @@ var localAdult = Fact.Define(
     name: &quot;Adult resident&quot;,
     Rule.All(
         Rule.AgeAtLeast(&quot;birth_date&quot;, 18),
-        Rule.OneOf(&quot;city&quot;, &quot;Wellington&quot;, &quot;Auckland&quot;)));</code></pre></div></div>
+        Rule.OneOf(&quot;city&quot;, &quot;Wellington&quot;, &quot;Auckland&quot;)));</code></pre></div><p class="rail-note">The first fact is built in. The second is your own, and needs both parts to be true.</p></div>
 </div>
 <div class="row">
 <div class="prose">
@@ -75,16 +76,16 @@ var localAdult = Fact.Define(
 <p>An age counts only once the birthday has begun everywhere on Earth, so nobody is approved a few hours early.</p>
 <h3>Changing a rule</h3>
 <p>Give it a new version. The version is part of the fact's name, so an old credential can't pass under a new meaning.</p>
-<h3>What a website can ask for</h3>
+<h3>What a verifier can ask for</h3>
 <p>Only facts that an issuer offers. A site can combine up to 8 of them. Two separate facts don't prove they belong to one person, so use a single <code>All</code> rule when that matters.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Combine facts on a website</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// Every fact is needed.
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Combine facts on a verifier</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">// Every fact is needed.
 var both = ProofPolicy.AllOf(over18, member);
 
 // Either will do.
 var either = ProofPolicy.AnyOf(
     ProofPolicy.Require(over65),
-    ProofPolicy.Require(student));</code></pre></div></div>
+    ProofPolicy.Require(student));</code></pre></div><p class="rail-note">Give either policy to a check in place of a single fact. The client then answers for each fact it asks for.</p></div>
 </div>
 </section>
 <section class="section" id="rule-examples">
@@ -99,24 +100,24 @@ var either = ProofPolicy.AnyOf(
 <h3>Allowed to drive</h3>
 <p>If nobody recorded whether a driver is suspended, the answer is unknown, so there is no credential. Text must match exactly: <code>Car</code> is not <code>car</code>.</p>
 <h3>One of several reasons</h3>
-<p>The website learns only that the discount applies, not whether it is for age or study.</p>
+<p>The verifier learns only that the discount applies, not whether it is for age or study.</p>
 <h3>A loyal customer</h3>
 <p>Numbers are whole numbers. For money, use cents.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Teenager</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var teenager = Rule.All(
     Rule.AgeAtLeast(&quot;birth_date&quot;, 13),
-    Rule.AgeUnder(&quot;birth_date&quot;, 20));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Allowed to drive</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var canDrive = Rule.All(
+    Rule.AgeUnder(&quot;birth_date&quot;, 20));</code></pre></div><p class="rail-note">True from the 13th birthday until the 20th.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Allowed to drive</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var canDrive = Rule.All(
     Rule.OneOf(&quot;licence_class&quot;, &quot;car&quot;, &quot;truck&quot;),
     Rule.StillValid(&quot;licence_ends&quot;),
-    Rule.Not(Rule.IsTrue(&quot;is_suspended&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Senior or student</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var getsDiscount = Rule.Any(
+    Rule.Not(Rule.IsTrue(&quot;is_suspended&quot;)));</code></pre></div><p class="rail-note">True for a car or truck licence that is in date, if the driver is recorded as not suspended.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Senior or student</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var getsDiscount = Rule.Any(
     Rule.AgeAtLeast(&quot;birth_date&quot;, 65),
     Rule.All(
         Rule.IsTrue(&quot;is_student&quot;),
-        Rule.StillValid(&quot;course_ends&quot;)));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Loyal customer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var goldMember = Rule.All(
+        Rule.StillValid(&quot;course_ends&quot;)));</code></pre></div><p class="rail-note">True for anyone aged 65 or over, or for a current student.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Loyal customer</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var goldMember = Rule.All(
     Rule.AtLeast(&quot;points&quot;, 5_000),
     Rule.OnOrBefore(&quot;joined&quot;,
         new DateOnly(2024, 12, 31)),
-    Rule.Not(Rule.Equal(&quot;status&quot;, &quot;closed&quot;)));</code></pre></div></div>
+    Rule.Not(Rule.Equal(&quot;status&quot;, &quot;closed&quot;)));</code></pre></div><p class="rail-note">True for at least 5,000 points, a join date before 2025 and an account that isn't closed.</p></div>
 </div>
 <div class="row">
 <div class="prose">
@@ -137,21 +138,21 @@ var either = ProofPolicy.AnyOf(
 var goodTenant = Rule.All(
     Rule.IsTrue(&quot;owes_nothing&quot;),
     Rule.AtMost(&quot;late_days&quot;, 5),
-    Rule.IsTrue(&quot;has_home_in_auckland&quot;));</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">rule.json</span><span class="cb-lang">json</span></div><pre><code class="language-json" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">{ &quot;rule&quot;: &quot;all&quot;, &quot;rules&quot;: [
+    Rule.IsTrue(&quot;has_home_in_auckland&quot;));</code></pre></div><p class="rail-note">Your code does the calculation, and the rule uses the result.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">rule.json</span><span class="cb-lang">json</span></div><pre><code class="language-json" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">{ &quot;rule&quot;: &quot;all&quot;, &quot;rules&quot;: [
   { &quot;rule&quot;: &quot;age_at_least&quot;,
     &quot;attribute&quot;: &quot;birth_date&quot;, &quot;years&quot;: 18 },
   { &quot;rule&quot;: &quot;one_of&quot;, &quot;attribute&quot;: &quot;city&quot;,
-    &quot;values&quot;: [&quot;Auckland&quot;, &quot;Wellington&quot;] } ] }</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Load the rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">using var json = JsonDocument.Parse(text);
-var rule = Rule.FromJson(json.RootElement);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Test a rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var user = new UserAttributes()
+    &quot;values&quot;: [&quot;Auckland&quot;, &quot;Wellington&quot;] } ] }</code></pre></div><p class="rail-note">The same kind of rule, written as JSON. This one is for an adult who lives in either city.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Load the rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">using var json = JsonDocument.Parse(text);
+var rule = Rule.FromJson(json.RootElement);</code></pre></div><p class="rail-note"><code>text</code> is the content of the file. A mistake in it throws an error when it is loaded.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Test a rule</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="tests/Bareproof.Core.Tests/Rules/DocsRuleTests.cs">var user = new UserAttributes()
     .Set(&quot;birth_date&quot;, new DateOnly(1990, 4, 12));
 var now = DateTimeOffset.UtcNow;
 
 // Over the three weeks that a credential may last.
 var answer = Rule.AgeAtLeast(&quot;birth_date&quot;, 18)
-    .Evaluate(user, now, now.AddDays(21));</code></pre></div></div>
+    .Evaluate(user, now, now.AddDays(21));</code></pre></div><p class="rail-note"><code>answer</code> is <code>Truth.True</code>, because this person stays over 18 for the whole period.</p></div>
 </div>
 </section>
-<nav class="pager" aria-label="Previous and next page"><a href="going-live.html"><span>Previous</span>Going live</a><a class="next" href="website.html"><span>Next</span>Check proofs</a></nav>
+<nav class="pager" aria-label="Previous and next page"><a href="going-live.html"><span>Previous</span>Going live</a><a class="next" href="issuer.html"><span>Next</span>Issuer</a></nav>
 <footer class="site-foot">
 <p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>

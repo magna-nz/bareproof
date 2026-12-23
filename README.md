@@ -1,73 +1,136 @@
-# Bareproof
+<div align="center">
+  <img src="docs/mark.svg" alt="Bareproof mark" width="104" />
+  <h1>Bareproof</h1>
+  <p><strong>.NET libraries for age and attribute verification with minimal data disclosure, built on ISO and OpenID standards.</strong></p>
+  <p>
+    <a href="https://github.com/magna-nz/bareproof/actions/workflows/ci.yml"><img src="https://github.com/magna-nz/bareproof/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+    <a href="https://github.com/magna-nz/bareproof/actions/workflows/docs.yml"><img src="https://github.com/magna-nz/bareproof/actions/workflows/docs.yml/badge.svg?branch=main" alt="Docs" /></a>
+    <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License" /></a>
+  </p>
+  <p>
+    <a href="https://magna-nz.github.io/bareproof/standards.html"><img src="https://img.shields.io/badge/standards-ISO%20mdoc%20%C2%B7%20OpenID4VCI%20%C2%B7%20OpenID4VP-1F7A6D" alt="Standards: ISO mdoc, OpenID4VCI and OpenID4VP" /></a>
+    <a href="https://magna-nz.github.io/bareproof/science.html#signatures"><img src="https://img.shields.io/badge/signatures-ML--DSA--65-3E5470" alt="Signatures: ML-DSA-65" /></a>
+  </p>
+  <p><a href="https://magna-nz.github.io/bareproof/">Documentation</a></p>
+</div>
 
-[![ci](https://github.com/magna-nz/bareproof/actions/workflows/ci.yml/badge.svg)](https://github.com/magna-nz/bareproof/actions/workflows/ci.yml)
+<br />
 
-**[Read the documentation](https://magna-nz.github.io/bareproof/)**
-
-.NET libraries for age and attribute verification with minimal data disclosure. A website can confirm a fact about a person, such as being over 18, without receiving their name, date of birth or other personal details.
+A verifier, such as a website or a mobile app, can confirm a fact about a person, such as being over 18, without receiving their name, date of birth or other personal details.
 
 > **Not ready for real identities.** No outside security expert has reviewed the libraries, and they have not been used on real phones. See the [status](https://magna-nz.github.io/bareproof/status.html) and [limits](https://magna-nz.github.io/bareproof/security.html#limits).
 
 ## How it works
 
-![The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used.](docs/overview-diagram.svg)
+<div align="center">
+  <img src="docs/overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The verifier asks, and the wallet answers yes. The issuer is never told where a proof is used." width="820" />
+</div>
 
-1. An **issuer** that already knows the person, such as a bank, gives their phone wallet one-time credentials.
-2. A **website** asks a yes/no question.
-3. The **wallet** asks its owner, then sends a signed "yes".
+1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI.
+2. A **verifier**, such as a website or a mobile app, asks a yes/no question over OpenID4VP.
+3. The client, called the **wallet**, asks its owner, then sends a signed "yes" straight to the verifier.
+
+## Built on open standards
+
+| Part | Standard |
+|---|---|
+| Credential format | [ISO/IEC 18013-5](https://www.iso.org/standard/69084.html) (mdoc), also used for mobile driving licences |
+| Collecting credentials | [OpenID4VCI 1.0](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html) |
+| Presenting proofs | [OpenID4VP 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html) |
+| Signatures | [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) (ML-DSA-65), designed to resist quantum computers |
+
+[Every standard, and what is supported](https://magna-nz.github.io/bareproof/standards.html)
 
 ## Install
 
 The packages are not on NuGet yet. Until the first release, [build them yourself](https://magna-nz.github.io/bareproof/install.html#from-source).
 
-For an issuer:
-
 ```bash
 dotnet add package Bareproof.Issuer.AspNetCore --prerelease
 ```
 
-For a website:
+For an app that gives credentials to its users.
 
 ```bash
 dotnet add package Bareproof.Verifier.AspNetCore --prerelease
 ```
 
-## Add it to an issuer
+For an app that asks for a fact and checks the answer.
+
+## Issuer
+
+Set it up:
 
 ```csharp
 builder.Services.AddBareproofIssuer<UserRecords>("https://id.example", issuer =>
 {
     issuer.Facts.Add(Fact.AgeAtLeast(18));
-    if (builder.Environment.IsDevelopment()) issuer.UseDevelopmentDefaults();
+    if (builder.Environment.IsDevelopment())
+    {
+        issuer.UseDevelopmentDefaults();
+    }
 });
 
 var app = builder.Build();
 app.MapBareproofIssuer().RequireRateLimiting("wallets");
 ```
 
-`UserRecords` is your class that looks up a user, and `wallets` is your rate limit policy. [Full steps](https://magna-nz.github.io/bareproof/add-to-apps.html#issuer-app)
+`UserRecords` is your class that looks up a user, and `wallets` is your rate limit policy. `MapBareproofIssuer` adds the addresses that the client calls to collect its credentials.
 
-## Add it to a website
+Then offer the credentials to a signed-in user:
 
 ```csharp
-builder.Services.AddBareproofVerifier("https://shop.example", site =>
+app.MapPost("/offer", async (ClaimsPrincipal user, OpenIdIssuer issuer) =>
 {
-    site.Trust("ExampleBank", MdocClaim.AgeOver18);
-    if (builder.Environment.IsDevelopment()) site.UseDevelopmentDefaults();
+    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    var offer = await issuer.CreateOfferAsync(userId, "age_over_18");
+    if (offer is null)
+    {
+        return Results.NotFound();
+    }
+    return Results.Ok(new { offer.Link, offer.TransactionCode });
+}).RequireAuthorization();
+```
+
+The link holds a one-time code, not the credentials. The client opens it, swaps the code for a token, and sends a new public key for each credential. The library checks the rule again, signs the credentials, and returns them in the reply over HTTPS. [Full steps](https://magna-nz.github.io/bareproof/add-to-apps.html#issuer-app)
+
+## Verifier
+
+Set it up, and add a check:
+
+```csharp
+builder.Services.AddBareproofVerifier("https://shop.example", verifier =>
+{
+    verifier.Trust("ExampleBank", MdocClaim.AgeOver18);
+    if (builder.Environment.IsDevelopment())
+    {
+        verifier.UseDevelopmentDefaults();
+    }
 });
 
 var app = builder.Build();
 app.MapBareproofVerifier().RequireRateLimiting("visitors");
 
 app.MapBareproofCheck("/age-check", MdocClaim.AgeOver18, (http, result) =>
-    Results.Redirect(result.IsValid ? "/wine" : "/sorry")).RequireRateLimiting("visitors");
+{
+    if (!result.IsValid)
+    {
+        return Results.Redirect("/sorry");
+    }
+    return Results.Redirect("/wine");
+}).RequireRateLimiting("visitors");
 ```
+
+`ExampleBank` is the issuer's public text, in your settings. The client sends its answer to an address that `MapBareproofVerifier` adds. The library checks the signatures, and then your code runs with the result.
+
+Add a button to your page:
 
 ```html
 <form method="post" action="/age-check"><button>Prove I'm over 18</button></form>
 ```
 
-`ExampleBank` is the issuer's public text, in your settings. [Full steps](https://magna-nz.github.io/bareproof/add-to-apps.html#website-app)
+It opens the wallet on the same device, and brings the visitor back afterwards. This is for a website. For a mobile app, see [the verifier guide](https://magna-nz.github.io/bareproof/verifier.html). [Full steps](https://magna-nz.github.io/bareproof/add-to-apps.html#verifier-app)
 
 ## Add a rule
 
@@ -80,7 +143,7 @@ var loyalCustomer = Fact.Define("loyal_customer", version: 1, docType: "example.
 issuer.Facts.Add(loyalCustomer);
 ```
 
-[Create your first rule](https://magna-nz.github.io/bareproof/first-rule.html)
+The issuer checks this rule against its own records. The verifier learns only that the answer is yes, not when the person joined. [Create your first rule](https://magna-nz.github.io/bareproof/first-rule.html)
 
 ## More
 

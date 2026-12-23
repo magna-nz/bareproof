@@ -20,10 +20,13 @@ public static class WineShop
         var isDevelopment = builder.Environment.IsDevelopment();
 
         // Always set Bareproof:Site:Issuers:ExampleBank. In production, also set Bareproof:Site:Key and Certificate. See "Keys and storage" in the docs.
-        builder.Services.AddBareproofVerifier(builder.Configuration["Address"]!, site =>
+        builder.Services.AddBareproofVerifier(builder.Configuration["Address"]!, verifier =>
         {
-            site.Trust("ExampleBank", MdocClaim.AgeOver18, LoyalCustomer);
-            if (isDevelopment) site.UseDevelopmentDefaults();
+            verifier.Trust("ExampleBank", MdocClaim.AgeOver18, LoyalCustomer);
+            if (isDevelopment)
+            {
+                verifier.UseDevelopmentDefaults();
+            }
         });
         if (!isDevelopment)
         {
@@ -62,13 +65,24 @@ public static class WineShop
             <form method="post" action="/discount"><button>Get the loyal customer discount</button></form>
             """));
 
-        app.MapBareproofCheck("/age-check", MdocClaim.AgeOver18, (http, result) => result.IsValid
-            ? Results.SignIn(new ClaimsPrincipal(new ClaimsIdentity([new Claim("over_18", "yes")], "Bareproof")), new() { RedirectUri = "/wine" })
-            : Results.Redirect("/sorry")).RequireRateLimiting("visitors");
+        app.MapBareproofCheck("/age-check", MdocClaim.AgeOver18, (http, result) =>
+        {
+            if (!result.IsValid)
+            {
+                return Results.Redirect("/sorry");
+            }
+            var visitor = new ClaimsPrincipal(new ClaimsIdentity([new Claim("over_18", "yes")], "Bareproof"));
+            return Results.SignIn(visitor, new() { RedirectUri = "/wine" });
+        }).RequireRateLimiting("visitors");
 
-        app.MapBareproofCheck("/discount", LoyalCustomer, (http, result) => result.IsValid
-            ? Page("<p>Your discount code is EXAMPLE10.</p>")
-            : Results.Redirect("/sorry")).RequireRateLimiting("visitors");
+        app.MapBareproofCheck("/discount", LoyalCustomer, (http, result) =>
+        {
+            if (!result.IsValid)
+            {
+                return Results.Redirect("/sorry");
+            }
+            return Page("<p>Your discount code is EXAMPLE10.</p>");
+        }).RequireRateLimiting("visitors");
 
         app.MapGet("/wine", () => Page("<p>Welcome to the wine section.</p>")).RequireAuthorization("adults");
         app.MapGet("/sorry", () => Page("<p>We couldn't check that. <a href=\"/\">Try again</a></p>"));
