@@ -45,7 +45,7 @@ validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800
 
 ## 3. Credential format (ISO mdoc)
 
-`24(x)` is CBOR tag 24 around a byte string holding encoded `x`. Write shortest-form, definite-length CBOR with map keys in the order shown. When reading, accept map keys in **any** order: Multipaz uses another one.
+`24(x)` is CBOR tag 24 around a byte string holding encoded `x`. Write shortest-form, definite-length CBOR with map keys in the order shown. When parsing, accept map keys in **any** order: Multipaz uses another one in the parts that no issuer signs. The profile check below is stricter for the signed parts.
 
 ```
 IssuerSigned = { "nameSpaces": { ns: [ 24(IssuerSignedItem) ] }, "issuerAuth": COSE_Sign1 }
@@ -101,6 +101,7 @@ Unknown fields are kept and reported in `UnknownFields`, so credentials from oth
 | `WrongFixedValue` | `digestID` is not 0, `random` is not 32 bytes, or the version, hash or algorithm differs |
 | `ValueNotTrue` | `elementValue` is not `true` |
 | `DatesNotWeekly` | The rules in section 2 fail |
+| `WrongEncoding` | `24(IssuerSignedItem)` or `24(MSO)` is not byte for byte what a writer following this section makes, such as map keys in another order. So how a credential is written says nothing about its owner |
 
 ## 4. Certificates and trust
 
@@ -550,7 +551,7 @@ namespace Bareproof.Core.Mdoc
 {
     public sealed class MalformedMdocException(string message) : Exception(message);
 
-    public enum ProfileViolation { UnknownField, NotOneClaim, WrongFixedValue, ValueNotTrue, DatesNotWeekly }
+    public enum ProfileViolation { UnknownField, NotOneClaim, WrongFixedValue, ValueNotTrue, DatesNotWeekly, WrongEncoding }
 
     public sealed class ProfileViolationException(ProfileViolation reason, string field) : Exception($"{reason}: {field}")
     {

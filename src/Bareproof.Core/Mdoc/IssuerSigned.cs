@@ -50,7 +50,7 @@ public sealed class IssuerSigned
         MlDsa.RequirePublicKey(devicePublicKey);
         if (!validity.IsWeekly()) throw new ArgumentException("Use ValidityPeriod.For. Other dates could identify a person.", nameof(validity));
 
-        var item = EncodeItem(claim.Element);
+        var item = EncodeItem(claim.Element, RandomNumberGenerator.GetBytes(RandomSize));
         var mso = MobileSecurityObject.Encode(claim, SHA256.HashData(item), devicePublicKey, validity);
         var issuerAuth = await CoseSign1.CreateAsync(issuer.Key, StrictCbor.Embed(mso), detached: false, issuer.CertificateDer, ct).ConfigureAwait(false);
 
@@ -111,24 +111,32 @@ public sealed class IssuerSigned
 
         Require(item.Value is true, ProfileViolation.ValueNotTrue, "elementValue");
         Require(Validity.IsWeekly(), ProfileViolation.DatesNotWeekly, "mso.validityInfo");
-        return new MdocClaim(DocType, item.Namespace, item.Element);
+
+        // One credential has one encoding, so that nothing can be told from how it is written, such as the order of its fields.
+        var claim = new MdocClaim(DocType, item.Namespace, item.Element);
+        RequireEncoding(_receivedItems[0].Span, EncodeItem(item.Element, item.Random), "item");
+        RequireEncoding(_payload, StrictCbor.Embed(MobileSecurityObject.Encode(claim, _mso.Digests.Values.Single(), DevicePublicKey, Validity)), "mso");
+        return claim;
     }
 
     internal static void RequireFixed(bool condition, string field) => Require(condition, ProfileViolation.WrongFixedValue, field);
+
+    private static void RequireEncoding(ReadOnlySpan<byte> received, ReadOnlySpan<byte> expected, string field) =>
+        Require(received.SequenceEqual(expected), ProfileViolation.WrongEncoding, field);
 
     private static void Require(bool condition, ProfileViolation reason, string field)
     {
         if (!condition) throw new ProfileViolationException(reason, field);
     }
 
-    private static byte[] EncodeItem(string element)
+    private static byte[] EncodeItem(string element, byte[] random)
     {
         var writer = StrictCbor.Writer();
         writer.WriteStartMap(4);
         writer.WriteTextString("digestID");
         writer.WriteInt32(0);
         writer.WriteTextString("random");
-        writer.WriteByteString(RandomNumberGenerator.GetBytes(RandomSize));
+        writer.WriteByteString(random);
         writer.WriteTextString("elementIdentifier");
         writer.WriteTextString(element);
         writer.WriteTextString("elementValue");

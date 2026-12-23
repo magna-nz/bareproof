@@ -158,4 +158,19 @@ public class ProfileTests
     }
 
     private static byte[] Digest(CredentialBuilder builder) => Bytes(SHA256.HashData(builder.EncodedItem));
+
+    public static TheoryData<string, string> Orders => new() { { "item", "item" }, { "mso", "mso" }, { "device key", "mso" }, { "dates", "mso" } };
+
+    /// <summary>Correctly signed, with every value right. Only the order of the fields in one signed part is not the one in the specification.</summary>
+    [Theory, MemberData(nameof(Orders))]
+    public void Signed_fields_in_another_order(string part, string field)
+    {
+        void Change(CredentialBuilder b) => (part switch { "item" => b.Item, "mso" => b.Mso, "device key" => b.DeviceKey, _ => b.Validity }).Reverse();
+        AssertRefused(ProfileViolation.WrongEncoding, field, Change);
+
+        // Still readable, because only the profile fixes the order.
+        var builder = new CredentialBuilder();
+        Change(builder);
+        Assert.True(IssuerSigned.Parse(builder.Build()).VerifyIssuer());
+    }
 }
