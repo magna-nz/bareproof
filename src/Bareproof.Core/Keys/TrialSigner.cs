@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using Bareproof.Core.Crypto;
 
 namespace Bareproof.Core.Keys;
@@ -13,26 +12,49 @@ internal sealed class TrialSigner(TimeProvider clock)
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     private readonly Lock _lock = new();
-    private (ISigningKey Key, RefreshingCache<ISigningKey> Result)? _last;
+    private Trial? _last;
 
-    /// <summary>Throws what the key threw, or a <see cref="SigningKeyException"/>, if it cannot sign.</summary>
+    /// <exception cref="SigningKeyException">The key cannot sign.</exception>
     public async Task CheckAsync(ISigningKey key, CancellationToken ct)
     {
-        RefreshingCache<ISigningKey> result;
+        var publicKey = key.PublicKey;
+        Trial trial;
         lock (_lock)
         {
-            if (_last is null || !ReferenceEquals(_last.Value.Key, key))
-                _last = (key, new RefreshingCache<ISigningKey>(token => SignAsync(key, token), (_, _, _) => true, new RefreshTimes(Interval, Interval, Timeout), clock, isGone: _ => true));
-            result = _last.Value.Result;
+            // Not by object, because a key ring may make new ones on every call.
+            if (_last is null || !_last.PublicKey.AsSpan().SequenceEqual(publicKey)) _last = new Trial([.. publicKey], clock);
+            trial = _last;
+            trial.Key = key;
         }
-        var (_, failure) = await result.GetAsync(ct).ConfigureAwait(false);
-        if (failure is TimeoutException) throw new SigningKeyException($"The current key did not sign within {Timeout.TotalSeconds:0} seconds.", failure);
-        if (failure is not null) ExceptionDispatchInfo.Throw(failure);
+        var (_, failure) = await trial.Result.GetAsync(ct).ConfigureAwait(false);
+        if (failure is null) return;
+        throw failure switch
+        {
+            TimeoutException => new SigningKeyException($"The current key did not sign within {Timeout.TotalSeconds:0} seconds.", failure),
+            SigningKeyException known => known.Copy(),
+            _ => new SigningKeyException($"The current key failed with {failure.GetType().Name}.", failure),
+        };
     }
 
     private static async Task<ISigningKey> SignAsync(ISigningKey key, CancellationToken ct)
     {
         var signature = await key.SignAsync([.. Message], ct).ConfigureAwait(false);
         return MlDsa.Verify(key.PublicKey, Message, signature) ? key : throw new SigningKeyException("The current key made a signature that is not valid.");
+    }
+
+    private sealed class Trial
+    {
+        private volatile ISigningKey? _key;
+
+        public Trial(byte[] publicKey, TimeProvider clock)
+        {
+            PublicKey = publicKey;
+            Result = new RefreshingCache<ISigningKey>(ct => SignAsync(_key!, ct), (_, _, _) => true, new RefreshTimes(Interval, Interval, Timeout), clock, isGone: _ => true);
+        }
+
+        public byte[] PublicKey { get; }
+        public RefreshingCache<ISigningKey> Result { get; }
+        /// <summary>The newest object for this key. An older one may no longer work.</summary>
+        public ISigningKey Key { set => _key = value; }
     }
 }

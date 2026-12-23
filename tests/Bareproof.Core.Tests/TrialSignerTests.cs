@@ -37,9 +37,11 @@ public class TrialSignerTests
         await CheckAsync();
         _key.Failure = new IOException("x");
         Wait(60);
-        Assert.Same(_key.Failure, await Assert.ThrowsAsync<IOException>(() => CheckAsync()));
+        var error = await Assert.ThrowsAsync<SigningKeyException>(() => CheckAsync());
+        Assert.Equal("The current key failed with IOException.", error.Message);
+        Assert.Same(_key.Failure, error.InnerException);
         Wait(2.9);
-        await Assert.ThrowsAsync<IOException>(() => CheckAsync());
+        await Assert.ThrowsAsync<SigningKeyException>(() => CheckAsync());
         Assert.Equal(2, _key.Calls);
         _key.Failure = null;
         Wait(0.1);
@@ -50,9 +52,64 @@ public class TrialSignerTests
     public async Task Another_key_is_tried_at_once()
     {
         await CheckAsync();
-        var broken = new Key(TestKeys.Issuer) { Failure = new IOException() }; // Even with the same public key.
-        await Assert.ThrowsAsync<IOException>(() => _trial.CheckAsync(broken, default));
+        await Assert.ThrowsAsync<SigningKeyException>(() => _trial.CheckAsync(new Key(TestKeys.Site) { Failure = new IOException() }, default));
         await CheckAsync();
+    }
+
+    /// <summary>A key ring of the app's own may do this.</summary>
+    [Fact]
+    public async Task New_objects_for_the_same_key_share_the_limit_and_the_newest_is_used()
+    {
+        var keys = Enumerable.Range(0, 50).Select(_ => new Key(TestKeys.Issuer)).ToArray();
+        foreach (var key in keys) await _trial.CheckAsync(key, default);
+        Assert.Equal(1, keys.Sum(k => k.Calls));
+        Wait(60);
+        await CheckAsync();
+        Assert.Equal((1, 1), (keys.Sum(k => k.Calls), _key.Calls));
+    }
+
+    /// <summary>One object for everyone would collect the stack traces of all its callers, and so fill the logs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_remembered_failure_is_new_for_each_caller_and_does_not_grow(bool isKnown)
+    {
+        _key.Failure = isKnown ? new SigningKeyException("x", new IOException()) : new IOException();
+        var errors = new List<Exception>();
+        for (var i = 0; i < 50; i++) errors.Add(await Assert.ThrowsAsync<SigningKeyException>(() => CheckAsync()));
+        Assert.Equal(1, _key.Calls);
+        Assert.Equal(50, errors.Distinct().Count());
+        Assert.InRange(errors[^1].ToString().Length, 1, errors[0].ToString().Length + 1000);
+    }
+
+    [Fact]
+    public async Task A_key_that_changes_the_message_does_not_change_the_next_one()
+    {
+        _key.ClearsMessage = true;
+        await Assert.ThrowsAsync<SigningKeyException>(() => CheckAsync());
+        Wait(3);
+        await Assert.ThrowsAsync<SigningKeyException>(() => CheckAsync());
+        Assert.Equal(2, _key.Calls);
+        Assert.StartsWith("Bareproof health check.", System.Text.Encoding.ASCII.GetString(_key.LastMessage!));
+    }
+
+    [Fact]
+    public async Task A_key_that_blocks_its_thread_fails_after_30_seconds()
+    {
+        using var release = new ManualResetEventSlim();
+        _key.Blocks = release;
+        var check = CheckAsync();
+        await _key.Called.WaitAsync(TimeSpan.FromSeconds(20));
+        await Task.Delay(50);
+        Wait(30);
+        try
+        {
+            Assert.Contains("30 seconds", (await Assert.ThrowsAsync<SigningKeyException>(() => check.WaitAsync(TimeSpan.FromSeconds(20)))).Message);
+        }
+        finally
+        {
+            release.Set();
+        }
     }
 
     [Fact]
@@ -74,6 +131,7 @@ public class TrialSignerTests
         Assert.False(check.IsCompleted);
         Wait(0.1);
         Assert.Contains("30 seconds", (await Assert.ThrowsAsync<SigningKeyException>(() => check.WaitAsync(TimeSpan.FromSeconds(20)))).Message);
+        Assert.True(_key.LastToken.IsCancellationRequested); // It was told to stop.
         _key.Gate = Task.CompletedTask;
         Wait(3);
         await CheckAsync();
@@ -119,9 +177,10 @@ public class TrialSignerTests
     public async Task One_callers_cancellation_does_not_stop_the_others()
     {
         var gate = new TaskCompletionSource();
-        _key.Gate = gate.Task;
+        (_key.Gate, _key.IsCancellable) = (gate.Task, true);
         using var cancel = new CancellationTokenSource();
         var (first, second) = (CheckAsync(cancel.Token), CheckAsync());
+        await _key.Called.WaitAsync(TimeSpan.FromSeconds(20));
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         gate.SetResult();
@@ -145,15 +204,21 @@ public class TrialSignerTests
         public Exception? Failure { get; set; }
         public Func<byte[], byte[]>? Change { get; set; }
         public Task Gate { get; set; } = Task.CompletedTask;
+        public bool IsCancellable { get; set; }
+        public bool ClearsMessage { get; set; }
+        public ManualResetEventSlim? Blocks { get; set; }
         public byte[]? LastMessage { get; private set; }
+        public CancellationToken LastToken { get; private set; }
         public byte[] PublicKey => inner.PublicKey;
 
         public async Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default)
         {
             Interlocked.Increment(ref _calls);
-            LastMessage = message;
+            (LastMessage, LastToken) = ([.. message], ct);
+            if (ClearsMessage) Array.Clear(message);
             _called.TrySetResult();
-            await Gate;
+            Blocks?.Wait(CancellationToken.None);
+            await Gate.WaitAsync(IsCancellable ? ct : CancellationToken.None);
             if (Failure is not null) throw Failure;
             var signature = await inner.SignAsync(message, ct);
             return Change?.Invoke(signature) ?? signature;

@@ -29,6 +29,8 @@ internal sealed class FakeKms : HttpMessageHandler
     /// <summary>The name of the AWS error to answer with, if any. Gets the action and the key.</summary>
     public Func<string, string, string?>? Fail { get; set; }
     public Task Gate { get; set; } = Task.CompletedTask;
+    /// <summary>The only key that <see cref="Gate"/> holds up. All, if null.</summary>
+    public string? GatedKey { get; set; }
     public bool IgnoresCancellation { get; set; }
 
     public static string Arn(string id) => $"arn:aws:kms:us-east-1:111122223333:key/{id}";
@@ -46,9 +48,9 @@ internal sealed class FakeKms : HttpMessageHandler
         var action = request.Headers.GetValues("X-Amz-Target").Single()["TrentService.".Length..];
         var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!.AsObject();
         Calls.Enqueue((action, body));
-        await Gate.WaitAsync(IgnoresCancellation ? CancellationToken.None : ct);
-
         var id = (string)body["KeyId"]!;
+        if (GatedKey is null || GatedKey == id) await Gate.WaitAsync(IgnoresCancellation ? CancellationToken.None : ct);
+
         var arn = id.StartsWith("arn:", StringComparison.Ordinal) ? id : Arn(id);
         if (Fail?.Invoke(action, id) is { } error) return Reply(400, new JsonObject { ["__type"] = error, ["message"] = "Refused." });
         if (!_seeds.TryGetValue(arn, out var seed)) return Reply(400, new JsonObject { ["__type"] = "NotFoundException", ["message"] = "No such key." });

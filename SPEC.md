@@ -387,12 +387,12 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
   - Every signature is checked before it is used.
   - Aliases are refused, because an alias can be moved to a key that the certificate is not for.
   - The server needs only `kms:GetPublicKey` and `kms:Sign` on that key. Each credential is one `Sign` call, and a batch makes them all at once, so check that your KMS request limit allows it.
-  - A wrong key ID in the list stops all signing until it is corrected, so that the mistake shows when it is made.
-  - A key that is disabled or due to be deleted counts as retired when a server starts, so an old one does not stop the current one. If it is the **current** key, nothing is signed, and no other key is used instead. A key disabled before its first Monday is noticed only then. Servers ask once a minute whether a disabled key is back.
+  - A wrong or blank key ID in the list stops all signing until it is corrected, so that the mistake shows when it is made.
+  - A key that is disabled or due to be deleted counts as retired when a server starts, so an old one does not stop the current one. If it is the **current** key, nothing is signed, and no other key is used instead. A key disabled before its first Monday is noticed only then. Servers ask about once a minute whether a disabled key is back, or every 30 seconds while the question itself fails. After a quiet spell, the first request waits for the answer.
   - Before AWS finally deletes a key, take its ID off the list and keep its certificate. An ID that AWS no longer knows counts as wrong.
   - Disabling a key takes a short time to reach all of AWS, so it may still sign briefly.
   - KMS **must** answer for the key it was asked about. A load fails after 30 seconds. After a failure, KMS is left alone for 3 seconds, unless the lists change.
-- **Failures:** a key that cannot be used throws `SigningKeyException`. Its message goes to the app's logs, with the KMS key and AWS error code. It is never sent to a wallet or shown on a health page. A key of your own can throw it too, with no secrets or user data in the message.
+- **Failures:** a key that cannot be used throws `SigningKeyException`. Its message goes to the app's logs, with the KMS key and AWS error code. It is never sent to a wallet or shown on a health page. A key of your own can throw it too, with no secrets or user data in the message. On a website, starting a proof throws it to the app, so the app **must not** show its message to visitors.
 - Secrets are refreshed every 5 minutes in the background. A cached one keeps working for up to 24 hours if the secret store is down or the value is damaged. If the store says that the secret no longer exists (`IsMissing`), it is dropped at that refresh. So a configuration that is briefly empty while it reloads stops work until the next try, about 3 seconds later. A seed of the wrong size stops signing until it is removed.
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
@@ -922,6 +922,7 @@ namespace Bareproof.Verifier.OpenId
     public sealed class OpenIdVerifier
     {
         public OpenIdVerifier(OpenIdVerifierOptions options, IKeyRing siteKeys, ITrustSource trust, ITransactionStore store, TimeProvider? clock = null);
+        /// <exception cref="SigningKeyException">The site's signing key cannot be used now. The message is for logs, not for visitors.</exception>
         public Task<ProofRequest> CreateRequestAsync(string sessionId, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default);
         /// <summary>For health checks. Throws if a proof could not be asked for and checked now.</summary>
         public Task CheckReadyAsync(CancellationToken ct = default);
@@ -1074,7 +1075,7 @@ namespace Bareproof.Redis
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
 - Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
-- A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute on each server, or every 3 seconds while it fails. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
+- A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
 - The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.
 - From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.
 

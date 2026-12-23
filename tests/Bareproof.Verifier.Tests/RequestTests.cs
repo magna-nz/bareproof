@@ -190,9 +190,32 @@ public class RequestTests
         await _site.Verifier.CheckReadyAsync();
         var certificate = _site.Keys.Keys[0].CertificateDer;
         _site.Keys = new KeySet([new CertifiedKey(new RefusingKey(), certificate)], []);
+        _site.Clock.Now += TimeSpan.FromMinutes(1);
         Assert.Equal("The key is off.", (await Assert.ThrowsAsync<SigningKeyException>(() => _site.Verifier.CheckReadyAsync())).Message);
         _site.Keys = new KeySet([], [certificate]);
         Assert.Contains("missing or disabled", (await Assert.ThrowsAsync<SigningKeyException>(() => _site.Verifier.CheckReadyAsync())).Message);
+    }
+
+    [Fact]
+    public async Task The_health_check_tries_the_current_key_and_not_an_older_one()
+    {
+        var older = await Certificates.CreateSiteAsync(TestKeys.Issuer, "shop.example", TestKeys.NotBefore.AddDays(-70), TestKeys.NotAfter);
+        var tried = new CountingKey(TestKeys.Issuer);
+        _site.Keys = new KeySet([new CertifiedKey(tried, older), .. _site.Keys.Keys], []);
+        await _site.Verifier.CheckReadyAsync();
+        Assert.Equal(0, tried.Calls);
+    }
+
+    private sealed class CountingKey(ISigningKey inner) : ISigningKey
+    {
+        public int Calls { get; private set; }
+        public byte[] PublicKey => inner.PublicKey;
+
+        public Task<byte[]> SignAsync(byte[] message, CancellationToken ct = default)
+        {
+            Calls++;
+            return inner.SignAsync(message, ct);
+        }
     }
 
     private sealed class RefusingKey : ISigningKey

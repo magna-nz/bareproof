@@ -148,11 +148,74 @@ public class KmsKeyRingTests
         _kms.Fail = null;
         Wait(59.9);
         Assert.Single((await _ring.GetAsync()).Keys);
+        await Task.Delay(100); // Time for a call in the background, which would be too early.
         Assert.Equal(2, _kms.Count("GetPublicKey"));
         Wait(0.1);
         for (var i = 0; i < 200 && (await _ring.GetAsync()).Keys.Count < 2; i++) await Task.Delay(50);
         await AssertSignsFor(Present, (await _ring.GetAsync()).Current(_clock.Now));
         Assert.Equal(3, _kms.Count("GetPublicKey")); // Only the missing one is asked for again.
+    }
+
+    [Fact]
+    public async Task After_a_quiet_spell_the_first_caller_gets_a_key_that_is_back()
+    {
+        _kms.Fail = (_, id) => id == "present" ? "DisabledException" : null;
+        await _ring.GetAsync();
+        _kms.Fail = null;
+        Wait(120);
+        await AssertSignsFor(Present, (await _ring.GetAsync()).Current(_clock.Now));
+    }
+
+    [Fact]
+    public async Task Nobody_waits_for_a_disabled_key_on_a_busy_server()
+    {
+        _kms.Fail = (_, id) => id == "old" ? "DisabledException" : null;
+        await _ring.GetAsync();
+        _kms.Gate = new TaskCompletionSource().Task;
+        Wait(119.9);
+        Assert.True(_ring.GetAsync().IsCompletedSuccessfully);
+    }
+
+    /// <summary>One object for everyone would collect the stack traces of all its callers, and so fill the logs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_remembered_failure_is_new_for_each_caller_and_does_not_grow(bool isCertificate)
+    {
+        if (isCertificate) _certificates = [[1, 2, 3]];
+        else _kms.Fail = (_, _) => "ThrottlingException";
+        var errors = new List<Exception>();
+        for (var i = 0; i < 50; i++)
+        {
+            var error = await Record.ExceptionAsync(async () => await _ring.GetAsync());
+            Assert.IsType(isCertificate ? typeof(FormatException) : typeof(SigningKeyException), error);
+            errors.Add(error!);
+        }
+        Assert.Equal(50, errors.Distinct().Count());
+        Assert.InRange(errors[^1].ToString().Length, 1, errors[0].ToString().Length + 1000);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public async Task A_blank_key_id_stops_it_and_says_so(string? id)
+    {
+        _ids = ["present", id!];
+        await RefusesAsync("blank");
+    }
+
+    [Fact]
+    public async Task A_timeout_names_only_the_keys_that_KMS_did_not_answer_for()
+    {
+        _kms.Fail = (_, id) => id == "old" ? "DisabledException" : null;
+        (_kms.Gate, _kms.GatedKey) = (new TaskCompletionSource().Task, "present");
+        var keys = _ring.GetAsync().AsTask();
+        for (var i = 0; i < 400 && _kms.Count("GetPublicKey") < 2; i++) await Task.Delay(25);
+        await Task.Delay(300); // For the answer about the old key.
+        Wait(30);
+        var error = await Assert.ThrowsAsync<SigningKeyException>(() => keys.WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Equal("AWS KMS did not give the public key of present within 30 seconds.", error.Message);
     }
 
     /// <summary>Only a disabled key may be left out. Anything else could be a mistake, or pass in a moment.</summary>

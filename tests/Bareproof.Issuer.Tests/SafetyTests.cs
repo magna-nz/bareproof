@@ -24,6 +24,7 @@ public class SafetyTests
             (await wallet.RefillAsync()).AssertOk();
         }
         (await wallet.SendCredentialAsync()).AssertError("temporarily_unavailable", 429);
+        Assert.False(_world.LastRefusal.IsFault); // The user's doing, not the issuer's.
 
         var newDevice = await Wallet.ReadyAsync(_world);
         (await newDevice.SendCredentialAsync()).AssertError("temporarily_unavailable", 429);

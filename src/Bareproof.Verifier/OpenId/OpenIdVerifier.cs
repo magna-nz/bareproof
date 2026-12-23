@@ -52,6 +52,7 @@ public sealed class OpenIdVerifier
     /// <summary>Starts a proof for one browser session. It replaces the session's earlier request.</summary>
     /// <param name="sessionId">A secret that only this browser has, such as its session cookie. 1 to 1024 characters. Stored only as a hash.</param>
     /// <exception cref="InvalidOperationException">The site has no usable certificate.</exception>
+    /// <exception cref="SigningKeyException">The site's signing key cannot be used now. The message is for your logs, not for visitors.</exception>
     public async Task<ProofRequest> CreateRequestAsync(string sessionId, ProofPolicy policy, ProofFlow flow, CancellationToken ct = default)
     {
         RequireSessionId(sessionId);

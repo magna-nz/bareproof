@@ -5,7 +5,7 @@ namespace Bareproof.Core;
 /// Callers wait for a refresh if the value is this old, or, after a failure, if nothing has been tried for this long.
 /// Otherwise it runs in the background.
 /// </param>
-/// <param name="Timeout">For one refresh, even if the loader ignores cancellation.</param>
+/// <param name="Timeout">For one refresh, even if the loader ignores cancellation or blocks its thread.</param>
 internal sealed record RefreshTimes(TimeSpan RefreshAfter, TimeSpan WaitAfter, TimeSpan Timeout);
 
 /// <summary>Keeps one value fresh. However many callers ask, one refresh runs at a time, and a failed one keeps the old value.</summary>
@@ -25,7 +25,7 @@ internal sealed class RefreshingCache<T>(
     private Exception? _failure; // From the last attempt. Null if it worked.
     private Task? _refresh;
 
-    /// <summary>A usable value, or why there is none. Cancelling stops only this caller's wait.</summary>
+    /// <summary>A usable value, or why there is none. Every caller gets the same exception, so wrap or copy it instead of throwing it. Cancelling stops only this caller's wait.</summary>
     public async ValueTask<(T? Value, Exception? Failure)> GetAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -57,7 +57,7 @@ internal sealed class RefreshingCache<T>(
         using var timeout = new CancellationTokenSource(times.Timeout, clock);
         try
         {
-            var work = load(timeout.Token);
+            var work = Task.Run(() => load(timeout.Token), CancellationToken.None); // On its own thread, in case it blocks.
             // It may fail after we stop waiting, when nobody else would look.
             _ = work.ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             value = await work.WaitAsync(timeout.Token).ConfigureAwait(false);
