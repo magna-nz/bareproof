@@ -1,15 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" role="img" aria-label="The website already trusts the issuer's key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this website's request." font-family="Inter, Segoe UI, system-ui, sans-serif">
-  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker></defs>
-  <rect width="760" height="250" rx="8" fill="#f6f8fa"/>
-  <g fill="#fff" stroke="#d3d9e1"><rect x="24" y="56" width="190" height="124" rx="8"/><rect x="546" y="56" width="190" height="124" rx="8"/></g>
-  <rect x="285" y="56" width="190" height="124" rx="8" fill="#e6f2f0" stroke="#1f7a6d"/>
-  <g text-anchor="middle" fill="#0d1421" font-size="15" font-weight="600"><text x="119" y="86">Issuer's key</text><text x="380" y="86">Credential</text><text x="641" y="86">This request</text></g>
-  <g text-anchor="middle" fill="#5b6b7f" font-size="12">
-    <text x="119" y="112">On the website's own</text><text x="119" y="130">list of trusted issuers</text>
-    <text x="380" y="112">"Over 18: yes"</text><text x="380" y="130">A one-time public key</text><text x="380" y="148">The weeks it is valid</text>
-    <text x="641" y="112">This website's address</text><text x="641" y="130">A random number</text><text x="641" y="148">Used once, for 2 minutes</text>
-  </g>
-  <g stroke="#1f7a6d" stroke-width="1.8"><line x1="216" y1="118" x2="281" y2="118" marker-end="url(#a)"/><line x1="477" y1="118" x2="542" y2="118" marker-end="url(#a)"/></g>
-  <g text-anchor="middle" font-size="12" fill="#1f7a6d" font-weight="600"><text x="249" y="108">signed</text><text x="510" y="108">signed</text></g>
-  <text x="380" y="218" text-anchor="middle" font-size="12" fill="#5b6b7f">Break any link and the website refuses the proof</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 214" role="img" aria-label="The website already trusts the issuer&#x27;s key. That key signed the credential, which holds the fact and a one-time key. The one-time key signed this website&#x27;s request." font-family="Inter, Segoe UI, system-ui, sans-serif">
+<defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3e5470"/></marker><marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker></defs>
+<rect width="640" height="214" rx="8" fill="#f6f8fa"/>
+<rect x="16" y="34" width="168" height="112" rx="7" fill="#fff" stroke="#d3d9e1"/>
+<text x="100.0" y="58" font-size="14" fill="#0d1421" text-anchor="middle" font-weight="600">Issuer&#x27;s key</text>
+<text x="100.0" y="80" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">On the website&#x27;s</text>
+<text x="100.0" y="99" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">trusted list</text>
+<rect x="236" y="34" width="168" height="112" rx="7" fill="#e6f2f0" stroke="#1f7a6d"/>
+<text x="320.0" y="58" font-size="14" fill="#0d1421" text-anchor="middle" font-weight="600">Credential</text>
+<text x="320.0" y="80" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">&quot;Over 18: yes&quot;</text>
+<text x="320.0" y="99" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">One-time public key</text>
+<text x="320.0" y="118" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">Validity dates</text>
+<rect x="456" y="34" width="168" height="112" rx="7" fill="#fff" stroke="#d3d9e1"/>
+<text x="540.0" y="58" font-size="14" fill="#0d1421" text-anchor="middle" font-weight="600">Request</text>
+<text x="540.0" y="80" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">Website&#x27;s address</text>
+<text x="540.0" y="99" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">Random nonce</text>
+<text x="540.0" y="118" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">Valid for 2 minutes</text>
+<line x1="186" y1="96" x2="233" y2="96" stroke="#1f7a6d" stroke-width="1.7" marker-end="url(#t)"/>
+<line x1="406" y1="96" x2="453" y2="96" stroke="#1f7a6d" stroke-width="1.7" marker-end="url(#t)"/>
+<text x="210" y="86" font-size="12.5" fill="#1f7a6d" text-anchor="middle" font-weight="600">signs</text>
+<text x="430" y="86" font-size="12.5" fill="#1f7a6d" text-anchor="middle" font-weight="600">signs</text>
+<text x="320" y="184" font-size="13" fill="#5b6b7f" text-anchor="middle" font-weight="400">The website verifies every link. If one fails, the proof is refused.</text>
 </svg>

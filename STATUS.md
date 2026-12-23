@@ -31,6 +31,17 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Docs site and automated tests on GitHub | Done | A guide, rule examples and a page on the science. The rule examples, and those from the samples, are compared with code that the tests run. The science page has not been checked by an outside expert. Published on every change. Tests run on Linux and Windows on every change, and on macOS when GitHub has a machine free |
 | Android and iPhone runs | Not started | |
 
+## Test totals
+
+Each case counts once, including each row of a test that runs on several inputs.
+
+| Kind | Tests | Where |
+|---|---|---|
+| Unit | 1,462 | Core 983, issuer 262, verifier 158, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 295 | Issuer, wallet and site together 134, web hosting 98, Redis 35, attacks 19, samples 9 |
+| **Total in .NET** | **1,757** | |
+| Multipaz wallet, in Java | 104 | Plus 17 checks of that wallet against our own servers |
+
 ## Log
 - **2026-12-22:** Waves 1 and 2 started. Multipaz makes and accepts our ML-DSA-65 credentials on desktop Java. Overnight work began on rules and production features.
 - **2026-12-22:** Core merged. The published Multipaz accepts a credential and proof made by our .NET code, and refuses a copy with one bit changed.

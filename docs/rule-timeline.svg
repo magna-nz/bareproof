@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 222" role="img" aria-label="Three people and the rule over 18. One is over 18 for the whole period: true, and a credential is issued. One turns 18 during the period: unknown. One is under 18 throughout: false. Only the first receives a credential." font-family="Inter, Segoe UI, system-ui, sans-serif">
+<defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3e5470"/></marker><marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker></defs>
+<rect width="640" height="222" rx="8" fill="#f6f8fa"/>
+<text x="180" y="30" font-size="12.5" fill="#5b6b7f" text-anchor="middle" font-weight="400">Issued</text>
+<text x="480" y="30" font-size="12.5" fill="#5b6b7f" text-anchor="middle" font-weight="400">Expires</text>
+<text x="16" y="77" font-size="13" fill="#0d1421" text-anchor="start" font-weight="600">Aged 30</text>
+<rect x="180" y="62" width="300" height="22" fill="#1f7a6d"/>
+<text x="624" y="78" font-size="13" fill="#1f7a6d" text-anchor="end" font-weight="600">True: issued</text>
+<text x="16" y="117" font-size="13" fill="#0d1421" text-anchor="start" font-weight="600">Turns 18 soon</text>
+<rect x="180" y="102" width="150" height="22" fill="#d3d9e1"/>
+<rect x="330" y="102" width="150" height="22" fill="#1f7a6d"/>
+<text x="624" y="118" font-size="13" fill="#3e5470" text-anchor="end" font-weight="600">Unknown</text>
+<text x="16" y="157" font-size="13" fill="#0d1421" text-anchor="start" font-weight="600">Aged 12</text>
+<rect x="180" y="142" width="300" height="22" fill="#d3d9e1"/>
+<text x="624" y="158" font-size="13" fill="#3e5470" text-anchor="end" font-weight="600">False</text>
+<line x1="180" y1="38" x2="180" y2="176" stroke="#3e5470" stroke-dasharray="3 3"/>
+<line x1="480" y1="38" x2="480" y2="176" stroke="#3e5470" stroke-dasharray="3 3"/>
+<rect x="180" y="190" width="14" height="14" fill="#1f7a6d"/>
+<text x="202" y="202" font-size="12.5" fill="#5b6b7f" text-anchor="start" font-weight="400">Over 18</text>
+<rect x="290" y="190" width="14" height="14" fill="#d3d9e1"/>
+<text x="312" y="202" font-size="12.5" fill="#5b6b7f" text-anchor="start" font-weight="400">Under 18</text>
+</svg>
