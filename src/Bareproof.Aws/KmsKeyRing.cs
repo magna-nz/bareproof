@@ -13,8 +13,8 @@ namespace Bareproof.Aws;
 /// </remarks>
 public sealed class KmsKeyRing : IKeyRing
 {
-    /// <summary>Callers wait for a refresh only after a quiet spell, when a key may have been enabled again long ago.</summary>
-    private static readonly RefreshTimes Times = new(RefreshAfter: TimeSpan.FromMinutes(1), WaitAfter: TimeSpan.FromMinutes(2), Timeout: TimeSpan.FromSeconds(30));
+    /// <summary>Callers wait for a refresh only after a quiet spell, when a key may have been enabled again long ago. And not for long: the keys they have still work.</summary>
+    private static readonly RefreshTimes Times = new(RefreshAfter: TimeSpan.FromMinutes(1), WaitAfter: TimeSpan.FromMinutes(2), Timeout: TimeSpan.FromSeconds(30), MaxWait: TimeSpan.FromSeconds(2));
 
     private readonly ConcurrentDictionary<string, KmsSigningKey> _signers = new(StringComparer.Ordinal);
     private readonly IAmazonKeyManagementService _kms;
@@ -53,7 +53,7 @@ public sealed class KmsKeyRing : IKeyRing
         var (keys, failure) = await loaded.Keys.GetAsync(ct).ConfigureAwait(false);
         return keys ?? throw (failure switch
         {
-            TimeoutException => new SigningKeyException($"AWS KMS did not give the public key of {string.Join(", ", loaded.Unanswered)} within {Times.Timeout.TotalSeconds:0} seconds.", failure),
+            RefreshTimeoutException timeout => new SigningKeyException($"AWS KMS did not give the public key of {timeout.Detail} within {Times.Timeout.TotalSeconds:0} seconds.", failure),
             SigningKeyException known => known.Copy(),
             FormatException => new FormatException(failure.Message, failure),
             _ => new SigningKeyException($"The AWS KMS keys could not be loaded because of {failure!.GetType().Name}.", failure),
@@ -78,19 +78,18 @@ public sealed class KmsKeyRing : IKeyRing
     /// <summary>What one list of key IDs and certificates led to.</summary>
     private sealed class Loaded
     {
+        /// <summary>The keys that the newest load still waits for.</summary>
         private volatile ConcurrentDictionary<string, bool> _unanswered = [];
 
         public Loaded(KmsKeyRing ring, string[] keyIds, byte[][] certificates)
         {
             (KeyIds, Certificates) = (keyIds, certificates);
-            Keys = new RefreshingCache<KeySet>(ct => LoadAsync(ring, ct), (_, _, _) => true, Times, ring._clock);
+            Keys = new RefreshingCache<KeySet>(ct => LoadAsync(ring, ct), (_, _, _) => true, Times, ring._clock, describeTimeout: () => string.Join(", ", _unanswered.Keys.Order(StringComparer.Ordinal)));
         }
 
         public string[] KeyIds { get; }
         public byte[][] Certificates { get; }
         public RefreshingCache<KeySet> Keys { get; }
-        /// <summary>The keys that KMS had not answered about when the last load ended.</summary>
-        public IEnumerable<string> Unanswered => _unanswered.Keys.Order(StringComparer.Ordinal);
 
         private async Task<KeySet> LoadAsync(KmsKeyRing ring, CancellationToken ct)
         {

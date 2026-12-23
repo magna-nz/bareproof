@@ -54,7 +54,10 @@ public sealed class CachedSecretSource : ISecretSource
     }
 
     /// <summary>Other exceptions could quote the secret, for example one about bad base64. Only their type is passed on.</summary>
-    private static SecretUnavailableException Unavailable(string name, Exception? failure) => failure is SecretUnavailableException known
-        ? new($"The secret '{name}' is unavailable: {known.Message}", known) { IsMissing = known.IsMissing }
-        : new($"The secret '{name}' is unavailable: {failure?.GetType().Name ?? "it is too old"}.");
+    private static SecretUnavailableException Unavailable(string name, Exception? failure) => failure switch
+    {
+        SecretUnavailableException known => new($"The secret '{name}' is unavailable: {known.Message}", known) { IsMissing = known.IsMissing },
+        RefreshTimeoutException timeout => new($"The secret '{name}' is unavailable. {timeout.Message}"),
+        _ => new($"The secret '{name}' is unavailable: {failure?.GetType().Name ?? "it is too old"}."),
+    };
 }

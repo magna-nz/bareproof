@@ -56,6 +56,28 @@ public class SecretSourceTests
         await Assert.ThrowsAsync<ArgumentNullException>(async () => await source.GetAsync(null!));
     }
 
+    /// <summary>One object for everyone would collect the stack traces of all its callers, and so fill the logs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_remembered_failure_is_new_for_each_caller(bool isKnown)
+    {
+        _inner.Fail(isKnown ? null : new IOException());
+        var errors = new List<Exception>();
+        for (var i = 0; i < 20; i++) errors.Add(await Assert.ThrowsAsync<SecretUnavailableException>(async () => await _cache.GetAsync("a")));
+        Assert.Equal((1, 20), (_inner.Calls, errors.Distinct().Count()));
+    }
+
+    [Fact]
+    public async Task A_store_that_takes_too_long_is_named_as_the_reason()
+    {
+        _inner.Answer = (_, ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith<IReadOnlyList<byte[]>>(_ => throw new OperationCanceledException(ct), TaskScheduler.Default);
+        var get = _cache.GetAsync("a").AsTask();
+        await Eventually.Is(() => ValueTask.FromResult(_inner.Calls == 1));
+        _clock.Now += TimeSpan.FromSeconds(30);
+        Assert.Equal("The secret 'a' is unavailable. It took longer than 30 seconds.", (await Assert.ThrowsAsync<SecretUnavailableException>(() => get.WaitAsync(TimeSpan.FromSeconds(20)))).Message);
+    }
+
     [Fact]
     public void Static_secrets_may_not_be_empty()
     {

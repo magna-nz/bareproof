@@ -30,9 +30,10 @@ public class KmsKeyRingTests
     private static byte[] Certificate(byte seed, DateTimeOffset start) =>
         Certificates.CreateIssuerAsync(new SoftwareSigningKey(TestKeys.Seed(seed)), "Test", start, start.AddYears(1)).Result;
 
-    private static async Task AssertSignsFor(byte[] certificate, CertifiedKey key)
+    private static async Task AssertSignsFor(byte[] certificate, CertifiedKey key, bool signs = true)
     {
         Assert.Equal(certificate, key.CertificateDer);
+        if (!signs) return;
         var signature = await key.Key.SignAsync([1, 2]);
         Assert.True(MlDsa.Verify(Certificates.Read(certificate).PublicKey, [1, 2], signature));
     }
@@ -205,17 +206,105 @@ public class KmsKeyRingTests
         await RefusesAsync("blank");
     }
 
+    /// <summary>Tried again with more time if the computer was too busy to handle the answer about the old key before the clock moved.</summary>
     [Fact]
     public async Task A_timeout_names_only_the_keys_that_KMS_did_not_answer_for()
     {
         _kms.Fail = (_, id) => id == "old" ? "DisabledException" : null;
         (_kms.Gate, _kms.GatedKey) = (new TaskCompletionSource().Task, "present");
-        var keys = _ring.GetAsync().AsTask();
-        for (var i = 0; i < 400 && _kms.Count("GetPublicKey") < 2; i++) await Task.Delay(25);
-        await Task.Delay(300); // For the answer about the old key.
+        var message = "";
+        for (var pause = 100; pause <= 6400 && !message.Contains("of present within 30"); pause *= 2)
+        {
+            message = await TimeOutAsync(new KmsKeyRing(_kms.Client, () => _ids, () => _certificates, _clock), calls: 2, pause);
+        }
+        Assert.Equal("AWS KMS did not give the public key of present within 30 seconds.", message);
+    }
+
+    [Fact]
+    public async Task Each_try_names_the_keys_it_was_waiting_for_itself()
+    {
+        _kms.Gate = new TaskCompletionSource().Task;
+        _ids = ["old"];
+        Assert.Contains("of old within", await TimeOutAsync(_ring, calls: 1));
+        (_kms.GatedKey, _ids) = ("present", ["old", "present"]);
+        Assert.Contains("present within", await TimeOutAsync(_ring, calls: 2));
+        (_kms.GatedKey, _kms.Fail) = (null, (_, id) => id == "old" ? "DisabledException" : null);
+        Wait(3);
+        Assert.Contains("present within", await TimeOutAsync(_ring, calls: 1)); // The old one is known by now.
+        _ids = ["future", "present"];
+        Assert.Contains("of future, present within", await TimeOutAsync(_ring, calls: 2));
+    }
+
+    [Fact]
+    public async Task A_second_try_forgets_what_the_first_one_was_told()
+    {
+        _kms.Fail = (_, id) => id == "old" ? "DisabledException" : null;
+        (_kms.Gate, _kms.GatedKey) = (new TaskCompletionSource().Task, "present");
+        await TimeOutAsync(_ring, calls: 2, pause: 300);
+        _kms.GatedKey = null; // Now neither is answered.
+        Wait(3);
+        Assert.Contains("of old, present within", await TimeOutAsync(_ring, calls: 2));
+    }
+
+    [Fact]
+    public async Task A_timeout_names_the_callers_own_keys_even_if_the_list_has_changed()
+    {
+        (_kms.Gate, _kms.GatedKey, _ids) = (new TaskCompletionSource().Task, "present", ["present"]);
+        var first = _ring.GetAsync().AsTask();
+        await Eventually(() => _kms.Count("GetPublicKey") == 1);
+        _ids = ["old"];
+        await _ring.GetAsync();
         Wait(30);
-        var error = await Assert.ThrowsAsync<SigningKeyException>(() => keys.WaitAsync(TimeSpan.FromSeconds(20)));
-        Assert.Equal("AWS KMS did not give the public key of present within 30 seconds.", error.Message);
+        Assert.Contains("of present within", (await Assert.ThrowsAsync<SigningKeyException>(() => first.WaitAsync(TimeSpan.FromSeconds(20)))).Message);
+    }
+
+    /// <summary>The keys they already have still work.</summary>
+    [Fact]
+    public async Task After_a_quiet_spell_nobody_waits_more_than_2_seconds_for_a_disabled_key()
+    {
+        _kms.Fail = (_, id) => id == "old" ? "DisabledException" : null;
+        await _ring.GetAsync();
+        _kms.Gate = new TaskCompletionSource().Task;
+        Wait(120);
+        var first = _ring.GetAsync().AsTask();
+        await Eventually(() => _kms.Count("GetPublicKey") == 3);
+        Wait(1.9);
+        var second = _ring.GetAsync().AsTask();
+        await Task.Delay(50);
+        Assert.False(first.IsCompleted || second.IsCompleted);
+        Wait(0.1);
+        foreach (var caller in new[] { first, second }) await AssertSignsFor(Present, (await caller.WaitAsync(TimeSpan.FromSeconds(20))).Current(_clock.Now), signs: false);
+        Assert.True(_ring.GetAsync().IsCompletedSuccessfully); // The same try is still running, so there is no point in waiting again.
+    }
+
+    [Fact]
+    public async Task An_unexpected_failure_is_a_signing_key_failure()
+    {
+        var kms = System.Reflection.DispatchProxy.Create<Amazon.KeyManagementService.IAmazonKeyManagementService, NoReply>();
+        var error = await Assert.ThrowsAsync<SigningKeyException>(async () => await new KmsKeyRing(kms, () => _ids, () => _certificates).GetAsync());
+        Assert.Contains("NullReferenceException", error.Message);
+    }
+
+    public class NoReply : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) => Task.FromResult<Amazon.KeyManagementService.Model.GetPublicKeyResponse>(null!);
+    }
+
+    private static async Task Eventually(Func<bool> condition)
+    {
+        for (var i = 0; i < 800 && !condition(); i++) await Task.Delay(25);
+        Assert.True(condition());
+    }
+
+    /// <summary>Lets one load run until it takes too long, and gives its message.</summary>
+    private async Task<string> TimeOutAsync(KmsKeyRing ring, int calls, int pause = 0)
+    {
+        var before = _kms.Count("GetPublicKey");
+        var keys = ring.GetAsync().AsTask();
+        await Eventually(() => _kms.Count("GetPublicKey") >= before + calls);
+        await Task.Delay(pause);
+        Wait(30);
+        return (await Assert.ThrowsAsync<SigningKeyException>(() => keys.WaitAsync(TimeSpan.FromSeconds(20)))).Message;
     }
 
     /// <summary>Only a disabled key may be left out. Anything else could be a mistake, or pass in a moment.</summary>

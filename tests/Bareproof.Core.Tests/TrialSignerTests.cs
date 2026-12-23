@@ -94,6 +94,39 @@ public class TrialSignerTests
     }
 
     [Fact]
+    public async Task A_timeout_of_the_keys_own_is_not_called_30_seconds()
+    {
+        _key.Failure = new TimeoutException();
+        Assert.Equal("The current key failed with TimeoutException.", (await Assert.ThrowsAsync<SigningKeyException>(() => CheckAsync())).Message);
+    }
+
+    /// <summary>It is still tried again a few times, in case only one call was stuck.</summary>
+    [Fact]
+    public async Task A_key_that_always_blocks_takes_only_ten_threads_and_works_again_once_it_stops()
+    {
+        using var release = new ManualResetEventSlim();
+        _key.Blocks = release;
+        try
+        {
+            for (var i = 1; i <= 13; i++)
+            {
+                var check = CheckAsync();
+                if (i <= 10) await Eventually.Is(() => ValueTask.FromResult(_key.Calls == i));
+                await Task.Delay(20);
+                Wait(30);
+                await Assert.ThrowsAsync<SigningKeyException>(() => check.WaitAsync(TimeSpan.FromSeconds(20)));
+                Wait(3);
+            }
+            Assert.Equal(10, _key.Calls);
+        }
+        finally
+        {
+            release.Set();
+        }
+        await Eventually.Is(async () => { Wait(3); return await Record.ExceptionAsync(() => CheckAsync()) is null; });
+    }
+
+    [Fact]
     public async Task A_key_that_blocks_its_thread_fails_after_30_seconds()
     {
         using var release = new ManualResetEventSlim();

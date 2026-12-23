@@ -30,7 +30,7 @@ internal sealed class TrialSigner(TimeProvider clock)
         if (failure is null) return;
         throw failure switch
         {
-            TimeoutException => new SigningKeyException($"The current key did not sign within {Timeout.TotalSeconds:0} seconds.", failure),
+            RefreshTimeoutException => new SigningKeyException($"The current key did not sign within {Timeout.TotalSeconds:0} seconds.", failure),
             SigningKeyException known => known.Copy(),
             _ => new SigningKeyException($"The current key failed with {failure.GetType().Name}.", failure),
         };
