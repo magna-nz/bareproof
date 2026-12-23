@@ -1,6 +1,8 @@
 using Bareproof.AspNetCore;
 using Bareproof.Core;
+using Bareproof.Core.Crypto;
 using Bareproof.Core.Trust;
+using Microsoft.Extensions.Logging;
 
 namespace Bareproof.Verifier.AspNetCore;
 
@@ -16,7 +18,7 @@ internal sealed class SettingsTrust : ITrustSource
     private volatile Loaded? _loaded;
 
     /// <exception cref="InvalidOperationException">A text is missing or wrong.</exception>
-    public SettingsTrust(Settings settings, SiteSetup setup, LocalIssuer? localIssuer)
+    public SettingsTrust(Settings settings, SiteSetup setup, LocalIssuer? localIssuer, TimeProvider clock, ILogger logger)
     {
         (_settings, _setup, _localIssuer, _names) = (settings, setup, setup.IsDevelopment ? localIssuer : null, [.. setup.Trusted.Keys]);
         try
@@ -27,6 +29,11 @@ internal sealed class SettingsTrust : ITrustSource
         {
             throw new InvalidOperationException(e.Message, e);
         }
+
+        // Only a warning, so that one issuer cannot stop the site from starting.
+        var now = clock.GetUtcNow();
+        foreach (var issuer in _loaded.Trust.Issuers.Where(i => i.Issuer.Certificates.All(c => Certificates.Read(c).NotAfter < now)))
+            logger.LogWarning("Every certificate of {Issuer} has ended. Ask it for its new text.", issuer.Issuer.IssuerId);
     }
 
     public async ValueTask<TrustSnapshot> GetAsync(CancellationToken ct = default)
@@ -44,7 +51,16 @@ internal sealed class SettingsTrust : ITrustSource
 
         var local = _names.Where((_, i) => loaded.Texts[i] is null).SelectMany(name => _setup.Trusted[name]).ToHashSet();
         if (local.Count == 0) return loaded.Trust;
-        return new TrustSnapshot([.. loaded.Trust.Issuers, new TrustedIssuer(await _localIssuer!.DescribeAsync(ct), local)], []);
+        TrustedIssuer[] all = [.. loaded.Trust.Issuers, new TrustedIssuer(await _localIssuer!.DescribeAsync(ct), local)];
+        try
+        {
+            RequireSeparate(all);
+        }
+        catch (FormatException e)
+        {
+            throw new TrustUnavailableException(e.Message, e);
+        }
+        return new TrustSnapshot(all, []);
     }
 
     /// <summary>Null for one that is not set, which is allowed only if there is an issuer in this app to use instead.</summary>
@@ -66,7 +82,14 @@ internal sealed class SettingsTrust : ITrustSource
                 throw new FormatException($"Bareproof:Site:Issuers:{name} cannot be used. {e.Message}", e);
             }
         }
-        if (TrustList.ShareKey(issuers)) throw new FormatException("Two of the issuers in Bareproof:Site:Issuers share a key.");
+        RequireSeparate(issuers);
         return new Loaded(texts, new TrustSnapshot(issuers.AsReadOnly(), []));
+    }
+
+    /// <summary>As in a trust list, so that one issuer cannot pass as another.</summary>
+    private static void RequireSeparate(IReadOnlyList<TrustedIssuer> issuers)
+    {
+        if (issuers.DistinctBy(i => i.Issuer.IssuerId).Count() != issuers.Count) throw new FormatException("Two of the trusted issuers have the same address.");
+        if (TrustList.ShareKey(issuers)) throw new FormatException("Two of the trusted issuers share a key.");
     }
 }

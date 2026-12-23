@@ -275,6 +275,8 @@ public class KmsKeyRingTests
         Wait(0.1);
         foreach (var caller in new[] { first, second }) await AssertSignsFor(Present, (await caller.WaitAsync(TimeSpan.FromSeconds(20))).Current(_clock.Now), signs: false);
         Assert.True(_ring.GetAsync().IsCompletedSuccessfully); // The same try is still running, so there is no point in waiting again.
+        Wait(5);
+        Assert.True(_ring.GetAsync().IsCompletedSuccessfully);
     }
 
     [Fact]

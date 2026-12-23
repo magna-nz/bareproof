@@ -28,8 +28,8 @@ internal sealed class RefreshingCache<T>(
     private static readonly TimeSpan RetryWithValue = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RetryWithoutValue = TimeSpan.FromSeconds(3);
 
-    /// <summary>A loader that never gives its thread back would otherwise take one more at every try.</summary>
-    private const int MaxBlockedThreads = 10;
+    /// <summary>A loader may ignore its timeout and never finish. It could hold a thread, so without a limit every try could take one more.</summary>
+    private const int MaxUnfinishedLoads = 10;
 
     private readonly Lock _lock = new();
     private T? _value;
@@ -38,7 +38,7 @@ internal sealed class RefreshingCache<T>(
     private Exception? _failure; // From the last attempt. Null if it worked.
     private Task? _refresh;
     private DateTimeOffset _refreshBeganAt;
-    private int _blockedThreads;
+    private int _unfinishedLoads;
 
     /// <summary>A usable value, or why there is none. Every caller gets the same exception, so wrap or copy it instead of throwing it. Cancelling stops only this caller's wait.</summary>
     public async ValueTask<(T? Value, Exception? Failure)> GetAsync(CancellationToken ct)
@@ -50,7 +50,7 @@ internal sealed class RefreshingCache<T>(
         {
             var now = clock.GetUtcNow();
             var value = UsableValue(now);
-            if (_refresh is null && IsDue(now, value is not null) && Volatile.Read(ref _blockedThreads) < MaxBlockedThreads)
+            if (_refresh is null && IsDue(now, value is not null) && Volatile.Read(ref _unfinishedLoads) < MaxUnfinishedLoads)
                 (_refresh, _refreshBeganAt) = (Task.Run(RefreshAsync, CancellationToken.None), now);
 
             if (value is not null && (_refresh is null || !HasPassed(_failure is null ? _loadedAt : _lastTried, times.WaitAfter, now))) return (value, null);
@@ -86,7 +86,9 @@ internal sealed class RefreshingCache<T>(
         using var timeout = new CancellationTokenSource(times.Timeout, clock);
         try
         {
-            var work = Task.Run(() => Load(timeout.Token), CancellationToken.None); // On its own thread, in case it blocks.
+            Interlocked.Increment(ref _unfinishedLoads);
+            var work = Task.Run(() => load(timeout.Token), CancellationToken.None); // On its own thread, in case it blocks.
+            _ = work.ContinueWith(_ => Interlocked.Decrement(ref _unfinishedLoads), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             // It may fail after we stop waiting, when nobody else would look.
             _ = work.ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             value = await work.WaitAsync(timeout.Token).ConfigureAwait(false);
@@ -104,19 +106,6 @@ internal sealed class RefreshingCache<T>(
             _failure = failure;
             _lastTried = clock.GetUtcNow();
             _refresh = null;
-        }
-    }
-
-    private Task<T> Load(CancellationToken ct)
-    {
-        Interlocked.Increment(ref _blockedThreads);
-        try
-        {
-            return load(ct);
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _blockedThreads);
         }
     }
 

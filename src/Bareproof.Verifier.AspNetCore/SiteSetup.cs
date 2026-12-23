@@ -14,7 +14,10 @@ public sealed class SiteSetup
     internal bool IsDevelopment { get; private set; }
     internal Dictionary<string, HashSet<MdocClaim>> Trusted { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>To sign with a key service instead of <c>Bareproof:Site:Key</c>.</summary>
+    /// <summary>
+    /// To sign with a key service instead of <c>Bareproof:Site:Key</c>. Its keys and certificates are not checked when the app starts, in case the service is
+    /// briefly unreachable, so add the health check.
+    /// </summary>
     public Func<IServiceProvider, IKeyRing>? Keys { get; set; }
 
     /// <summary>

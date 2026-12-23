@@ -1,6 +1,7 @@
 using Bareproof.AspNetCore;
 using Bareproof.Core;
 using Bareproof.Core.Keys;
+using Bareproof.Core.Mdoc;
 using Bareproof.Core.Trust;
 using Bareproof.Issuer.OpenId;
 using Microsoft.AspNetCore.Builder;
@@ -25,12 +26,14 @@ public static class IssuerHosting
     /// </summary>
     /// <typeparam name="TAttributes">Your user records. Created for each question, so it may use a database context.</typeparam>
     /// <param name="keys">The issuer's signing keys. Not shared with a site in the same app, which has its own.</param>
+    /// <exception cref="InvalidOperationException">This app already has an issuer.</exception>
     public static IServiceCollection AddBareproofIssuer<TAttributes>(this IServiceCollection services, OpenIdIssuerOptions options, Func<IServiceProvider, IKeyRing> keys)
         where TAttributes : class, IAttributeSource
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(keys);
+        RequireFirst(services);
         return services.Add<TAttributes>(_ => options, keys, provider => provider.GetRequiredService<ISecretSource>(), provider => provider.GetRequiredService<ITransactionStore>());
     }
 
@@ -40,15 +43,17 @@ public static class IssuerHosting
     /// </summary>
     /// <typeparam name="TAttributes">Your user records. Created for each question, so it may use a database context.</typeparam>
     /// <param name="address">The issuer's HTTPS address with no path, such as <c>https://id.example</c>.</param>
+    /// <exception cref="InvalidOperationException">This app already has an issuer.</exception>
     public static IServiceCollection AddBareproofIssuer<TAttributes>(this IServiceCollection services, string address, Action<IssuerSetup> configure)
         where TAttributes : class, IAttributeSource
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(configure);
+        RequireFirst(services);
         var setup = new IssuerSetup();
         configure(setup);
-        if (setup.IsDevelopment) services.TryAddSingleton<ITransactionStore>(provider => new InMemoryTransactionStore(provider.GetService<TimeProvider>()));
+        if (setup.IsDevelopment) services.TryAddSingleton(provider => Read(provider).DevelopmentStore());
         services.AddSingleton(provider => new LocalIssuer(ct => provider.GetRequiredService<OpenIdIssuer>().GetDescriptionAsync(ct)));
 
         return services.Add<TAttributes>(
@@ -57,11 +62,18 @@ public static class IssuerHosting
                 Read(provider).RequireAllowedEnvironment();
                 return new OpenIdIssuerOptions { IssuerId = address, Facts = [.. setup.Facts], NonceSecretName = $"{Section}:NonceKey" };
             },
-            provider => setup.Keys?.Invoke(provider) ?? Read(provider).Keys(host: null, clock => NewKey.ForIssuerAsync("Development", clock: clock)),
+            provider => Read(provider).Keys(setup.Keys, host: null, clock => NewKey.ForIssuerAsync("Development", clock: clock),
+                now => ValidityPeriod.For(now, new OpenIdIssuerOptions { IssuerId = address, Facts = [] }.LifetimeWeeks).ValidUntil),
             provider => Read(provider).NonceKeys("NonceKey"),
             provider => Read(provider).Store());
 
         Settings Read(IServiceProvider provider) => new(provider, Section, setup.IsDevelopment);
+    }
+
+    /// <summary>A second one would replace part of the first.</summary>
+    private static void RequireFirst(IServiceCollection services)
+    {
+        if (services.Any(s => s.ServiceType == typeof(OpenIdIssuer))) throw new InvalidOperationException("An issuer is already added. Each app can have one.");
     }
 
     private static IServiceCollection Add<TAttributes>(this IServiceCollection services, Func<IServiceProvider, OpenIdIssuerOptions> options, Func<IServiceProvider, IKeyRing> keys,

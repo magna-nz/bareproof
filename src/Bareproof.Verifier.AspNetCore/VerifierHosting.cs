@@ -21,11 +21,13 @@ public static class VerifierHosting
 
     /// <summary>Adds <see cref="BrowserProofs"/>, for your pages to use. Also register an <see cref="ITrustSource"/> and an <see cref="ITransactionStore"/>.</summary>
     /// <param name="keys">The site's request-signing keys. Not shared with an issuer in the same app, which has its own.</param>
+    /// <exception cref="InvalidOperationException">This app already has a site.</exception>
     public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, OpenIdVerifierOptions options, Func<IServiceProvider, IKeyRing> keys)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(keys);
+        RequireFirst(services);
         return services.Add(options, keys, provider => provider.GetRequiredService<ITrustSource>(), provider => provider.GetRequiredService<ITransactionStore>());
     }
 
@@ -35,16 +37,23 @@ public static class VerifierHosting
     /// </summary>
     /// <param name="address">The site's HTTPS address with no path, such as <c>https://shop.example</c>.</param>
     /// <exception cref="ArgumentException">The address is not allowed.</exception>
+    /// <exception cref="InvalidOperationException">This app already has a site.</exception>
     public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, string address, Action<SiteSetup> configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(configure);
         if (!TrustList.IsIssuerId(address)) throw new ArgumentException("The address must be like https://shop.example, in lower case, with no path or final slash.", nameof(address));
+        RequireFirst(services);
         var setup = new SiteSetup();
         configure(setup);
-        if (setup.IsDevelopment) services.TryAddSingleton<ITransactionStore>(provider => new InMemoryTransactionStore(provider.GetService<TimeProvider>()));
-        if (setup.Trusted.Count > 0) services.AddSingleton<ITrustSource>(provider => new SettingsTrust(Read(provider), setup, provider.GetService<LocalIssuer>()));
+        if (setup.IsDevelopment) services.TryAddSingleton(provider => Read(provider).DevelopmentStore());
+        if (setup.Trusted.Count > 0) services.AddSingleton<ITrustSource>(provider =>
+        {
+            Read(provider).RequireAllowedEnvironment();
+            return new SettingsTrust(Read(provider), setup, provider.GetService<LocalIssuer>(), provider.GetService<TimeProvider>() ?? TimeProvider.System,
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<OpenIdVerifier>());
+        });
         services.AddSingleton<ProofCheck.Marker>();
 
         var host = new Uri(address).Host;
@@ -56,12 +65,18 @@ public static class VerifierHosting
             provider =>
             {
                 Read(provider).RequireAllowedEnvironment();
-                return setup.Keys?.Invoke(provider) ?? Read(provider).Keys(host, clock => NewKey.ForSiteAsync(host, clock: clock));
+                return Read(provider).Keys(setup.Keys, host, clock => NewKey.ForSiteAsync(host, clock: clock), now => now + options.RequestLifetime);
             },
             provider => provider.GetService<ITrustSource>() ?? throw new InvalidOperationException("No issuer is trusted. Call Trust in AddBareproofVerifier, or register an ITrustSource."),
             provider => Read(provider).Store());
 
         Settings Read(IServiceProvider provider) => new(provider, Section, setup.IsDevelopment);
+    }
+
+    /// <summary>A second one would replace part of the first.</summary>
+    private static void RequireFirst(IServiceCollection services)
+    {
+        if (services.Any(s => s.ServiceType == typeof(OpenIdVerifier))) throw new InvalidOperationException("A site is already added. Each app can have one.");
     }
 
     private static IServiceCollection Add(this IServiceCollection services, OpenIdVerifierOptions options, Func<IServiceProvider, IKeyRing> keys,
@@ -99,6 +114,7 @@ public static class VerifierHosting
     /// <summary>
     /// A whole check behind one button, for a wallet on the same device. Make the button a form that posts to <paramref name="path"/>. The visitor comes back,
     /// and <paramref name="finish"/> decides what happens next. Add a rate limit to what this returns. For a QR code, use <see cref="BrowserProofs"/>.
+    /// If your page has a Content-Security-Policy with form-action, it must allow <c>'self' openid4vp:</c>.
     /// </summary>
     /// <param name="path">On this site, such as <c>/age-check</c>. <c>{path}/finish</c> is used too.</param>
     /// <param name="finish">

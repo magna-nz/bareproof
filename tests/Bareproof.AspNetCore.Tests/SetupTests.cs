@@ -143,6 +143,8 @@ public class SetupTests
     [InlineData("Issuer:NonceKey", "?secret?", "Issuer:NonceKey cannot be used")]
     [InlineData("Issuer:Key", "?secret?", "Issuer:Key and Bareproof:Issuer:Certificate cannot be used")]
     [InlineData("Issuer:Key", "other", "missing or disabled")]
+    [InlineData("Issuer:NonceKey", "AAAAAAAAAAAAAAAAAAAAAA==", "Issuer:NonceKey is too short")]
+    [InlineData("Issuer:NonceKey", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= AAAA", "Issuer:NonceKey is too short")]
     [InlineData("Issuer:Certificate", "?secret?", "not base64")]
     [InlineData("Issuer:Certificate", "AAAA", "Not a valid certificate")]
     [InlineData("Site:Key", null, "Site:Key is not set")]
@@ -215,6 +217,200 @@ public class SetupTests
         Assert.Contains("No issuer is trusted", Assert.Throws<InvalidOperationException>(() => app.MapBareproofVerifier()).Message);
     }
 
+    private static void AssertProtected(HttpResponseMessage reply)
+    {
+        Assert.Equal("no-store", reply.Headers.CacheControl!.ToString());
+        Assert.Equal("nosniff", reply.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("no-referrer", reply.Headers.GetValues("Referrer-Policy").Single());
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task Starting_and_finishing_are_not_cached_and_the_cookies_are_locked_down()
+    {
+        await using var app = await StartAsync(Good());
+        using var browser = app.Browser();
+        using var start = await browser.PostAsync("/age-check", null);
+        AssertProtected(start);
+        var cookies = start.Headers.GetValues("Set-Cookie").ToArray();
+        Assert.Equal(["__Host-bareproof", "__Host-bareproof-check"], cookies.Select(c => c.Split('=')[0]).Order());
+        foreach (var cookie in cookies)
+            Assert.Equal(["httponly", "path=/", "samesite=lax", "secure"], cookie.Split("; ").Skip(1).Order());
+        using var finish = await browser.PostAsync("/age-check/finish", Code("wrong"));
+        AssertProtected(finish);
+    }
+
+    /// <summary>A scammer can get somebody else to scan their QR code. That must not count as a check on this device.</summary>
+    [Fact]
+    public async Task A_proof_from_another_device_does_not_finish_a_check()
+    {
+        await using var app = await StartAsync(Good(), use: a =>
+        {
+            a.MapPost("/qr", async (HttpContext http, BrowserProofs proofs) => (await proofs.StartAsync(http, ProofPolicy.Require(MdocClaim.AgeOver18), ProofFlow.OtherDevice)).Link);
+            a.MapPost("/qr/finish", async (HttpContext http, BrowserProofs proofs) => (await proofs.FinishAsync(http, ProofPolicy.Require(MdocClaim.AgeOver18), null)).IsValid);
+        });
+        using var scammer = app.Browser();
+        var victim = app.Wallet();
+        var offer = (await app.OfferAsync())!;
+        await victim.CollectAsync(offer.Link, offer.TransactionCode, 1);
+        await victim.PresentAsync(await LiveApp.PostAsync(scammer, "/qr"), _ => true);
+        foreach (var body in new[] { "", "other=1", "code=", "code=wrong" })
+            Assert.Equal("No: NotAnswered", await (await scammer.PostAsync("/age-check/finish", new StringContent(body))).Content.ReadAsStringAsync());
+        Assert.Equal("true", await LiveApp.PostAsync(scammer, "/qr/finish")); // It was there to take.
+    }
+
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData("a%3Fb", "a?b")]
+    [InlineData("a%23b", "a#b")]
+    [InlineData("50%2541", "50%41")]
+    [InlineData("a%2Fb", "a%2Fb")] // ASP.NET Core leaves this one as it is.
+    [InlineData("a%20%C3%A9%22", "a \u00e9\"")]
+    public async Task A_check_keeps_the_ids_in_its_address(string sent, string expected)
+    {
+        await using var app = await StartAsync(Good(), use: a => a.MapBareproofCheck("/event/{id}/check", MdocClaim.AgeOver18, (http, result) => Results.Text($"{result.IsValid} {http.Request.RouteValues["id"]}")));
+        using var browser = app.Browser();
+        Assert.Equal($"True {expected}", (await VisitAsync(app, browser, $"/event/{sent}/check")).Page);
+    }
+
+    /// <summary>The site's request lasts minutes. An issuer's credentials last up to 3 weeks, so its certificate stops being useful sooner.</summary>
+    [Theory]
+    [InlineData("2027-12-19", null)]
+    [InlineData("2027-12-20", "Issuer:Certificate cannot be used. The current certificate ends on 2028-01-04")]
+    [InlineData("2028-01-05", "Issuer:Certificate cannot be used. The current certificate ends on 2028-01-04")]
+    public async Task An_issuer_does_not_start_with_a_certificate_that_ends_too_soon(string today, string? expected)
+    {
+        var made = new FixedClock(new(2027, 1, 4, 0, 0, 0, TimeSpan.Zero));
+        await AssertStartsAsync(today, expected, await NewKey.ForIssuerAsync("Bank", clock: made), null);
+    }
+
+    [Theory]
+    [InlineData("2028-01-03", null)]
+    [InlineData("2028-01-04", "Site:Certificate cannot be used. The current certificate ends on 2028-01-04")]
+    [InlineData("2028-01-05", "Site:Certificate cannot be used. The current certificate ends on 2028-01-04")]
+    public async Task A_site_does_not_start_with_a_certificate_that_ends_too_soon(string today, string? expected)
+    {
+        var made = new FixedClock(new(2027, 1, 4, 0, 0, 0, TimeSpan.Zero));
+        await AssertStartsAsync(today, expected, null, await NewKey.ForSiteAsync("shop.example", clock: made));
+    }
+
+    /// <summary>The other side gets a key that is new on that day.</summary>
+    private static async Task AssertStartsAsync(string today, string? expected, NewKey? issuer, NewKey? site)
+    {
+        var clock = new FixedClock(DateTimeOffset.Parse(today + "T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        var (bank, shop) = (issuer ?? await NewKey.ForIssuerAsync("Bank", clock: clock), site ?? await NewKey.ForSiteAsync("shop.example", clock: clock));
+        var settings = Good();
+        (settings["Bareproof:Issuer:Key"], settings["Bareproof:Issuer:Certificate"], settings["Bareproof:Site:Issuers:Bank"]) = (bank.Key, bank.Certificate, TextOf(bank));
+        (settings["Bareproof:Site:Key"], settings["Bareproof:Site:Certificate"]) = (shop.Key, shop.Certificate);
+        var error = await Record.ExceptionAsync(async () => await (await StartAsync(settings, change: b => b.Services.AddSingleton<TimeProvider>(clock))).DisposeAsync());
+        if (expected is null) Assert.Null(error);
+        else Assert.Contains(expected, Assert.IsType<InvalidOperationException>(error).Message);
+    }
+
+    /// <summary>Only a warning, so that one issuer cannot stop a site that trusts others.</summary>
+    [Fact]
+    public async Task An_issuer_whose_certificates_have_ended_is_logged()
+    {
+        var old = await NewKey.ForIssuerAsync("Old", clock: new FixedClock(DateTimeOffset.UtcNow.AddYears(-2)));
+        var settings = Good();
+        settings["Bareproof:Site:Issuers:Old"] = TextOf(old, "https://old.example");
+        await using var app = await StartAsync(settings, site: s => s.Trust("Old", Member));
+        Assert.Contains("https://old.example", Assert.Single(app.Logs.From(LogLevel.Warning), l => l.Contains("has ended")));
+    }
+
+    [Theory]
+    [InlineData(" ")]
+    [InlineData(",")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task Old_and_new_keys_can_be_listed_together(string separator)
+    {
+        var next = await NewKey.ForSiteAsync("shop.example", isReplacement: true);
+        var settings = Good();
+        settings["Bareproof:Site:Key"] = Shop.Key + separator + next.Key;
+        settings["Bareproof:Site:Certificate"] = Shop.Certificate + separator + next.Certificate;
+        settings["Bareproof:Issuer:NonceKey"] += separator + Convert.ToBase64String(new byte[32]);
+        await using var app = await StartAsync(settings);
+        using var browser = app.Browser();
+        Assert.Equal("Welcome", (await VisitAsync(app, browser)).Page);
+    }
+
+    /// <summary>Otherwise a bank trusted for ages could say who is a member of a club.</summary>
+    [Fact]
+    public async Task Each_issuer_is_trusted_only_for_its_own_facts()
+    {
+        var settings = Good();
+        settings["Bareproof:Site:Issuers:Club"] = TextOf(Other, "https://club.example");
+        await using var app = await StartAsync(settings, site: s => s.Trust("Club", Member));
+        var trusted = (await app.App.Services.GetRequiredService<ITrustSource>().GetAsync()).Issuers.ToDictionary(i => i.Issuer.IssuerId, i => i.AllowedClaims.Single());
+        Assert.Equal(new() { ["https://id.example"] = MdocClaim.AgeOver18, ["https://club.example"] = Member }, trusted);
+    }
+
+    [Fact]
+    public async Task Two_trusted_issuers_cannot_share_an_address_or_a_key()
+    {
+        foreach (var (text, expected) in new[] { (TextOf(Other), "have the same address"), (TextOf(Bank, "https://club.example"), "share a key") })
+        {
+            var settings = Good();
+            settings["Bareproof:Site:Issuers:Club"] = text;
+            Assert.Contains(expected, (await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(settings, site: s => s.Trust("Club", Member)))).Message);
+        }
+
+        // The same for one in this app, which is known only once it runs.
+        await using var app = await StartAsync(new() { ["Bareproof:Site:Issuers:Club"] = TextOf(Other) }, "Development", isDevelopment: true, site: s => s.Trust("Club", Member));
+        Assert.Contains("have the same address", (await Assert.ThrowsAsync<TrustUnavailableException>(async () => await app.App.Services.GetRequiredService<ITrustSource>().GetAsync())).Message);
+    }
+
+    /// <summary>A second setup would replace part of the first, and could leave its development defaults running.</summary>
+    [Fact]
+    public void A_site_or_issuer_can_be_added_only_once()
+    {
+        Action<IServiceCollection>[] sites =
+        [
+            s => s.AddBareproofVerifier("https://shop.example", x => x.UseDevelopmentDefaults()),
+            s => s.AddBareproofVerifier(new OpenIdVerifierOptions { Host = "shop.example", RequestUriBase = "https://shop.example/a", ResponseUriBase = "https://shop.example/b", ReturnUri = "https://shop.example/c" }, _ => null!),
+        ];
+        Action<IServiceCollection>[] issuers =
+        [
+            s => s.AddBareproofIssuer<Users>("https://id.example", x => x.UseDevelopmentDefaults()),
+            s => s.AddBareproofIssuer<Users>(new OpenIdIssuerOptions { IssuerId = "https://id.example", Facts = [] }, _ => null!),
+        ];
+        foreach (var kind in new[] { sites, issuers })
+        foreach (var first in kind)
+        foreach (var second in kind)
+        {
+            var services = new ServiceCollection();
+            first(services);
+            var count = services.Count;
+            Assert.Contains("already added", Assert.Throws<InvalidOperationException>(() => second(services)).Message);
+            Assert.Equal(count, services.Count); // Nothing half added.
+        }
+    }
+
+    /// <summary>Whichever part is used first.</summary>
+    [Fact]
+    public void Development_storage_and_trust_do_not_work_anywhere_else()
+    {
+        var (builder, _) = LiveApp.CreateBuilder("Production");
+        builder.Configuration.AddInMemoryCollection(Good());
+        builder.Services.AddBareproofVerifier("https://shop.example", s => { s.Trust("Bank", MdocClaim.AgeOver18); s.UseDevelopmentDefaults(); });
+        builder.Services.AddBareproofIssuer<Users>("https://id.example", s => s.Facts.Add(Fact.AgeAtLeast(18)));
+        var app = builder.Build();
+        foreach (var use in new Action[] { () => app.MapBareproofIssuer(), () => app.Services.GetService<ITransactionStore>(), () => app.Services.GetService<ITrustSource>(), () => app.Services.GetService<BrowserProofs>() })
+            Assert.Contains("only when the environment is Development", Assert.Throws<InvalidOperationException>(use).Message);
+    }
+
+    [Fact]
+    public async Task A_key_service_that_is_missing_is_not_replaced_by_the_settings()
+    {
+        Assert.Contains("returned null in the setup for Bareproof:Site", (await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(Good(), site: s => s.Keys = _ => null!))).Message);
+        Assert.Contains("returned null in the setup for Bareproof:Issuer", (await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(Good(), issuer: s => s.Keys = _ => null!))).Message);
+    }
+
     [Fact]
     public async Task A_key_service_can_replace_the_key_settings()
     {
@@ -284,16 +480,17 @@ public class SetupTests
         var page = await reply.Content.ReadAsStringAsync();
         var script = Regex.Match(page, "<script>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
         var policy = reply.Headers.GetValues("Content-Security-Policy").Single();
-        Assert.Contains($"script-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script)))}'", policy);
-        foreach (var rule in new[] { "default-src 'none'", "frame-ancestors 'none'", "base-uri 'none'" }) Assert.Contains(rule, policy);
-        Assert.Equal("no-store", reply.Headers.CacheControl!.ToString());
-        Assert.Equal("no-referrer", reply.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Contains($"script-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script.ReplaceLineEndings("\n"))))}'", policy);
+        foreach (var rule in new[] { "default-src 'none'", "form-action 'self' https:;", "frame-ancestors 'none'", "base-uri 'none'" }) Assert.Contains(rule, policy);
+        AssertProtected(reply);
+        Assert.Contains("history.replaceState(null, \"\", location.pathname);", script); // The code leaves the address bar.
         Assert.Contains("action=\"/age-check/finish\"", page);
     }
 
     [Theory]
     [InlineData("//evil.example", null)]
     [InlineData("/\\evil.example", null)]
+    [InlineData("/\t/evil.example", null)] // Browsers skip tabs in addresses.
     [InlineData("https://evil.example", null)]
     [InlineData("/", null)]
     [InlineData("/a\"><script>", "action=\"/a&quot;&gt;&lt;script&gt;\"")]
@@ -315,6 +512,7 @@ public class SetupTests
         foreach (var (site, path, status) in new[]
         {
             ("cross-site", "/age-check", HttpStatusCode.Forbidden), ("cross-site", "/age-check/finish", HttpStatusCode.Forbidden),
+            ("same-site", "/age-check", HttpStatusCode.Forbidden), ("same-site", "/age-check/finish", HttpStatusCode.Forbidden), // A subdomain.
             ("same-origin", "/age-check", HttpStatusCode.SeeOther), ("none", "/age-check/finish", HttpStatusCode.OK),
         })
         {

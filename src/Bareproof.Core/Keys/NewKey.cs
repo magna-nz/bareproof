@@ -15,7 +15,7 @@ public sealed class NewKey
     /// <summary>Secret. Put it in your secret store, and never in source control or a log.</summary>
     public string Key { get; }
 
-    /// <summary>Public. It lasts a year.</summary>
+    /// <summary>Public. It lasts a year, but an issuer must replace it before the credentials it signs would outlast it: 3 weeks early by default.</summary>
     public string Certificate { get; }
 
     /// <summary>Always a Monday, 00:00 UTC.</summary>

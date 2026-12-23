@@ -101,11 +101,13 @@ public class TrialSignerTests
     }
 
     /// <summary>It is still tried again a few times, in case only one call was stuck.</summary>
-    [Fact]
-    public async Task A_key_that_always_blocks_takes_only_ten_threads_and_works_again_once_it_stops()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // Holds a thread only after its first await.
+    public async Task A_key_that_always_blocks_takes_only_ten_threads_and_works_again_once_it_stops(bool blocksLater)
     {
         using var release = new ManualResetEventSlim();
-        _key.Blocks = release;
+        (_key.Blocks, _key.BlocksLater) = (release, blocksLater);
         try
         {
             for (var i = 1; i <= 13; i++)
@@ -240,6 +242,7 @@ public class TrialSignerTests
         public bool IsCancellable { get; set; }
         public bool ClearsMessage { get; set; }
         public ManualResetEventSlim? Blocks { get; set; }
+        public bool BlocksLater { get; set; }
         public byte[]? LastMessage { get; private set; }
         public CancellationToken LastToken { get; private set; }
         public byte[] PublicKey => inner.PublicKey;
@@ -250,6 +253,7 @@ public class TrialSignerTests
             (LastMessage, LastToken) = ([.. message], ct);
             if (ClearsMessage) Array.Clear(message);
             _called.TrySetResult();
+            if (BlocksLater) await Task.Yield();
             Blocks?.Wait(CancellationToken.None);
             await Gate.WaitAsync(IsCancellable ? ct : CancellationToken.None);
             if (Failure is not null) throw Failure;

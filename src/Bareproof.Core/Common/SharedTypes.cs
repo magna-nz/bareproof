@@ -23,11 +23,14 @@ public sealed record IssuerDescription(string IssuerId, int LifetimeWeeks, IRead
         return CertificateSchedule.CurrentIndex(infos, now) is { } index ? Certificates[index] : null;
     }
 
+    // Leaves the + in base64 as it is.
+    private static readonly System.Text.Json.JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     /// <summary>One line of text to give to sites that trust this issuer. It holds nothing secret, but a site must get it in a way that nobody can change.</summary>
     /// <exception cref="FormatException">Something in it is not allowed.</exception>
     public string ToText()
     {
-        var text = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Trust.TrustList.WriteDescription(this).ToJsonString()));
+        var text = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Trust.TrustList.WriteDescription(this).ToJsonString(Compact)));
         Parse(text); // One set of rules for writing and reading.
         return text;
     }

@@ -63,6 +63,7 @@ public class NewKeyTests
         Assert.Equal((issuer.IssuerId, issuer.LifetimeWeeks), (read.IssuerId, read.LifetimeWeeks));
         Assert.Equal(issuer.Certificates, read.Certificates);
         Assert.DoesNotContain(issuer.ToText(), char.IsWhiteSpace);
+        Assert.DoesNotContain("\\u", Encoding.UTF8.GetString(Convert.FromBase64String(issuer.ToText()))); // Escapes would make it longer.
     }
 
     [Fact]

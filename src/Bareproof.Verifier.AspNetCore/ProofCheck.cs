@@ -21,12 +21,12 @@ internal static class ProofCheck
     private const int MaxFormBytes = 1024;
 
     // Wallets put the code after the #, which browsers never send to servers. So a script has to read it.
-    private const string Script = """
+    private static readonly string Script = """
         const form = document.forms[0];
         form.elements.code.value = new URLSearchParams(location.hash.slice(1)).get("response_code") ?? "";
         history.replaceState(null, "", location.pathname);
         form.submit();
-        """;
+        """.ReplaceLineEndings("\n"); // Browsers do this before they check the hash.
 
     private static readonly string Policy = $"default-src 'none'; script-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Script)))}'; "
         + "form-action 'self' https:; base-uri 'none'; frame-ancestors 'none'";
@@ -82,7 +82,7 @@ internal static class ProofCheck
         Protect(context.Response);
         if (IsFromAnotherSite(context)) return;
         var request = await proofs.StartAsync(context, policy, ProofFlow.SameDevice, context.RequestAborted);
-        context.Response.Cookies.Append(CookieName, $"{(context.Request.PathBase + context.Request.Path).Value!.TrimEnd('/')}/finish", Cookie);
+        context.Response.Cookies.Append(CookieName, $"{Escape((context.Request.PathBase + context.Request.Path).Value!.TrimEnd('/'))}/finish", Cookie);
         context.Response.StatusCode = StatusCodes.Status303SeeOther;
         context.Response.Headers.Location = request.Link;
     }
@@ -96,7 +96,7 @@ internal static class ProofCheck
             context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
             return;
         }
-        string? code = null;
+        string? code = null; // Never passed on as null, which would mean a proof from another device, and those can be relayed.
         try
         {
             code = HttpText.ParseForm(body, MaxFormBytes).GetValueOrDefault("code");
@@ -105,14 +105,17 @@ internal static class ProofCheck
         {
             // Then there is no code, and the proof counts as not answered.
         }
-        var result = await proofs.FinishAsync(context, policy, code, context.RequestAborted);
+        var result = await proofs.FinishAsync(context, policy, code ?? "", context.RequestAborted);
         await (await finish(context, result)).ExecuteAsync(context);
     }
 
-    /// <summary>Another site could otherwise start a proof in a visitor's name, or replace one that is under way. Old browsers do not say.</summary>
+    /// <summary>The path arrives decoded, so that an ID with a ? or # in it would otherwise end the address early.</summary>
+    private static string Escape(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
+    /// <summary>Another site, or another subdomain, could otherwise start a proof in a visitor's name or replace one that is under way. Old browsers do not say.</summary>
     private static bool IsFromAnotherSite(HttpContext context)
     {
-        if (context.Request.Headers["Sec-Fetch-Site"] != "cross-site") return false;
+        if (context.Request.Headers["Sec-Fetch-Site"].ToString() is "" or "same-origin" or "none") return false;
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return true;
     }

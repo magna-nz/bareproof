@@ -16,7 +16,10 @@ public sealed class IssuerSetup
     /// <summary>What it can say about people. At least one.</summary>
     public IList<Fact> Facts { get; } = [];
 
-    /// <summary>To sign with a key service instead of <c>Bareproof:Issuer:Key</c>.</summary>
+    /// <summary>
+    /// To sign with a key service instead of <c>Bareproof:Issuer:Key</c>. Its keys and certificates are not checked when the app starts, in case the service is
+    /// briefly unreachable, so add the health check.
+    /// </summary>
     public Func<IServiceProvider, IKeyRing>? Keys { get; set; }
 
     /// <summary>Uses throwaway keys and in-memory storage for whatever is not set. The app does not start with this unless its environment is Development.</summary>

@@ -8,7 +8,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 |---|---|---|
 | Specification | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 971 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 972 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
@@ -17,11 +17,11 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Test wallet | Done | 134 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
-| Web hosting (ASP.NET Core) | Done | 64 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
-| Short setup: keys from settings, a one-button check, development defaults | Done | Part of the 64 tests above. 23 protections broken on purpose: all caught. The return page also worked in a real browser, with a pretend wallet. Not reviewed separately yet |
+| Web hosting (ASP.NET Core) | Done | 91 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
+| Short setup: keys from settings, a one-button check, development defaults | Done | Part of the 91 tests above. The return page also worked in a real browser, with a pretend wallet. An AI reviewer found no way to forge a proof, but found 3 medium and 11 low problems, and 19 of its 51 deliberate breaks were not caught. All 14 are fixed, and the breaks that mattered now have tests. The fixes have not been reviewed separately |
 | Redis and Valkey storage | Done | 35 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
-| Signing in AWS KMS, so the key never reaches the server | Done | 59 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. Three separate AI reviews found no way for a bad signature to get out. The first found 8 problems, the second 1 medium and 7 low ones, and the third 5 low ones. All are fixed with tests, and all 12 breaks made on purpose in the latest fixes are caught. The latest fixes have not been reviewed separately. Not run against a real AWS account |
+| Signing in AWS KMS, so the key never reaches the server | Done | 59 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. Four separate AI reviews found no way for a bad signature to get out. The first found 8 problems, the second 1 medium and 7 low ones, the third 5 low ones, and the fourth 1 low one. All are fixed with tests, and all 12 breaks made on purpose in the latest fixes are caught. Not run against a real AWS account |
 | Approved-wallet check | Not started | |
 | Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Built, not published | A new project using only the packages runs the sample |
@@ -45,3 +45,4 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 - **2026-12-23:** Those fixes reviewed in turn, and 8 more problems fixed. The main one: while AWS KMS was failing, each request made the error in the logs longer.
 - **2026-12-23:** A third review found 5 small problems, now fixed. A slow AWS KMS holds up requests for at most 2 seconds when the keys are already loaded.
 - **2026-12-23:** A shorter setup for issuers and websites. Keys come from settings on any cloud, one call adds a whole check, and `NewKey` makes a key and certificate. The older methods still work.
+- **2026-12-23:** The shorter setup reviewed and 14 problems fixed. The main one: a proof relayed through a QR code could finish a same-device check.

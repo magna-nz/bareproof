@@ -28,12 +28,21 @@ internal sealed class Settings(IServiceProvider services, string section, bool i
             throw new InvalidOperationException("UseDevelopmentDefaults works only when the environment is Development.");
     }
 
+    public ITransactionStore DevelopmentStore()
+    {
+        RequireAllowedEnvironment();
+        return new InMemoryTransactionStore(services.GetService<TimeProvider>());
+    }
+
     public ITransactionStore Store() => services.GetService<ITransactionStore>()
         ?? throw new InvalidOperationException("Register an ITransactionStore: RedisTransactionStore for more than one server, or InMemoryTransactionStore for only one.");
 
+    /// <param name="own">From the setup. Not checked here, because it may be a key service that is briefly unreachable. The health check does that.</param>
     /// <param name="host">What the certificate must be for. Null for an issuer.</param>
-    public IKeyRing Keys(string? host, Func<TimeProvider, Task<NewKey>> create)
+    /// <param name="neededUntil">Given now, when the last thing signed now ends.</param>
+    public IKeyRing Keys(Func<IServiceProvider, IKeyRing>? own, string? host, Func<TimeProvider, Task<NewKey>> create, Func<DateTimeOffset, DateTimeOffset> neededUntil)
     {
+        if (own is not null) return own(services) ?? throw new InvalidOperationException($"Keys returned null in the setup for {section}.");
         if (this["Key"] is null && this["Certificate"] is null && isDevelopment)
         {
             var key = create(_clock).GetAwaiter().GetResult();
@@ -47,12 +56,14 @@ internal sealed class Settings(IServiceProvider services, string section, bool i
         var ring = new SecretKeyRing(new TextSecretSource(name => _configuration[name]), $"{section}:Key", Certificates);
         try
         {
-            ring.GetAsync().AsTask().GetAwaiter().GetResult().Current(_clock.GetUtcNow());
+            var now = _clock.GetUtcNow();
+            var current = Core.Crypto.Certificates.Read(ring.GetAsync().AsTask().GetAwaiter().GetResult().Current(now).CertificateDer);
             foreach (var certificate in Certificates().Select(Core.Crypto.Certificates.Read))
             {
                 if (host is null && certificate.Host is not null) throw new InvalidOperationException("A site's certificate cannot be used by an issuer.");
                 if (certificate.Host != host) throw new InvalidOperationException($"A certificate is for {certificate.Host ?? "an issuer"}, not {host}.");
             }
+            if (current.NotAfter < neededUntil(now)) throw new InvalidOperationException($"The current certificate ends on {current.NotAfter:yyyy-MM-dd}, which is too soon. Make a replacement with NewKey.");
         }
         catch (Exception e) when (e is InvalidOperationException or FormatException or SecretUnavailableException)
         {

@@ -41,7 +41,7 @@ And one button on your page:
 <form method="post" action="/age-check"><button>Prove I'm over 18</button></form>
 ```
 
-That is the whole check, for a visitor whose wallet is on the same device. The rate limits are your own ASP.NET Core policies.
+That is the whole check, for a visitor whose wallet is on the same device. The rate limits are your own ASP.NET Core policies. If your page has a Content-Security-Policy with `form-action`, allow `'self' openid4vp:`.
 
 ## Issue facts about your users
 
@@ -75,6 +75,8 @@ Make a key and its certificate once, on a trusted computer:
 Console.WriteLine(await NewKey.ForSiteAsync("shop.example"));
 Console.WriteLine(await NewKey.ForIssuerAsync("Example Bank"));
 ```
+
+Certificates last a year. An issuer should replace its own at least 3 weeks before it ends.
 
 **While developing,** you can skip the settings and the storage. This refuses to run anywhere else:
 

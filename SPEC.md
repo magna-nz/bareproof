@@ -1116,6 +1116,10 @@ namespace Bareproof.Redis
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
+- Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
+- A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
+- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.
+- From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.
 
 ### Setup from settings
 `AddBareproofIssuer` and `AddBareproofVerifier` with an address read .NET configuration. `Key`, `Certificate` and `NonceKey` may hold several values, separated by spaces, commas or new lines.
@@ -1127,10 +1131,13 @@ namespace Bareproof.Redis
 | `Bareproof:Issuer:NonceKey` | At least 32 random bytes in base64. Secret |
 | `Bareproof:Site:Issuers:{name}` | An issuer's text |
 
-- The app does not start if a setting is missing or unusable, a certificate has no matching key today, or a certificate is for another host. The error names the setting and never contains its value.
+- The app does not start if a setting is missing or unusable, a certificate has no matching key today, or a certificate is for another host. Nor if the current certificate ends before a request (site) or a credential (issuer) signed now would. The error names the setting and never contains its value.
+- A key ring passed as `Keys` is not checked at the start, because its service may be briefly unreachable. The health check does that. A null one stops the app.
+- An app can add one site and one issuer. A second call throws, whichever overload it uses.
+- As in a trust list, two trusted issuers may not share an `issuer_id` or a key. An issuer whose certificates have all ended is logged as a warning at the start.
 - An issuer's text is the base64 of a JSON object with `issuer_id`, `lifetime_weeks` and `certificates`, under the same rules as an entry in a trust list (section 11). It has no `facts`: the site names those itself.
 - If an issuer's text later becomes missing or damaged, no proof is accepted until it is fixed.
-- `UseDevelopmentDefaults` uses throwaway keys and in-memory storage for whatever is not set, and trusts an issuer in the same app in place of a missing text. The app does not start with it unless its environment is Development. A key without its certificate, or the reverse, is still an error.
+- `UseDevelopmentDefaults` uses throwaway keys and in-memory storage for whatever is not set, and trusts an issuer in the same app in place of a missing text. Outside Development, the app does not start with it, and neither its storage nor its trust can be used. A key without its certificate, or the reverse, is still an error.
 - `NewKey` starts a first certificate on this week's Monday. A replacement starts on the first Monday at least 2 days away.
 - The wallet addresses are `/bareproof/request` and `/bareproof/response`, and the return address is `/bareproof/return`.
 
@@ -1140,11 +1147,7 @@ namespace Bareproof.Redis
 2. The wallet returns the visitor to `/bareproof/return`. That page's script moves the code from the fragment into a form, removes it from the address bar, and posts it to `{path}/finish`. A Content-Security-Policy allows only that script, by its hash. The page is never framed or cached.
 3. `{path}/finish` checks the code against this browser's proof and this check's policy, then calls the app.
 
-Both steps refuse a request that the browser marks `Sec-Fetch-Site: cross-site`. The return page posts only to a path on the same site. What the app adds to the returned builder, such as a rate limit, applies to both steps but not to the return page, which reads no storage.
-- Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
-- A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
-- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.
-- From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.
+Both steps refuse a request unless the browser marks it `Sec-Fetch-Site: same-origin` or `none`, or does not send that header. So another subdomain cannot start one. A finish with no code is not answered, even if the browser has a proof from another device. The return page posts only to a path on the same site. What the app adds to the returned builder, such as a rate limit, applies to both steps but not to the return page, which reads no storage.
 
 ## 14. Multipaz notes for the harness
 
