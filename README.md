@@ -17,6 +17,73 @@ The website learns only that answer. The issuer isn't told where it was used. Ea
 
 It uses open standards (ISO mdoc, OpenID4VCI and OpenID4VP) with ML-DSA-65 signatures, which are designed to resist quantum computers. Bareproof is not an app: it works with wallets that support the same standards. It doesn't use zero-knowledge proofs, so an issuer and a website working together could still identify someone. See [all the limits](https://magna-nz.github.io/bareproof/#limits).
 
+## Check a fact on your website
+
+```csharp
+builder.Services.AddSingleton<ITransactionStore>(store); // See "Storage" below.
+builder.Services.AddBareproofVerifier("https://shop.example", site =>
+    site.Trust("ExampleBank", MdocClaim.AgeOver18));
+
+var app = builder.Build();
+app.MapBareproofVerifier().RequireRateLimiting("visitors");
+
+app.MapBareproofCheck("/age-check", MdocClaim.AgeOver18, (http, result) =>
+{
+    if (!result.IsValid) return Results.Redirect("/sorry");
+    // Remember it in your own session, then:
+    return Results.Redirect("/wine");
+}).RequireRateLimiting("visitors");
+```
+
+And one button on your page:
+
+```html
+<form method="post" action="/age-check"><button>Prove I'm over 18</button></form>
+```
+
+That is the whole check, for a visitor whose wallet is on the same device. The rate limits are your own ASP.NET Core policies.
+
+## Issue facts about your users
+
+```csharp
+builder.Services.AddSingleton<ITransactionStore>(store);
+builder.Services.AddBareproofIssuer<UserRecords>("https://id.example", issuer =>
+    issuer.Facts.Add(Fact.AgeAtLeast(18)));
+
+var app = builder.Build();
+app.MapBareproofIssuer().RequireRateLimiting("wallets");
+```
+
+`UserRecords` is your class that looks up a user. [The docs](https://magna-nz.github.io/bareproof/#issuer) show how to offer someone their credentials.
+
+## Settings
+
+Keys come from .NET configuration, so they can live in any cloud's secret store, in Kubernetes, in environment variables or in a file. If one is missing or wrong, the app doesn't start, and the error names it.
+
+| Setting | Secret? | What it is |
+|---|---|---|
+| `Bareproof:Site:Key` | **Yes** | The website's signing key |
+| `Bareproof:Site:Certificate` | No | Made with the key |
+| `Bareproof:Site:Issuers:ExampleBank` | No, but nobody else may change it | Text the issuer gives you, from `(await issuer.GetDescriptionAsync()).ToText()` |
+| `Bareproof:Issuer:Key` | **Yes** | The issuer's signing key |
+| `Bareproof:Issuer:Certificate` | No | Made with the key |
+| `Bareproof:Issuer:NonceKey` | **Yes** | 32 random bytes in base64, such as from `openssl rand -base64 32` |
+
+Make a key and its certificate once, on a trusted computer:
+
+```csharp
+Console.WriteLine(await NewKey.ForSiteAsync("shop.example"));
+Console.WriteLine(await NewKey.ForIssuerAsync("Example Bank"));
+```
+
+**While developing,** you can skip the settings and the storage. This refuses to run anywhere else:
+
+```csharp
+if (builder.Environment.IsDevelopment()) site.UseDevelopmentDefaults();
+```
+
+**Storage:** `new RedisTransactionStore(redis)` if you have more than one server, or `new InMemoryTransactionStore()` for only one.
+
 ## Packages
 
 | Package | For | State |

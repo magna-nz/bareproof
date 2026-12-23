@@ -461,6 +461,13 @@ namespace Bareproof.Core
         /// <summary>The certificate section 4 calls current. Null if none has started.</summary>
         /// <exception cref="FormatException">A certificate is not allowed, or two start together.</exception>
         public byte[]? CurrentCertificate(DateTimeOffset now);
+
+        /// <summary>One line of text to give to sites. Not secret, but a site must get it in a way that nobody can change.</summary>
+        /// <exception cref="FormatException">Something in it is not allowed.</exception>
+        public string ToText();
+
+        /// <exception cref="FormatException">It is damaged, or something in it is not allowed.</exception>
+        public static IssuerDescription Parse(string text);
     }
 
     public sealed record TrustedIssuer(IssuerDescription Issuer, IReadOnlySet<MdocClaim> AllowedClaims);
@@ -707,6 +714,17 @@ namespace Bareproof.Core.Keys
     {
         public SecretKeyRing(ISecretSource secrets, string secretName, Func<IReadOnlyList<byte[]>> certificates);
         public ValueTask<KeySet> GetAsync(CancellationToken ct = default);
+    }
+
+    /// <summary>A new seed and its one-year certificate, both in base64. ToString contains the secret key.</summary>
+    public sealed class NewKey
+    {
+        public string Key { get; }
+        public string Certificate { get; }
+        public DateTimeOffset StartsOn { get; }
+        public static Task<NewKey> ForIssuerAsync(string name, bool isReplacement = false, TimeProvider? clock = null);
+        public static Task<NewKey> ForSiteAsync(string host, bool isReplacement = false, TimeProvider? clock = null);
+        public override string ToString();
     }
 }
 
@@ -970,6 +988,7 @@ namespace Bareproof.Testing
 namespace Bareproof.Issuer.AspNetCore
 {
     using Bareproof.Core.Keys;
+    using Bareproof.Core.Rules;
     using Bareproof.Issuer.OpenId;
     using Microsoft.AspNetCore.Builder;
     using Microsoft.AspNetCore.Routing;
@@ -978,13 +997,23 @@ namespace Bareproof.Issuer.AspNetCore
     public static class IssuerHosting
     {
         public static IServiceCollection AddBareproofIssuer<TAttributes>(this IServiceCollection services, OpenIdIssuerOptions options, Func<IServiceProvider, IKeyRing> keys) where TAttributes : class, IAttributeSource;
+        public static IServiceCollection AddBareproofIssuer<TAttributes>(this IServiceCollection services, string address, Action<IssuerSetup> configure) where TAttributes : class, IAttributeSource;
         public static IEndpointConventionBuilder MapBareproofIssuer(this IEndpointRouteBuilder endpoints);
         public static IHealthChecksBuilder AddBareproofIssuer(this IHealthChecksBuilder builder, string name = "bareproof-issuer");
+    }
+
+    /// <summary>An issuer whose keys come from .NET configuration.</summary>
+    public sealed class IssuerSetup
+    {
+        public IList<Fact> Facts { get; }
+        public Func<IServiceProvider, IKeyRing>? Keys { get; set; }
+        public void UseDevelopmentDefaults();
     }
 }
 
 namespace Bareproof.Verifier.AspNetCore
 {
+    using Bareproof.Core;
     using Bareproof.Core.Keys;
     using Bareproof.Verifier.OpenId;
     using Microsoft.AspNetCore.Builder;
@@ -995,8 +1024,21 @@ namespace Bareproof.Verifier.AspNetCore
     public static class VerifierHosting
     {
         public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, OpenIdVerifierOptions options, Func<IServiceProvider, IKeyRing> keys);
+        public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, string address, Action<SiteSetup> configure);
         public static IEndpointConventionBuilder MapBareproofVerifier(this IEndpointRouteBuilder endpoints);
+        public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, MdocClaim fact, Func<HttpContext, ProofResult, IResult> finish);
+        public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, MdocClaim fact, Func<HttpContext, ProofResult, Task<IResult>> finish);
+        public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, ProofPolicy policy, Func<HttpContext, ProofResult, IResult> finish);
+        public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, ProofPolicy policy, Func<HttpContext, ProofResult, Task<IResult>> finish);
         public static IHealthChecksBuilder AddBareproofVerifier(this IHealthChecksBuilder builder, string name = "bareproof-verifier");
+    }
+
+    /// <summary>A site whose keys come from .NET configuration.</summary>
+    public sealed class SiteSetup
+    {
+        public Func<IServiceProvider, IKeyRing>? Keys { get; set; }
+        public void Trust(string name, params MdocClaim[] facts);
+        public void UseDevelopmentDefaults();
     }
 
     /// <summary>Asks for proofs from your pages, tied to the browser by a cookie.</summary>
@@ -1074,6 +1116,31 @@ namespace Bareproof.Redis
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it.
+
+### Setup from settings
+`AddBareproofIssuer` and `AddBareproofVerifier` with an address read .NET configuration. `Key`, `Certificate` and `NonceKey` may hold several values, separated by spaces, commas or new lines.
+
+| Setting | Holds |
+|---|---|
+| `Bareproof:Issuer:Key`, `Bareproof:Site:Key` | 32-byte ML-DSA-65 seed in base64. Secret |
+| `Bareproof:Issuer:Certificate`, `Bareproof:Site:Certificate` | DER certificate in base64 |
+| `Bareproof:Issuer:NonceKey` | At least 32 random bytes in base64. Secret |
+| `Bareproof:Site:Issuers:{name}` | An issuer's text |
+
+- The app does not start if a setting is missing or unusable, a certificate has no matching key today, or a certificate is for another host. The error names the setting and never contains its value.
+- An issuer's text is the base64 of a JSON object with `issuer_id`, `lifetime_weeks` and `certificates`, under the same rules as an entry in a trust list (section 11). It has no `facts`: the site names those itself.
+- If an issuer's text later becomes missing or damaged, no proof is accepted until it is fixed.
+- `UseDevelopmentDefaults` uses throwaway keys and in-memory storage for whatever is not set, and trusts an issuer in the same app in place of a missing text. The app does not start with it unless its environment is Development. A key without its certificate, or the reverse, is still an error.
+- `NewKey` starts a first certificate on this week's Monday. A replacement starts on the first Monday at least 2 days away.
+- The wallet addresses are `/bareproof/request` and `/bareproof/response`, and the return address is `/bareproof/return`.
+
+`MapBareproofCheck` runs a same-device proof:
+
+1. A POST to `{path}` starts it, and redirects to the wallet link. A second cookie, `__Host-bareproof-check`, holds the address of this check's finish step.
+2. The wallet returns the visitor to `/bareproof/return`. That page's script moves the code from the fragment into a form, removes it from the address bar, and posts it to `{path}/finish`. A Content-Security-Policy allows only that script, by its hash. The page is never framed or cached.
+3. `{path}/finish` checks the code against this browser's proof and this check's policy, then calls the app.
+
+Both steps refuse a request that the browser marks `Sec-Fetch-Site: cross-site`. The return page posts only to a path on the same site. What the app adds to the returned builder, such as a rate limit, applies to both steps but not to the return page, which reads no storage.
 - Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
 - A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
 - The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.

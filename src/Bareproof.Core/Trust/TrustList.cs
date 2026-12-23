@@ -19,6 +19,7 @@ public static class TrustList
     private const string EuAgeType = "eu.europa.ec.av.1";
     private const int MaxTextLength = 255;
     private const int MaxLifetimeWeeks = 12;
+    private const string Refused = "Trust list refused: ";
     private static readonly TimeSpan ClockAllowance = TimeSpan.FromMinutes(5);
 
     /// <exception cref="ArgumentException">Readers would refuse this list.</exception>
@@ -64,16 +65,39 @@ public static class TrustList
         }
     }
 
-    private static JsonNode WriteIssuer(TrustedIssuer trusted) => new JsonObject
+    /// <summary>An issuer without its facts, because the site that reads it decides those.</summary>
+    internal static JsonObject WriteDescription(IssuerDescription issuer) => new()
     {
-        ["issuer_id"] = trusted.Issuer.IssuerId,
-        ["lifetime_weeks"] = trusted.Issuer.LifetimeWeeks,
-        ["certificates"] = new JsonArray([.. trusted.Issuer.Certificates.Select(c => (JsonNode)Convert.ToBase64String(c))]),
-        // Sorted, so that the same content always gives the same text.
-        ["facts"] = new JsonArray([.. trusted.AllowedClaims
-            .OrderBy(c => c.DocType, StringComparer.Ordinal).ThenBy(c => c.Namespace, StringComparer.Ordinal).ThenBy(c => c.Element, StringComparer.Ordinal)
-            .Select(c => new JsonObject { ["doctype"] = c.DocType, ["namespace"] = c.Namespace, ["element"] = c.Element })]),
+        ["issuer_id"] = issuer.IssuerId,
+        ["lifetime_weeks"] = issuer.LifetimeWeeks,
+        ["certificates"] = new JsonArray([.. issuer.Certificates.Select(c => (JsonNode)Convert.ToBase64String(c))]),
     };
+
+    /// <exception cref="FormatException"></exception>
+    internal static IssuerDescription ReadDescription(string text)
+    {
+        if (text.Length > MaxSize) throw new FormatException("The issuer's text is too long.");
+        var json = new byte[text.Length];
+        if (!Convert.TryFromBase64String(text, json, out var size)) throw new FormatException("The issuer's text is damaged: it is not base64.");
+        try
+        {
+            return ReadDescription(StrictJson.ParseObject(json.AsSpan(0, size), MaxSize));
+        }
+        catch (Exception e) when (e is MalformedJoseException or MalformedTrustListException)
+        {
+            throw new FormatException($"The issuer's text is not allowed: {e.Message.Replace(Refused, "")}", e);
+        }
+    }
+
+    private static JsonNode WriteIssuer(TrustedIssuer trusted)
+    {
+        var json = WriteDescription(trusted.Issuer);
+        // Sorted, so that the same content always gives the same text.
+        json["facts"] = new JsonArray([.. trusted.AllowedClaims
+            .OrderBy(c => c.DocType, StringComparer.Ordinal).ThenBy(c => c.Namespace, StringComparer.Ordinal).ThenBy(c => c.Element, StringComparer.Ordinal)
+            .Select(c => new JsonObject { ["doctype"] = c.DocType, ["namespace"] = c.Namespace, ["element"] = c.Element })]);
+        return json;
+    }
 
     private static TrustListContent ReadClaims(JsonElement claims, string listIssuer, DateTimeOffset now)
     {
@@ -97,6 +121,15 @@ public static class TrustList
 
     private static TrustedIssuer ReadIssuer(JsonElement json)
     {
+        var issuer = ReadDescription(json);
+        var facts = Items(json, "facts").Select(ReadFact).ToArray();
+        Require(facts.Length > 0, "an issuer has no facts");
+        RequireDistinct(facts, "a fact is listed twice");
+        return new TrustedIssuer(issuer, facts.ToFrozenSet());
+    }
+
+    private static IssuerDescription ReadDescription(JsonElement json)
+    {
         var id = Text(json, "issuer_id");
         Require(IsIssuerId(id), "an issuer_id is not a plain HTTPS address");
         var lifetimeWeeks = Number(json, "lifetime_weeks");
@@ -105,11 +138,7 @@ public static class TrustList
         var certificates = Items(json, "certificates").Select(ReadCertificate).ToArray();
         Require(certificates.Length > 0, "an issuer has no certificate");
         CertificateSchedule.RequireIssuers(CertificateSchedule.ReadAll(certificates));
-
-        var facts = Items(json, "facts").Select(ReadFact).ToArray();
-        Require(facts.Length > 0, "an issuer has no facts");
-        RequireDistinct(facts, "a fact is listed twice");
-        return new TrustedIssuer(new IssuerDescription(id, (int)lifetimeWeeks, Array.AsReadOnly(certificates)), facts.ToFrozenSet());
+        return new IssuerDescription(id, (int)lifetimeWeeks, Array.AsReadOnly(certificates));
     }
 
     private static byte[] ReadCertificate(JsonElement json)
@@ -194,6 +223,6 @@ public static class TrustList
 
     private static void Require(bool condition, string problem)
     {
-        if (!condition) throw new MalformedTrustListException($"Trust list refused: {problem}.");
+        if (!condition) throw new MalformedTrustListException($"{Refused}{problem}.");
     }
 }

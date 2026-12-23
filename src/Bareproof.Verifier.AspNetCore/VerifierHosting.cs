@@ -17,6 +17,8 @@ namespace Bareproof.Verifier.AspNetCore;
 /// <summary>Runs an <see cref="OpenIdVerifier"/> in an ASP.NET Core app.</summary>
 public static class VerifierHosting
 {
+    private const string Section = "Bareproof:Site";
+
     /// <summary>Adds <see cref="BrowserProofs"/>, for your pages to use. Also register an <see cref="ITrustSource"/> and an <see cref="ITransactionStore"/>.</summary>
     /// <param name="keys">The site's request-signing keys. Not shared with an issuer in the same app, which has its own.</param>
     public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, OpenIdVerifierOptions options, Func<IServiceProvider, IKeyRing> keys)
@@ -24,9 +26,49 @@ public static class VerifierHosting
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(keys);
+        return services.Add(options, keys, provider => provider.GetRequiredService<ITrustSource>(), provider => provider.GetRequiredService<ITransactionStore>());
+    }
+
+    /// <summary>
+    /// The short way: keys come from the settings <c>Bareproof:Site:Key</c> and <c>Bareproof:Site:Certificate</c>, and wallets use addresses under
+    /// <c>/bareproof</c>. Also register an <see cref="ITransactionStore"/>. Then use <see cref="MapBareproofCheck(IEndpointRouteBuilder, string, MdocClaim, Func{HttpContext, ProofResult, IResult})"/>.
+    /// </summary>
+    /// <param name="address">The site's HTTPS address with no path, such as <c>https://shop.example</c>.</param>
+    /// <exception cref="ArgumentException">The address is not allowed.</exception>
+    public static IServiceCollection AddBareproofVerifier(this IServiceCollection services, string address, Action<SiteSetup> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(address);
+        ArgumentNullException.ThrowIfNull(configure);
+        if (!TrustList.IsIssuerId(address)) throw new ArgumentException("The address must be like https://shop.example, in lower case, with no path or final slash.", nameof(address));
+        var setup = new SiteSetup();
+        configure(setup);
+        if (setup.IsDevelopment) services.TryAddSingleton<ITransactionStore>(provider => new InMemoryTransactionStore(provider.GetService<TimeProvider>()));
+        if (setup.Trusted.Count > 0) services.AddSingleton<ITrustSource>(provider => new SettingsTrust(Read(provider), setup, provider.GetService<LocalIssuer>()));
+        services.AddSingleton<ProofCheck.Marker>();
+
+        var host = new Uri(address).Host;
+        var options = new OpenIdVerifierOptions
+        {
+            Host = host, RequestUriBase = $"{address}/bareproof/request", ResponseUriBase = $"{address}/bareproof/response", ReturnUri = address + ProofCheck.ReturnPath,
+        };
+        return services.Add(options,
+            provider =>
+            {
+                Read(provider).RequireAllowedEnvironment();
+                return setup.Keys?.Invoke(provider) ?? Read(provider).Keys(host, clock => NewKey.ForSiteAsync(host, clock: clock));
+            },
+            provider => provider.GetService<ITrustSource>() ?? throw new InvalidOperationException("No issuer is trusted. Call Trust in AddBareproofVerifier, or register an ITrustSource."),
+            provider => Read(provider).Store());
+
+        Settings Read(IServiceProvider provider) => new(provider, Section, setup.IsDevelopment);
+    }
+
+    private static IServiceCollection Add(this IServiceCollection services, OpenIdVerifierOptions options, Func<IServiceProvider, IKeyRing> keys,
+        Func<IServiceProvider, ITrustSource> trust, Func<IServiceProvider, ITransactionStore> store)
+    {
         services.AddSingleton(options);
-        services.AddSingleton(provider => new OpenIdVerifier(options, keys(provider), provider.GetRequiredService<ITrustSource>(),
-            provider.GetRequiredService<ITransactionStore>(), provider.GetService<TimeProvider>()));
+        services.AddSingleton(provider => new OpenIdVerifier(options, keys(provider), trust(provider), store(provider), provider.GetService<TimeProvider>()));
         services.TryAddSingleton<BrowserProofs>();
         return services;
     }
@@ -50,8 +92,37 @@ public static class VerifierHosting
             await HttpReplies.SendAsync(c.Response, await verifier.GetRequestObjectAsync(id, c.RequestAborted)));
         group.MapPost(Pattern(options.ResponseUriBase), (HttpContext c, string id) => HttpReplies.HandleAsync(c, OpenIdVerifier.MaxBodyBytes, (request, body, ct) =>
             verifier.ReceiveAnswerAsync(id, HttpReplies.ContentType(request), body, ct)));
+        if (services.GetService<ProofCheck.Marker>() is not null) group.MapGet(ProofCheck.ReturnPath, ProofCheck.ReturnAsync);
         return group.AllowAnonymous().ExcludeFromDescription();
     }
+
+    /// <summary>
+    /// A whole check behind one button, for a wallet on the same device. Make the button a form that posts to <paramref name="path"/>. The visitor comes back,
+    /// and <paramref name="finish"/> decides what happens next. Add a rate limit to what this returns. For a QR code, use <see cref="BrowserProofs"/>.
+    /// </summary>
+    /// <param name="path">On this site, such as <c>/age-check</c>. <c>{path}/finish</c> is used too.</param>
+    /// <param name="finish">
+    /// Called once with a valid result, and with an invalid one if the visitor refused, waited too long or came back without a proof. Keep what you decide
+    /// in your own session, then usually redirect.
+    /// </param>
+    /// <exception cref="InvalidOperationException">The site was not added with <see cref="AddBareproofVerifier(IServiceCollection, string, Action{SiteSetup})"/>.</exception>
+    public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, MdocClaim fact, Func<HttpContext, ProofResult, IResult> finish) =>
+        endpoints.MapBareproofCheck(path, ProofPolicy.Require(fact), finish);
+
+    /// <inheritdoc cref="MapBareproofCheck(IEndpointRouteBuilder, string, MdocClaim, Func{HttpContext, ProofResult, IResult})"/>
+    public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, MdocClaim fact, Func<HttpContext, ProofResult, Task<IResult>> finish) =>
+        endpoints.MapBareproofCheck(path, ProofPolicy.Require(fact), finish);
+
+    /// <inheritdoc cref="MapBareproofCheck(IEndpointRouteBuilder, string, MdocClaim, Func{HttpContext, ProofResult, IResult})"/>
+    public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, ProofPolicy policy, Func<HttpContext, ProofResult, IResult> finish)
+    {
+        ArgumentNullException.ThrowIfNull(finish);
+        return ProofCheck.Map(endpoints, path, policy, (context, result) => Task.FromResult(finish(context, result)));
+    }
+
+    /// <inheritdoc cref="MapBareproofCheck(IEndpointRouteBuilder, string, MdocClaim, Func{HttpContext, ProofResult, IResult})"/>
+    public static IEndpointConventionBuilder MapBareproofCheck(this IEndpointRouteBuilder endpoints, string path, ProofPolicy policy, Func<HttpContext, ProofResult, Task<IResult>> finish) =>
+        ProofCheck.Map(endpoints, path, policy, finish);
 
     /// <summary>Healthy if proofs can be asked for and checked now.</summary>
     public static IHealthChecksBuilder AddBareproofVerifier(this IHealthChecksBuilder builder, string name = "bareproof-verifier") =>

@@ -34,7 +34,7 @@ internal static class HttpReplies
     }
 
     /// <summary>Null if it is too large. Never keeps more than the limit.</summary>
-    private static async Task<byte[]?> ReadAsync(HttpRequest request, int maxBytes, CancellationToken ct)
+    public static async Task<byte[]?> ReadAsync(HttpRequest request, int maxBytes, CancellationToken ct)
     {
         if (request.ContentLength > maxBytes) return null;
         while (true)

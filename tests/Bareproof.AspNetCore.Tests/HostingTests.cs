@@ -291,8 +291,8 @@ public class HostingTests
     [Fact]
     public void Only_these_types_are_public()
     {
-        Assert.Equal(["IssuerHosting"], typeof(IssuerHosting).Assembly.GetExportedTypes().Select(t => t.Name));
-        Assert.Equal(["BrowserProofs", "VerifierHosting"], typeof(VerifierHosting).Assembly.GetExportedTypes().Select(t => t.Name).Order());
+        Assert.Equal(["IssuerHosting", "IssuerSetup"], typeof(IssuerHosting).Assembly.GetExportedTypes().Select(t => t.Name));
+        Assert.Equal(["BrowserProofs", "SiteSetup", "VerifierHosting"], typeof(VerifierHosting).Assembly.GetExportedTypes().Select(t => t.Name).Order());
     }
 
     private sealed class SocketsHttpHandlerWithoutCookies : DelegatingHandler

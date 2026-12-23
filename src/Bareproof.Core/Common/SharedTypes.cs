@@ -22,6 +22,23 @@ public sealed record IssuerDescription(string IssuerId, int LifetimeWeeks, IRead
         CertificateSchedule.RequireIssuers(infos);
         return CertificateSchedule.CurrentIndex(infos, now) is { } index ? Certificates[index] : null;
     }
+
+    /// <summary>One line of text to give to sites that trust this issuer. It holds nothing secret, but a site must get it in a way that nobody can change.</summary>
+    /// <exception cref="FormatException">Something in it is not allowed.</exception>
+    public string ToText()
+    {
+        var text = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Trust.TrustList.WriteDescription(this).ToJsonString()));
+        Parse(text); // One set of rules for writing and reading.
+        return text;
+    }
+
+    /// <summary>Reads what <see cref="ToText"/> made.</summary>
+    /// <exception cref="FormatException">It is damaged, or something in it is not allowed.</exception>
+    public static IssuerDescription Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Trust.TrustList.ReadDescription(text);
+    }
 }
 
 /// <summary>An issuer, and the only facts it may state.</summary>

@@ -65,10 +65,7 @@ internal sealed class LiveApp : IAsyncDisposable
         var siteCertificate = new CertifiedKey(siteKey, await Certificates.CreateSiteAsync(siteKey, "shop.example", monday, monday.AddYears(1)));
         var trust = new StaticTrustSource(new([new Core.TrustedIssuer(new IssuerDescription("https://id.example", 2, [issuer.CertificateDer]), new HashSet<MdocClaim> { MdocClaim.AgeOver18 })], []));
 
-        var logs = new Logs();
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = environment });
-        builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, l => l.UseHttps(Tls)));
-        builder.Logging.ClearProviders().AddProvider(logs).SetMinimumLevel(LogLevel.Trace);
+        var (builder, logs) = CreateBuilder(environment);
         builder.Services.AddSingleton<ISecretSource>(new StaticSecretSource(new Dictionary<string, IReadOnlyList<byte[]>> { ["bareproof-nonce-keys"] = [RandomNumberGenerator.GetBytes(32)] }));
         builder.Services.AddSingleton<ITransactionStore>(new InMemoryTransactionStore());
         builder.Services.AddSingleton<ITrustSource>(trust);
@@ -83,6 +80,20 @@ internal sealed class LiveApp : IAsyncDisposable
         app.MapHealthChecks("/health", new() { ResponseWriter = (c, report) => c.Response.WriteAsync(string.Join("\n", report.Entries.Select(e => $"{e.Key}: {e.Value.Status} {e.Value.Description}"))) });
         app.MapPost("/ask", async (HttpContext c, BrowserProofs proofs, string flow) => (await proofs.StartAsync(c, Policy, Enum.Parse<ProofFlow>(flow))).Link);
         app.MapPost("/finish", async (HttpContext c, BrowserProofs proofs, string? code) => (await proofs.FinishAsync(c, Policy, code)).Failure.ToString());
+        return await ServeAsync(app, logs, trust);
+    }
+
+    public static (WebApplicationBuilder Builder, Logs Logs) CreateBuilder(string environment)
+    {
+        var logs = new Logs();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = environment });
+        builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, l => l.UseHttps(Tls)));
+        builder.Logging.ClearProviders().AddProvider(logs).SetMinimumLevel(LogLevel.Trace);
+        return (builder, logs);
+    }
+
+    public static async Task<LiveApp> ServeAsync(WebApplication app, Logs logs, ITrustSource trust)
+    {
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         return new LiveApp { App = app, Port = new Uri(address).Port, Logs = logs, Trust = trust };

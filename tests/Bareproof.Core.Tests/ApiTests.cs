@@ -11,7 +11,7 @@ public class ApiTests
             "Crypto.CertificateInfo", "Crypto.Certificates", "Crypto.MlDsa", "Crypto.SoftwareSigningKey",
             "Jose.AnswerEncryption", "Jose.AnswerKey",
             "Jose.Base64Url", "Jose.Jwk", "Jose.MalformedJoseException", "Jose.SignedJwt", "Jose.StrictJson",
-            "Keys.CachedSecretSource", "Keys.IKeyRing", "Keys.ISecretSource", "Keys.KeySet", "Keys.SecretKeyRing",
+            "Keys.CachedSecretSource", "Keys.IKeyRing", "Keys.ISecretSource", "Keys.KeySet", "Keys.NewKey", "Keys.SecretKeyRing",
             "Keys.SecretUnavailableException", "Keys.SigningKeyException", "Keys.StaticKeyRing", "Keys.StaticSecretSource", "Keys.TextSecretSource",
             "Mdoc.DeviceResponse", "Mdoc.IssuerSigned", "Mdoc.MalformedMdocException", "Mdoc.MdocItem", "Mdoc.ProfileViolation",
             "Mdoc.ProfileViolationException", "Mdoc.SessionTranscript", "Mdoc.ValidityPeriod",

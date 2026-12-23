@@ -1,6 +1,7 @@
 using Bareproof.AspNetCore;
 using Bareproof.Core;
 using Bareproof.Core.Keys;
+using Bareproof.Core.Trust;
 using Bareproof.Issuer.OpenId;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -16,6 +17,8 @@ namespace Bareproof.Issuer.AspNetCore;
 /// <summary>Runs an <see cref="OpenIdIssuer"/> in an ASP.NET Core app.</summary>
 public static class IssuerHosting
 {
+    private const string Section = "Bareproof:Issuer";
+
     /// <summary>
     /// Adds an <see cref="OpenIdIssuer"/> to inject where you create offers. Also register an <see cref="ISecretSource"/> and an
     /// <see cref="ITransactionStore"/>. Refused requests are logged without personal data.
@@ -28,12 +31,48 @@ public static class IssuerHosting
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(keys);
+        return services.Add<TAttributes>(_ => options, keys, provider => provider.GetRequiredService<ISecretSource>(), provider => provider.GetRequiredService<ITransactionStore>());
+    }
+
+    /// <summary>
+    /// The short way: keys come from the settings <c>Bareproof:Issuer:Key</c>, <c>Bareproof:Issuer:Certificate</c> and <c>Bareproof:Issuer:NonceKey</c>.
+    /// Also register an <see cref="ITransactionStore"/>.
+    /// </summary>
+    /// <typeparam name="TAttributes">Your user records. Created for each question, so it may use a database context.</typeparam>
+    /// <param name="address">The issuer's HTTPS address with no path, such as <c>https://id.example</c>.</param>
+    public static IServiceCollection AddBareproofIssuer<TAttributes>(this IServiceCollection services, string address, Action<IssuerSetup> configure)
+        where TAttributes : class, IAttributeSource
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(address);
+        ArgumentNullException.ThrowIfNull(configure);
+        var setup = new IssuerSetup();
+        configure(setup);
+        if (setup.IsDevelopment) services.TryAddSingleton<ITransactionStore>(provider => new InMemoryTransactionStore(provider.GetService<TimeProvider>()));
+        services.AddSingleton(provider => new LocalIssuer(ct => provider.GetRequiredService<OpenIdIssuer>().GetDescriptionAsync(ct)));
+
+        return services.Add<TAttributes>(
+            provider =>
+            {
+                Read(provider).RequireAllowedEnvironment();
+                return new OpenIdIssuerOptions { IssuerId = address, Facts = [.. setup.Facts], NonceSecretName = $"{Section}:NonceKey" };
+            },
+            provider => setup.Keys?.Invoke(provider) ?? Read(provider).Keys(host: null, clock => NewKey.ForIssuerAsync("Development", clock: clock)),
+            provider => Read(provider).NonceKeys("NonceKey"),
+            provider => Read(provider).Store());
+
+        Settings Read(IServiceProvider provider) => new(provider, Section, setup.IsDevelopment);
+    }
+
+    private static IServiceCollection Add<TAttributes>(this IServiceCollection services, Func<IServiceProvider, OpenIdIssuerOptions> options, Func<IServiceProvider, IKeyRing> keys,
+        Func<IServiceProvider, ISecretSource> secrets, Func<IServiceProvider, ITransactionStore> store) where TAttributes : class, IAttributeSource
+    {
         services.TryAddScoped<TAttributes>();
         services.AddSingleton(provider =>
         {
             var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger<OpenIdIssuer>();
-            return new OpenIdIssuer(options, keys(provider), provider.GetRequiredService<ISecretSource>(),
-                new ScopedAttributes<TAttributes>(provider.GetRequiredService<IServiceScopeFactory>()), provider.GetRequiredService<ITransactionStore>(),
+            return new OpenIdIssuer(options(provider), keys(provider), secrets(provider),
+                new ScopedAttributes<TAttributes>(provider.GetRequiredService<IServiceScopeFactory>()), store(provider),
                 provider.GetService<TimeProvider>(),
                 refusal => logger.Log(refusal.IsFault ? LogLevel.Warning : LogLevel.Information, "Refused a wallet's request with {Error}. {Detail}", refusal.Error, refusal.Detail));
         });

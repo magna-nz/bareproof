@@ -8,7 +8,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 |---|---|---|
 | Specification | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 961 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 971 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 205 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
@@ -17,7 +17,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Test wallet | Done | 134 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
-| Web hosting (ASP.NET Core) | Done | 28 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
+| Web hosting (ASP.NET Core) | Done | 64 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
+| Short setup: keys from settings, a one-button check, development defaults | Done | Part of the 64 tests above. 23 protections broken on purpose: all caught. The return page also worked in a real browser, with a pretend wallet. Not reviewed separately yet |
 | Redis and Valkey storage | Done | 35 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
 | Signing in AWS KMS, so the key never reaches the server | Done | 59 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. Three separate AI reviews found no way for a bad signature to get out. The first found 8 problems, the second 1 medium and 7 low ones, and the third 5 low ones. All are fixed with tests, and all 12 breaks made on purpose in the latest fixes are caught. The latest fixes have not been reviewed separately. Not run against a real AWS account |
@@ -43,3 +44,4 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 - **2026-12-23:** AWS KMS signing reviewed and 8 problems fixed. An old disabled key no longer stops the current one, health checks make a trial signature, and logs name the key and the reason when signing fails.
 - **2026-12-23:** Those fixes reviewed in turn, and 8 more problems fixed. The main one: while AWS KMS was failing, each request made the error in the logs longer.
 - **2026-12-23:** A third review found 5 small problems, now fixed. A slow AWS KMS holds up requests for at most 2 seconds when the keys are already loaded.
+- **2026-12-23:** A shorter setup for issuers and websites. Keys come from settings on any cloud, one call adds a whole check, and `NewKey` makes a key and certificate. The older methods still work.
