@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open standards - Bareproof</title>
+<meta name="description" content="The open standards Bareproof follows: ISO/IEC 18013-5 mdoc, OpenID4VCI, OpenID4VP and FIPS 204.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#standards">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+<li><a href="standards.html" aria-current="page">Open standards</a><ul class="sub-nav"><li><a href="#standards">Main standards</a></li><li><a href="#supporting">Supporting standards</a></li><li><a href="#profile">What is supported</a></li><li><a href="#conformance">How this is checked</a></li></ul></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="website.html">Check proofs</a></li>
+<li><a href="issuer.html">Issue credentials</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="standards">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Overview</div>
+<h1>Open standards <a class="anchor" href="#standards" aria-label="Link to this section">#</a></h1>
+<p class="lede">The credential format, the wallet protocols and the signatures all follow published standards.</p>
+<p>An open standard is a published specification that anyone can implement. Bareproof uses them for the credential, for each message between the issuer, wallet and website, and for the signatures. A wallet from another supplier can therefore work with it, if it supports the same standards and ML-DSA-65 signatures.</p>
+<div class="table-wrap"><table><thead><tr><th>Standard</th><th>Published by</th><th>What Bareproof uses it for</th></tr></thead><tbody>
+<tr><td><a href="https://www.iso.org/standard/69084.html">ISO/IEC 18013-5</a></td><td>ISO and IEC</td><td>The credential format, called mdoc. Mobile driving licences use it too</td></tr>
+<tr><td><a href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html">OpenID4VCI 1.0</a></td><td>OpenID Foundation</td><td>How a wallet collects credentials from an issuer</td></tr>
+<tr><td><a href="https://openid.net/specs/openid-4-verifiable-presentations-1_0.html">OpenID4VP 1.0</a></td><td>OpenID Foundation</td><td>How a website asks for a fact, and how the wallet answers</td></tr>
+<tr><td><a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a></td><td>NIST</td><td>ML-DSA-65, the signature algorithm. It is designed to resist quantum computers</td></tr>
+</tbody></table></div>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="supporting">
+<div class="row">
+<div class="prose">
+<h2>Supporting standards <a class="anchor" href="#supporting" aria-label="Link to this section">#</a></h2>
+<p>The main standards build on these, or leave a choice that these settle.</p>
+<div class="table-wrap"><table><thead><tr><th>Standard</th><th>What Bareproof uses it for</th></tr></thead><tbody>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc9964">RFC 9964</a></td><td>ML-DSA signatures in the JSON and CBOR formats</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc9881">RFC 9881</a></td><td>ML-DSA keys in X.509 certificates</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc8949">RFC 8949</a>, <a href="https://www.rfc-editor.org/rfc/rfc9052">RFC 9052</a></td><td>CBOR and COSE, the binary formats inside an mdoc</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc9101">RFC 9101</a></td><td>The website's signed request</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc7516">RFC 7516</a>, <a href="https://www.rfc-editor.org/rfc/rfc7518">RFC 7518</a></td><td>Encrypting the wallet's answer</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc8414">RFC 8414</a></td><td>The issuer's published server details</td></tr>
+<tr><td><a href="https://www.rfc-editor.org/rfc/rfc9449">RFC 9449</a></td><td>DPoP, which stops a stolen token from being used with another key</td></tr>
+</tbody></table></div>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="profile">
+<div class="row">
+<div class="prose">
+<h2>What is supported <a class="anchor" href="#profile" aria-label="Link to this section">#</a></h2>
+<p>These standards contain many options. Bareproof supports a small set, because fewer options leave less to attack.</p>
+<div class="table-wrap"><table><thead><tr><th>Area</th><th>Supported</th><th>Not supported</th></tr></thead><tbody>
+<tr><td>Credential format</td><td>mdoc</td><td>SD-JWT</td></tr>
+<tr><td>Credential signatures</td><td>ML-DSA-65</td><td>P-256 and every other algorithm</td></tr>
+<tr><td>Collecting</td><td>Pre-authorized code, with a code for the user to type</td><td>Authorization code flow, wallet and key attestation</td></tr>
+<tr><td>Presenting</td><td>Signed request by link or QR code, with an encrypted answer</td><td>The browser Digital Credentials API</td></tr>
+<tr><td>Certificates</td><td>One certificate for each issuer or website key</td><td>Certificate chains</td></tr>
+<tr><td>Ending a credential</td><td>Short lifetimes, and no more refills</td><td>Revocation lists</td></tr>
+</tbody></table></div>
+<h3>Where Bareproof adds its own rules</h3>
+<ul>
+<li><strong>Privacy rules.</strong> Each credential holds one fact and is used once, and its dates are rounded to the week. The standards allow this but don't require it.</li>
+<li><strong>Published rules.</strong> The issuer's details have an extra field, <code>bareproof_rule</code>, which says what a "yes" means. Wallets can ignore it.</li>
+<li><strong>Signed trust lists.</strong> This optional format is Bareproof's own.</li>
+<li><strong>Age facts.</strong> These use the EU age verification names, such as <code>eu.europa.ec.av.1</code>. That does not make them EU-approved proofs of age.</li>
+</ul>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<section class="section" id="conformance">
+<div class="row">
+<div class="prose">
+<h2>How this is checked <a class="anchor" href="#conformance" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>With another implementation.</strong> Automated tests exchange credentials and proofs, in both directions, with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library from the OpenWallet Foundation. They run on every change.</li>
+<li><strong>Against a written specification.</strong> <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> gives the exact messages and checks.</li>
+</ul>
+<div class="note"><p><strong>Not certified.</strong> Bareproof has not been through OpenID Foundation or ISO conformance testing. The text of ISO/IEC 18013-5 is not free, so our mdoc structures come from the OpenID4VP text and the Multipaz source code, not from the ISO document itself.</p></div>
+</div>
+<div class="rail"></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Introduction</a><a class="next" href="install.html"><span>Next</span>Installing Bareproof</a></nav>
+<footer class="site-foot">
+<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

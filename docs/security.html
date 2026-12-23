@@ -25,6 +25,7 @@
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
 <li><a href="install.html">Installing Bareproof</a></li>
@@ -68,7 +69,7 @@
 <div class="eyebrow">Reference</div>
 <h2>Limits <a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
 <p class="lede">What the design can't do, and what helps.</p>
-<div class="table-wrap"><table><thead><tr><th>Limit</th><th>What helps</th></tr></thead><tbody><tr><td>An issuer and a website together can identify a user</td><td>Only zero-knowledge proofs fix this. The issuer library never stores the values that would make it possible</td></tr><tr><td>Someone can lend their phone, or answer for a friend</td><td>Wallets can ask for a fingerprint or face first</td></tr><tr><td>A QR code proof can be relayed</td><td>Use the same-device flow for anything important</td></tr><tr><td>Any wallet can collect credentials, even one that breaks the rules</td><td>Not solved yet. A check for approved wallets is planned</td></tr><tr><td>An issued credential can't be recalled</td><td>Credentials last two to three weeks by default, and refills stop at once</td></tr><tr><td>IP addresses, cookies and accounts still identify people</td><td>Outside what this library controls</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Limit</th><th>What helps</th></tr></thead><tbody><tr><td>An issuer and a website together can identify a user</td><td>Only zero-knowledge proofs fix this. The issuer library never stores the values that would make it possible</td></tr><tr><td>Someone can lend their phone, or answer for a friend</td><td>Wallets can ask for a fingerprint or face first</td></tr><tr><td>The wallet sees which websites ask, so an issuer that makes the wallet could learn this too</td><td>The app must not report it. Nothing in the protocol prevents it</td></tr><tr><td>A QR code proof can be relayed</td><td>Use the same-device flow for anything important</td></tr><tr><td>Any wallet can collect credentials, even one that breaks the rules</td><td>Not solved yet. A check for approved wallets is planned</td></tr><tr><td>An issued credential can't be recalled</td><td>Credentials last two to three weeks by default, and refills stop at once</td></tr><tr><td>IP addresses, cookies and accounts still identify people</td><td>Outside what this library controls</td></tr></tbody></table></div>
 </div>
 <div class="rail"></div>
 </div>

@@ -4,7 +4,7 @@
 
 **[Read the documentation](https://magna-nz.github.io/bareproof/)**
 
-.NET libraries for age and attribute verification with minimal data disclosure. A website can confirm a fact about a person, such as being over 18, without receiving their name, date of birth or other personal details.
+.NET libraries for age and attribute verification with minimal data disclosure, built on ISO and OpenID standards. A website can confirm a fact about a person, such as being over 18, without receiving their name, date of birth or other personal details.
 
 > **Not ready for real identities.** No outside security expert has reviewed the libraries, and they have not been used on real phones. See the [status](https://magna-nz.github.io/bareproof/status.html) and [limits](https://magna-nz.github.io/bareproof/security.html#limits).
 
@@ -15,6 +15,17 @@
 1. An **issuer** that already knows the person, such as a bank, gives their phone wallet one-time credentials.
 2. A **website** asks a yes/no question.
 3. The **wallet** asks its owner, then sends a signed "yes".
+
+## Built on open standards
+
+| Part | Standard |
+|---|---|
+| Credential format | [ISO/IEC 18013-5](https://www.iso.org/standard/69084.html) (mdoc), also used for mobile driving licences |
+| Collecting credentials | [OpenID4VCI 1.0](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html) |
+| Presenting proofs | [OpenID4VP 1.0](https://openid.net/specs/openid-4-verifiable-presentations-1_0.html) |
+| Signatures | [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) (ML-DSA-65), designed to resist quantum computers |
+
+[Every standard, and what is supported](https://magna-nz.github.io/bareproof/standards.html)
 
 ## Install
 
