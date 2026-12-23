@@ -3,7 +3,7 @@
 [![ci](https://github.com/magna-nz/bareproof/actions/workflows/ci.yml/badge.svg)](https://github.com/magna-nz/bareproof/actions/workflows/ci.yml)
 [![docs](https://github.com/magna-nz/bareproof/actions/workflows/docs.yml/badge.svg)](https://magna-nz.github.io/bareproof/)
 
-.NET libraries that let someone prove one fact, such as being over 18, without telling a website anything else about them.
+.NET libraries for age and attribute verification with minimal data disclosure. A website can confirm a fact about a person, such as being over 18, without receiving their name, date of birth or other personal details.
 
 > **Not ready for real identities.** The libraries are built and tested, but no outside security expert has reviewed them, and they have not been used on real phones. [STATUS.md](STATUS.md) lists what works today.
 

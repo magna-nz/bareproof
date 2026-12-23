@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bareproof Documentation</title>
-<meta name="description" content="Prove one fact about yourself without revealing the rest. .NET libraries for issuers and websites, built on open wallet standards.">
+<meta name="description" content=".NET libraries for issuing and verifying privacy-preserving credentials, based on ISO mdoc, OpenID4VCI and OpenID4VP.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
 <header class="topbar">
 <img src="mark.svg" alt="">
 <span class="title">Bareproof</span>
-<span class="sub">Prove one fact, reveal nothing else</span>
+<span class="sub">Documentation</span>
 <span class="spacer"></span>
 <a class="toplink" href="science.html">Science</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
@@ -33,7 +33,7 @@
 <div class="prose">
 <div class="eyebrow">Overview</div>
 <h2>Introduction <a class="anchor" href="#introduction" aria-label="Link to this section">#</a></h2>
-<p class="lede">Let someone prove one fact, such as being over 18, without telling you anything else about them.</p>
+<p class="lede">.NET libraries for age and attribute verification with minimal data disclosure.</p>
 <p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives their phone wallet a batch of one-time credentials. A <strong>website</strong> asks a yes/no question. The <strong>wallet</strong> asks its owner, then sends a signed "yes".</p>
 <p>The website doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
 <figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The website asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
@@ -224,7 +224,7 @@ app.MapBareproofCheck(
 {
     if (!result.IsValid)
         return Results.Redirect(&quot;/sorry&quot;);
-    // Over 18. That is all you know.
+    // The visitor is over 18.
     // Save it in your own session, then:
     return Results.Redirect(&quot;/wine&quot;);
 }).RequireRateLimiting(&quot;visitors&quot;);</code></pre></div><div class="codeblock"><div class="cb-head"><span class="cb-title">Your page</span><span class="cb-lang">html</span></div><pre><code class="language-html">&lt;form method=&quot;post&quot; action=&quot;/age-check&quot;&gt;
