@@ -18,13 +18,14 @@
 <a class="title" href="index.html">Bareproof</a>
 <span class="sub">Documentation</span>
 <span class="spacer"></span>
-<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="specification.html">Specification</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
 </header>
 <div class="layout">
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="specification.html">Specification</a></li>
 <li><a href="standards.html" aria-current="page">Open standards</a><ul class="sub-nav"><li><a href="#standards">Main standards</a></li><li><a href="#supporting">Supporting standards</a></li><li><a href="#profile">What is supported</a></li><li><a href="#conformance">How this is checked</a></li></ul></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
@@ -87,7 +88,7 @@
 <div class="row">
 <div class="prose">
 <h2>What is supported <a class="anchor" href="#profile" aria-label="Link to this section">#</a></h2>
-<p>These standards contain many options. Bareproof supports a small set, because fewer options leave less to attack.</p>
+<p>These standards contain many options. Bareproof supports a small set, because fewer options leave less to attack. The <a href="specification.html">specification</a> gives the exact requirements.</p>
 <div class="table-wrap"><table><thead><tr><th>Area</th><th>Supported</th><th>Not supported</th></tr></thead><tbody>
 <tr><td>Credential format</td><td>mdoc</td><td>SD-JWT</td></tr>
 <tr><td>Credential signatures</td><td>ML-DSA-65</td><td>P-256 and every other algorithm</td></tr>
@@ -113,16 +114,16 @@
 <h2>How this is checked <a class="anchor" href="#conformance" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>With another implementation.</strong> Automated tests exchange credentials and proofs, in both directions, with <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, an open-source wallet library from the OpenWallet Foundation. They run on every change.</li>
-<li><strong>Against a written specification.</strong> <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> gives the exact messages and checks.</li>
+<li><strong>Against a written specification.</strong> The <a href="specification.html">protocol specification</a> gives the exact messages and checks. <a href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">SPEC.md</a> adds the details of the .NET libraries.</li>
 </ul>
 <div class="note"><p><strong>Not certified.</strong> Bareproof has not been through OpenID Foundation or ISO conformance testing. The text of ISO/IEC 18013-5 is not free, so our mdoc structures come from the OpenID4VP text and the Multipaz source code, not from the ISO document itself.</p></div>
 </div>
 <div class="rail"></div>
 </div>
 </section>
-<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Introduction</a><a class="next" href="install.html"><span>Next</span>Installing Bareproof</a></nav>
+<nav class="pager" aria-label="Previous and next page"><a href="specification.html"><span>Previous</span>Specification</a><a class="next" href="install.html"><span>Next</span>Installing Bareproof</a></nav>
 <footer class="site-foot">
-<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
 </main>
 </div>

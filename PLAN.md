@@ -99,7 +99,7 @@ Each ends with an independent review, and with a check that removing any protect
 
 ### 3. Write the profile
 - The rules above, with exact message examples and test vectors.
-- A standalone **wallet specification**, so someone can build a wallet without our code.
+- A standalone **specification**, so someone can build an issuer, wallet or verifier without our code. [Draft 1 is written](https://magna-nz.github.io/bareproof/specification.html).
 - First version of the conformance tests, ported from the prototype's attack tests.
 
 **Done when:** our issuer and verifier pass, and a deliberately bad issuer, verifier and wallet each fail. Someone who did not write the specification can follow it without asking us questions.

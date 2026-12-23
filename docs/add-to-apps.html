@@ -18,13 +18,14 @@
 <a class="title" href="index.html">Bareproof</a>
 <span class="sub">Documentation</span>
 <span class="spacer"></span>
-<a class="toplink" href="https://github.com/magna-nz/bareproof/blob/main/SPEC.md">Spec</a>
+<a class="toplink" href="specification.html">Specification</a>
 <a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
 </header>
 <div class="layout">
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
 <li><a href="index.html">Introduction</a></li>
+<li><a href="specification.html">Specification</a></li>
 <li><a href="standards.html">Open standards</a></li>
 </ul></div>
 <div class="nav-group"><p class="nav-label">Getting Started</p><ul>
@@ -89,6 +90,7 @@ app.UseRateLimiter();</code></pre></div><p class="rail-note">Allows 60 calls a m
 <div class="prose">
 <h2>Issuer <a class="anchor" href="#issuer-app" aria-label="Link to this section">#</a></h2>
 <p>The issuer already knows its users, such as a bank. It decides which facts to offer, and gives each user's wallet a batch of one-time credentials.</p>
+<div class="note"><p><strong>Issuers must follow the specification.</strong> See the <a href="specification.html#issuer-requirements">issuer requirements</a>. The library handles the messages, dates and signatures. You must check people properly, give a changed rule a new version, and publish new certificates in time.</p></div>
 <h3>1. Look up a user</h3>
 <p>Write one class that returns what you know about a user. The values stay on your server.</p>
 <h3>2. Set it up</h3>
@@ -154,6 +156,7 @@ app.MapBareproofIssuer()
 <div class="prose">
 <h2>Verifier <a class="anchor" href="#verifier-app" aria-label="Link to this section">#</a></h2>
 <p>The verifier asks for a fact and checks the answer. It can be a website, the server behind a mobile app, or any other online service. These steps are for a website.</p>
+<div class="note"><p><strong>Verifiers must follow the specification.</strong> See the <a href="specification.html#verifier-requirements">verifier requirements</a>. The library makes the checks. You must get each issuer's text safely, choose which facts to trust it for, and not log or keep proofs.</p></div>
 <h3>1. Save the issuer's text</h3>
 <p>Put the issuer's public text in your settings, under a name you choose, such as <code>ExampleBank</code>.</p>
 <h3>2. Set it up</h3>
@@ -201,6 +204,7 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <div class="prose">
 <h2>Client (wallet) <a class="anchor" href="#wallet" aria-label="Link to this section">#</a></h2>
 <p>The wallet is an app on the user's phone. It holds the credentials, asks its owner before sharing, and signs the answer. Bareproof doesn't include one. <strong>If you build only an issuer or a verifier, you have nothing to add here.</strong></p>
+<div class="note"><p><strong>Wallets must follow the specification.</strong> See the <a href="specification.html#wallet-requirements">wallet requirements</a>. They must use each credential once, ask their owner before sharing, and never report where a credential was used.</p></div>
 <p>A wallet must support OpenID4VCI, OpenID4VP and ISO mdoc credentials signed with ML-DSA-65. Apple Wallet and Google Wallet don't support this yet.</p>
 <h3>In the issuer's own app</h3>
 <p>An issuer can build the wallet into an app its customers already have, such as a bank's app. Customers then have nothing else to install. The app follows the same standards, so its proofs work on any verifier that trusts the issuer.</p>
@@ -235,7 +239,7 @@ model.launchOpenID4VCIProvisioning(
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="install.html"><span>Previous</span>Installing Bareproof</a><a class="next" href="first-rule.html"><span>Next</span>Creating your first rule</a></nav>
 <footer class="site-foot">
-<p>Source, issues and the full specification live at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
 </main>
 </div>
