@@ -1,5 +1,6 @@
 // An issuer and a shop in one web server, and a pretend wallet that visits both. The people are made up.
 // In real use the issuer, the shop and the wallet belong to different organisations and run on different machines.
+using System.Net;
 using System.Threading.RateLimiting;
 using Bareproof.Core;
 using Bareproof.Core.Rules;
@@ -39,7 +40,7 @@ builder.Services.AddBareproofVerifier("https://shop.example", shop =>
 builder.Services.AddRateLimiter(limits =>
 {
     limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress,
+    limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(Network(http),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
 
@@ -79,6 +80,18 @@ for (var visit = 1; visit <= 2; visit++)
 }
 Console.WriteLine($"   Each proof used up one credential. {wallet.CredentialsLeft(over18.Claim)} left. Nothing in the two proofs shows they came from the same person.");
 await app.StopAsync();
+
+// The network a visitor is in. One home or phone has a whole IPv6 /64 network, so its addresses share a limit.
+static string Network(HttpContext http)
+{
+    var address = http.Connection.RemoteIpAddress ?? IPAddress.None;
+    if (address.IsIPv4MappedToIPv6)
+    {
+        address = address.MapToIPv4();
+    }
+    // All of an IPv4 address, or the first half of an IPv6 one.
+    return Convert.ToHexString(address.GetAddressBytes().Take(8).ToArray());
+}
 
 /// <summary>The issuer's own user records. Never sent anywhere.</summary>
 internal sealed class CityRecords : IAttributeSource

@@ -20,16 +20,17 @@ internal sealed class World : IAsyncDisposable
 
     public required TestWallet Wallet { get; init; }
 
-    public static async Task<World> StartAsync()
+    /// <param name="more">More settings for both apps.</param>
+    public static async Task<World> StartAsync(params string[] more)
     {
         var apps = new Dictionary<string, WebApplication>();
-        var bank = await StartAsync(Bank.Build, "https://id.example");
+        var bank = await StartAsync(Bank.Build, "https://id.example", more);
         apps["id.example"] = bank;
 
         // The shop needs the bank's text, just as it would in real life.
         using var http = new HttpClient(Handler(apps));
         var text = await http.GetStringAsync("https://id.example/for-verifiers");
-        apps["shop.example"] = await StartAsync(WineShop.Build, "https://shop.example", "--Bareproof:Site:Issuers:ExampleBank", text);
+        apps["shop.example"] = await StartAsync(WineShop.Build, "https://shop.example", ["--Bareproof:Site:Issuers:ExampleBank", text, .. more]);
 
         var trust = new StaticTrustSource(new TrustSnapshot([new TrustedIssuer(IssuerDescription.Parse(text), new HashSet<MdocClaim> { MdocClaim.AgeOver18, BankFacts.LoyalCustomer.Claim })], []));
         var world = new World { Wallet = new TestWallet(Handler(apps), trust) };

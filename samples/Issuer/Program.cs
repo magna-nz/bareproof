@@ -1,4 +1,5 @@
 // A bank that gives its customers' wallets proof that they are over 18. Copy it to start your own issuer.
+using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.RateLimiting;
@@ -40,7 +41,7 @@ public static class Bank
         builder.Services.AddRateLimiter(limits =>
         {
             limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            limits.AddPolicy("wallets", http => RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress,
+            limits.AddPolicy("wallets", http => RateLimitPartition.GetFixedWindowLimiter(Network(http),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
         });
 
@@ -90,6 +91,18 @@ public static class Bank
                 new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user)], "Pretend")), new() { RedirectUri = "/" }));
         }
         return app;
+    }
+
+    /// <summary>The network a visitor is in. One home or phone has a whole IPv6 /64 network, so its addresses share a limit.</summary>
+    private static string Network(HttpContext http)
+    {
+        var address = http.Connection.RemoteIpAddress ?? IPAddress.None;
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+        // All of an IPv4 address, or the first half of an IPv6 one.
+        return Convert.ToHexString(address.GetAddressBytes().Take(8).ToArray());
     }
 
     private static IResult Page(string body) => Results.Content($"<!doctype html><html lang=\"en\"><title>Example Bank</title><h1>Example Bank</h1>{body}</html>", "text/html; charset=utf-8");

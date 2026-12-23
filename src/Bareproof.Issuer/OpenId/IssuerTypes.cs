@@ -27,7 +27,11 @@ public sealed record OpenIdIssuerOptions
 }
 
 /// <param name="TransactionCode">Show or send this separately from the link. Null if turned off.</param>
-public sealed record CredentialOffer(string Link, string? TransactionCode);
+public sealed record CredentialOffer(string Link, string? TransactionCode)
+{
+    /// <summary>Shows neither value, so they are not logged by accident.</summary>
+    public override string ToString() => nameof(CredentialOffer);
+}
 
 /// <summary>Why a request was refused. For the app's logs, never for the caller.</summary>
 public sealed record IssuerRefusal(string Error, string Detail)

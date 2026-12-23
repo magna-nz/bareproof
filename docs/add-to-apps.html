@@ -59,7 +59,8 @@
 <p>First <a href="install.html">install the packages</a>. The code on this page goes in an ASP.NET Core app, and needs the <code>using</code> lines shown here.</p>
 <p>Issuers and verifiers both have addresses that anyone can call, so each needs a rate limit. The policy shown here is for a verifier. For an issuer, name it <code>wallets</code>. Behind a proxy, set up forwarded headers too, or every visitor shares one limit.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Top of Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">using System.Security.Claims;
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Top of Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">using System.Net;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Bareproof.Core;
 
@@ -75,7 +76,7 @@ using Bareproof.Verifier.AspNetCore;</code></pre></div><p class="rail-note">Thes
         StatusCodes.Status429TooManyRequests;
     limits.AddPolicy(&quot;visitors&quot;, http =&gt;
         RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress,
+            Network(http),
             _ =&gt; new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 60,
@@ -83,7 +84,20 @@ using Bareproof.Verifier.AspNetCore;</code></pre></div><p class="rail-note">Thes
             }));
 });
 // ...
-app.UseRateLimiter();</code></pre></div><p class="rail-note">Allows 60 calls a minute from one address, then replies 429. Choose a limit that suits your traffic.</p></div>
+app.UseRateLimiter();
+// ...
+private static string Network(HttpContext http)
+{
+    var address = http.Connection.RemoteIpAddress
+        ?? IPAddress.None;
+    if (address.IsIPv4MappedToIPv6)
+    {
+        address = address.MapToIPv4();
+    }
+    // All of an IPv4 address, or the first half of an IPv6 one.
+    return Convert.ToHexString(
+        address.GetAddressBytes().Take(8).ToArray());
+}</code></pre></div><p class="rail-note">Allows 60 calls a minute from one IPv4 address or IPv6 /64 network, then replies 429. One home or phone has a whole /64, so a limit for each IPv6 address would limit nobody. Choose a limit that suits your traffic.</p></div>
 </div>
 </section>
 <section class="section" id="issuer-app">

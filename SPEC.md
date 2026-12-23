@@ -286,7 +286,7 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 **Answer when encryption is off:** `POST` a form to `response_uri` with `state` and `vp_token`, or `state` and `error`. At most 128 KiB, or 256 KiB when several facts are asked for or the answer is encrypted.
 `vp_token` is `{"proof":["<base64url DeviceResponse>"]}`, with one entry for each fact asked for (section 9).
 
-**Reply to the wallet:** 200 with `{"redirect_uri":"<return URL>#response_code=..."}` for a same-device request, or `{}` for a cross-device one. Use this for valid **and** invalid proofs, so the wallet cannot test what is accepted. Reply 400 `{"error":"invalid_request"}` only if the form is malformed, cannot be decrypted, or has an unknown, used or expired state. A 400 **must not** use up the request. An unknown request ID gets 404, and an outage 503 `temporarily_unavailable`. The body must never be empty and always needs its JSON content type.
+**Reply to the wallet:** 200 with `{"redirect_uri":"<return URL>#response_code=..."}` for a same-device request, or `{}` for a cross-device one. Use this for valid **and** invalid proofs, so the reply does not show what is accepted. The time it takes is not hidden: a proof refused early, such as for an issuer that is not trusted, is answered sooner. Reply 400 `{"error":"invalid_request"}` only if the form is malformed, cannot be decrypted, or has an unknown, used or expired state. A 400 **must not** use up the request. An unknown request ID gets 404, and an outage 503 `temporarily_unavailable`. The body must never be empty and always needs its JSON content type.
 
 ### The verifier must check, in this order
 1. `state` matches an unanswered request. It is used up here, whether or not the rest passes. A `vp_token` of the wrong shape counts as a failed proof from here on.
@@ -865,7 +865,11 @@ namespace Bareproof.Issuer.OpenId
     }
 
     /// <param name="TransactionCode">Show or send this separately from the link. Null if turned off.</param>
-    public sealed record CredentialOffer(string Link, string? TransactionCode);
+    public sealed record CredentialOffer(string Link, string? TransactionCode)
+    {
+        /// <summary>Shows neither value, so they are not logged by accident.</summary>
+        public override string ToString();
+    }
 
     /// <summary>Why a request was refused. For the app's logs, never for the caller.</summary>
     public sealed record IssuerRefusal(string Error, string Detail)
@@ -1124,7 +1128,8 @@ namespace Bareproof.Redis
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it. The library **must** match cookie names exactly. ASP.NET Core ignores case, and a browser may protect only the exact prefix.
 - Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
 - A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
-- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default.
+- The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default. The limit **must** count an IPv6 /64 network as one visitor, because one connection has all of its addresses.
+- An issuer and a verifier run by the same organisation **should** have separate stores, so that filling one cannot stop the other. Entries expire by the store's clock, so keep it in step with the servers' clocks.
 - From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.
 
 ### Setup from settings

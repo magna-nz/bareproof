@@ -96,6 +96,32 @@ public class WineShopTests
         Assert.Equal("Healthy", await browser.GetStringAsync("/health"));
     }
 
+    [Theory]
+    [InlineData("https://id.example", "/.well-known/openid-credential-issuer")]
+    [InlineData("https://shop.example", "/bareproof/request/x")]
+    public async Task Each_network_has_one_limit(string address, string path)
+    {
+        // The app takes the visitor's address from a header, as it would behind a proxy.
+        await using var world = await World.StartAsync("--ForwardedHeaders_Enabled", "true");
+        using var browser = world.Browser(address);
+        async Task<bool> IsRefusedAsync(string visitor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path) { Headers = { { "X-Forwarded-For", visitor } } };
+            using var reply = await browser.SendAsync(request);
+            return reply.StatusCode == HttpStatusCode.TooManyRequests;
+        }
+
+        for (var i = 1; i <= 60; i++)
+        {
+            Assert.False(await IsRefusedAsync($"2001:db8:1:1::{i:x}"));
+            Assert.False(await IsRefusedAsync(i % 2 == 0 ? "192.0.2.1" : "::ffff:192.0.2.1")); // Two ways to write one address.
+        }
+        Assert.True(await IsRefusedAsync("2001:db8:1:1:ffff::1"));
+        Assert.True(await IsRefusedAsync("192.0.2.1"));
+        Assert.False(await IsRefusedAsync("2001:db8:1:2::1"));
+        Assert.False(await IsRefusedAsync("192.0.2.2"));
+    }
+
     [Fact]
     public void The_pretend_sign_in_and_throwaway_keys_are_only_for_development()
     {
