@@ -21,6 +21,14 @@ The Redis tests are skipped unless `BAREPROOF_REDIS` holds the address of an emp
 
 The issuer and site libraries are also tested with [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library, over HTTPS. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md).
 
+## The Internet-Draft
+
+[ietf/draft-bareproof-protocol-00.xml](ietf/draft-bareproof-protocol-00.xml) holds the text of the [specification](docs/specification.html) in the IETF's format. Change both together. Once a version is submitted, it can't change: copy it to the next number and edit that. Make the text copy with [xml2rfc](https://pypi.org/project/xml2rfc/):
+
+```bash
+xml2rfc --text ietf/draft-bareproof-protocol-00.xml
+```
+
 ## Releasing
 
 Before the first release, the NuGet account's owner adds a [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) policy on nuget.org. No API key is stored in GitHub.

@@ -7,6 +7,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Piece | State | Evidence |
 |---|---|---|
 | [Protocol specification](https://magna-nz.github.io/bareproof/specification.html) | Draft 1 | Written from SPEC.md and the code. Nobody outside has reviewed or implemented it |
+| [Internet-Draft](ietf/draft-bareproof-protocol-00.txt) of the specification | Written, not submitted | Same text in the IETF's format. The IETF's own tool, xml2rfc 3.35.0, gives no errors or warnings. It still needs a contact email |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
 | Core: credentials, signatures, certificates, JSON | Done | 989 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
@@ -70,3 +71,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-24:** The sample rate limits now count an IPv6 network as one visitor. Anyone who copied the older example should update it. Printing an offer no longer shows its link or code. The docs now advise separate stores for an issuer and a verifier.
 - **2026-12-24:** The packages now carry their own page, icon and fuller descriptions for nuget.org. CONTRIBUTING.md lists the one-time setup there.
 - **2026-12-24:** Version 0.1.1 is on NuGet. It is the first published version.
+- **2026-12-24:** The specification now explains why it uses ML-DSA without a second algorithm. An Internet-Draft of it is ready to review, and has not been submitted.
