@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 776" role="img" aria-label="Issuing: the issuer sends an offer link with a one-time code. The wallet swaps the code for an access token that is tied to its key, makes a new key pair for each credential, and sends the public keys. The issuer checks the rule, signs each credential with ML-DSA-65 and returns them. Presenting: the verifier sends a signed request with a random nonce. The wallet asks its owner, signs the request with a one-time key, deletes that key and sends an encrypted answer. The verifier checks both signatures." font-family="Inter, Segoe UI, system-ui, sans-serif">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3e5470"/></marker>
+<marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7a6d"/></marker>
+</defs>
+<rect width="860" height="776" rx="8" fill="#f6f8fa"/>
+<line x1="130" y1="52" x2="130" y2="762" stroke="#d3d9e1" stroke-dasharray="4 4"/>
+<line x1="430" y1="52" x2="430" y2="762" stroke="#d3d9e1" stroke-dasharray="4 4"/>
+<line x1="730" y1="52" x2="730" y2="762" stroke="#d3d9e1" stroke-dasharray="4 4"/>
+<rect x="50" y="14" width="160" height="38" rx="8" fill="#fff" stroke="#d3d9e1"/><text x="130" y="38" font-size="15" font-weight="600" fill="#0d1421" text-anchor="middle">Issuer</text>
+<rect x="350" y="14" width="160" height="38" rx="8" fill="#fff" stroke="#d3d9e1"/><text x="430" y="38" font-size="15" font-weight="600" fill="#0d1421" text-anchor="middle">Client (wallet)</text>
+<rect x="650" y="14" width="160" height="38" rx="8" fill="#fff" stroke="#d3d9e1"/><text x="730" y="38" font-size="15" font-weight="600" fill="#0d1421" text-anchor="middle">Verifier</text>
+<rect x="8" y="66" width="844" height="26" rx="4" fill="#e2e7ee"/>
+<text x="20" y="84" font-size="13" fill="#3e5470" font-weight="600" text-anchor="start">Collecting credentials: OpenID4VCI</text>
+<text x="280.0" y="116" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">1. Offer link</text>
+<text x="280.0" y="131" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">holds a one-time code</text>
+<line x1="134" y1="138" x2="426" y2="138" stroke="#3e5470" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="280.0" y="168" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">2. Swap the code for a token</text>
+<text x="280.0" y="183" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">code + proof of the wallet&#x27;s key</text>
+<line x1="426" y1="190" x2="134" y2="190" stroke="#3e5470" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="280.0" y="220" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">3. Access token</text>
+<text x="280.0" y="235" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">works only with that key</text>
+<line x1="134" y1="242" x2="426" y2="242" stroke="#3e5470" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="308" y="256" width="244" height="44" rx="6" fill="#e6f2f0" stroke="#1f7a6d"/>
+<text x="430" y="275" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">4. Make keys</text>
+<text x="430" y="291" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">one new ML-DSA-65 pair per credential</text>
+<text x="280.0" y="322" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">5. Ask for credentials</text>
+<text x="280.0" y="337" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">token + signed public keys</text>
+<line x1="426" y1="344" x2="134" y2="344" stroke="#3e5470" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="8" y="358" width="244" height="60" rx="6" fill="#e6f2f0" stroke="#1f7a6d"/>
+<text x="130" y="377" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">6. Check the rule, then sign</text>
+<text x="130" y="393" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">ML-DSA-65 signature over the fact,</text>
+<text x="130" y="409" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">a public key and the dates</text>
+<text x="280.0" y="440" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">7. Signed credentials</text>
+<text x="280.0" y="455" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">one for each public key</text>
+<line x1="134" y1="462" x2="426" y2="462" stroke="#1f7a6d" stroke-width="1.8" marker-end="url(#t)"/>
+<rect x="8" y="484" width="844" height="26" rx="4" fill="#e2e7ee"/>
+<text x="20" y="502" font-size="13" fill="#3e5470" font-weight="600" text-anchor="start">Presenting a proof: OpenID4VP</text>
+<text x="580.0" y="534" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">8. Signed request</text>
+<text x="580.0" y="549" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">the fact it needs + a random nonce</text>
+<line x1="726" y1="556" x2="434" y2="556" stroke="#3e5470" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="308" y="570" width="244" height="60" rx="6" fill="#e6f2f0" stroke="#1f7a6d"/>
+<text x="430" y="589" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">9. Ask the owner, then sign</text>
+<text x="430" y="605" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">one-time key signs this exact request,</text>
+<text x="430" y="621" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">then the wallet deletes that key</text>
+<text x="580.0" y="652" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">10. Encrypted answer</text>
+<text x="580.0" y="667" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">credential + wallet&#x27;s signature</text>
+<line x1="434" y1="674" x2="726" y2="674" stroke="#1f7a6d" stroke-width="1.8" marker-end="url(#t)"/>
+<rect x="608" y="688" width="244" height="60" rx="6" fill="#e6f2f0" stroke="#1f7a6d"/>
+<text x="730" y="707" font-size="13" fill="#0d1421" font-weight="600" text-anchor="middle">11. Check both signatures</text>
+<text x="730" y="723" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">issuer trusted, dates valid,</text>
+<text x="730" y="739" font-size="12" fill="#5b6b7f" font-weight="400" text-anchor="middle">nonce and address match</text>
+</svg>
