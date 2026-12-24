@@ -92,6 +92,20 @@ public class FlowTests
         Assert.Contains("not enough", (await Assert.ThrowsAsync<WalletRefusedException>(async () => await net.Wallet.PresentAsync(await net.AskAsync(), _ => true))).Message);
     }
 
+    [Theory]
+    [InlineData("0001-01-01")]
+    [InlineData("1899-12-30")]
+    [InlineData("1900-01-01")]
+    public async Task A_birth_date_that_was_never_entered_gives_nothing_even_to_a_wallet_that_had_some(string date)
+    {
+        using var net = new Net();
+        Assert.Equal(3, await net.CollectAsync());
+        net.User = new UserAttributes().Set("birth_date", DateOnly.Parse(date));
+        Assert.Null(await net.Issuer.CreateOfferAsync("user", Net.Over18.Id));
+        await Assert.ThrowsAsync<WalletRefusedException>(() => net.Wallet.RefillAsync(MdocClaim.AgeOver18));
+        Assert.Equal(3, net.Wallet.CredentialsLeft(MdocClaim.AgeOver18));
+    }
+
     [Fact]
     public async Task Saying_no_uses_up_nothing_and_tells_the_site()
     {

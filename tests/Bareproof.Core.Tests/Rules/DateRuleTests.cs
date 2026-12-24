@@ -23,8 +23,8 @@ public class DateRuleTests
     [InlineData("1980-02-29", 20, "2000-02-28T10:00:00Z", "2000-02-29T12:00:00Z")] // 2000 has a leap day.
     [InlineData("2080-02-29", 20, "2100-02-27T10:00:00Z", "2100-03-01T12:00:00Z")] // 2100 does not.
     [InlineData("2026-06-15", 1, "2027-06-14T10:00:00Z", "2027-06-15T12:00:00Z")]
-    [InlineData("1896-06-15", 130, "2026-06-14T10:00:00Z", "2026-06-15T12:00:00Z")]
-    [InlineData("1896-02-29", 130, "2026-02-27T10:00:00Z", "2026-03-01T12:00:00Z")]
+    [InlineData("1901-06-15", 125, "2026-06-14T10:00:00Z", "2026-06-15T12:00:00Z")]
+    [InlineData("1904-02-29", 125, "2029-02-27T10:00:00Z", "2029-03-01T12:00:00Z")]
     public void Ages_change_only_when_everyone_on_earth_agrees(string born, int years, string begins, string everywhere)
     {
         var user = Day(born);
@@ -118,11 +118,11 @@ public class DateRuleTests
     }
 
     [Theory]
-    [InlineData("1896-06-15", "2026-06-16T12:00:00Z")] // Turned 130 on 15 June, and that day has ended everywhere.
-    [InlineData("1896-02-29", "2026-03-02T12:00:00Z")]
-    [InlineData("1900-02-28", "2030-03-01T12:00:00Z")]
-    [InlineData("1898-02-28", "2028-02-29T12:00:00Z")]
-    public void A_date_of_birth_over_130_years_ago_is_bad_data(string born, string tooOld)
+    [InlineData("1901-06-15", "2026-06-16T12:00:00Z")] // Turned 125 on 15 June, and that day has ended everywhere.
+    [InlineData("1904-02-29", "2029-03-02T12:00:00Z")]
+    [InlineData("1905-02-28", "2030-03-01T12:00:00Z")]
+    [InlineData("1903-02-28", "2028-02-29T12:00:00Z")]
+    public void A_date_of_birth_over_125_years_ago_is_bad_data(string born, string tooOld)
     {
         var (user, end) = (Day(born), Utc(tooOld));
         foreach (var step in new[] { Tick, Second })
@@ -130,10 +130,27 @@ public class DateRuleTests
             CheckBadBirthDate(user, end, end + step);
             CheckBadBirthDate(user, end - TimeSpan.FromDays(100), end + step); // Bad only at the end.
         }
-        Assert.Equal(Truth.True, Rule.AgeAtLeast("d", 129).Evaluate(user, end - Second, end));
-        Assert.Equal(Truth.False, Rule.AgeUnder("d", 129).Evaluate(user, end - Second, end));
-        CheckBadBirthDate(Day("0001-01-01"), Now, Now + Week3);
+        Assert.Equal(Truth.True, Rule.AgeAtLeast("d", 124).Evaluate(user, end - Second, end));
+        Assert.Equal(Truth.False, Rule.AgeUnder("d", 124).Evaluate(user, end - Second, end));
     }
+
+    /// <summary>What software stores when no date was given.</summary>
+    public static TheoryData<string> Placeholders => ["0001-01-01", "1601-01-01", "1753-01-01", "1899-12-30", "1899-12-31", "1900-01-01"];
+
+    [Theory, MemberData(nameof(Placeholders))]
+    public void A_placeholder_date_is_unknown_in_every_rule(string date)
+    {
+        CheckBadBirthDate(Day(date), Now, Now + Week3);
+        foreach (var rule in new[] { Rule.OnOrBefore("d", Date("2020-01-01")), Rule.OnOrAfter("d", Date("2020-01-01")), Rule.OnOrBefore("d", Date(date)), Rule.StillValid("d") })
+        {
+            Assert.Equal(Truth.Unknown, rule.Now3Weeks(Day(date)));
+            Assert.Equal(Truth.Unknown, Rule.Not(rule).Now3Weeks(Day(date)));
+        }
+    }
+
+    [Theory]
+    [InlineData("0001-01-02")] [InlineData("1601-01-02")] [InlineData("1753-02-01")] [InlineData("1899-12-29")] [InlineData("1900-01-02")] [InlineData("1900-02-01")] [InlineData("1901-01-01")] [InlineData("1970-01-01")]
+    public void Dates_near_a_placeholder_are_real(string date) => Assert.Equal(Truth.True, Rule.OnOrBefore("d", Date("2020-01-01")).Now3Weeks(Day(date)));
 
     private static void CheckBadBirthDate(UserAttributes user, DateTimeOffset from, DateTimeOffset until)
     {

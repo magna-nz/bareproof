@@ -115,7 +115,7 @@ public class RandomRuleTests
         {
             0 => new DateOnly(random.Next(480, 507) * 4, 2, 29) is var leap && leap > today ? new(2000, 2, 29) : leap,
             1 => today.AddDays(random.Next(-2, 5)), // Around birth, sometimes in the future.
-            2 => today.AddYears(-130).AddDays(random.Next(-100, 5)),
+            2 => today.AddYears(-125).AddDays(random.Next(-100, 5)),
             _ => today.AddYears(-random.Next(1, 100)).AddDays(random.Next(-3, 20)),
         };
         var all = new Attributes
@@ -163,7 +163,7 @@ public class RandomRuleTests
 
         // A date of birth is usable if it is possible at every moment, somewhere on Earth.
         bool IsPossible(DateOnly born) => new World(from, TimeSpan.FromHours(14), true, []).Today >= born
-            && new World(until.AddTicks(-1), TimeSpan.FromHours(-12), true, []).Today <= Birthday(born, 130, march: true);
+            && new World(until.AddTicks(-1), TimeSpan.FromHours(-12), true, []).Today <= Birthday(born, 125, march: true);
         Func<World, bool> Age(Func<bool, bool> answer) => stored is DateOnly born && !IsPossible(born)
             ? w => w.Guesses[guess % w.Guesses.Length]
             : When<DateOnly>((d, w) => answer(w.Today >= Birthday(d, years, w.LeapDayInMarch)));
