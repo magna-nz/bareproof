@@ -65,6 +65,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Bareproof.Core;
+using Microsoft.AspNetCore.RateLimiting;
 
 // An issuer
 using Bareproof.Core.Rules;
@@ -76,19 +77,19 @@ using Bareproof.Verifier.AspNetCore;</code></pre></div><p class="rail-note">Thes
 {
     limits.RejectionStatusCode =
         StatusCodes.Status429TooManyRequests;
-    limits.AddPolicy(&quot;visitors&quot;, http =&gt;
-        RateLimitPartition.GetFixedWindowLimiter(
-            Network(http),
-            _ =&gt; new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 60,
-                Window = TimeSpan.FromMinutes(1)
-            }));
+    // Marks which addresses have the two limits below.
+    limits.AddPolicy(&quot;visitors&quot;,
+        _ =&gt; RateLimitPartition.GetNoLimiter(&quot;&quot;));
+    // ...
+    limits.GlobalLimiter =
+        PartitionedRateLimiter.CreateChained(
+            PerMinute(60, bits: 64),
+            PerMinute(600, bits: 48));
 });
 // ...
 app.UseRateLimiter();
 // ...
-private static string Network(HttpContext http)
+private static string Network(HttpContext http, int bits)
 {
     var address = http.Connection.RemoteIpAddress
         ?? IPAddress.None;
@@ -96,10 +97,24 @@ private static string Network(HttpContext http)
     {
         address = address.MapToIPv4();
     }
-    // All of an IPv4 address, or the first half of an IPv6 one.
-    return Convert.ToHexString(
-        address.GetAddressBytes().Take(8).ToArray());
-}</code></pre></div><p class="rail-note">Allows 60 calls a minute from one IPv4 address or IPv6 /64 network, then replies 429. One home or phone has a whole /64, so a limit for each IPv6 address would limit nobody. Choose a limit that suits your traffic.</p></div>
+    // All of an IPv4 address, or the start of an IPv6 one.
+    return Convert.ToHexString(address.GetAddressBytes()
+        .Take(bits / 8).ToArray());
+}
+// ...
+private static PartitionedRateLimiter&lt;HttpContext&gt;
+    PerMinute(int calls, int bits) =&gt;
+    PartitionedRateLimiter.Create&lt;HttpContext, string&gt;(http =&gt;
+        http.GetEndpoint()?.Metadata
+            .GetMetadata&lt;EnableRateLimitingAttribute&gt;() is null
+        ? RateLimitPartition.GetNoLimiter(&quot;&quot;)
+        : RateLimitPartition.GetFixedWindowLimiter(
+            Network(http, bits),
+            _ =&gt; new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = calls,
+                Window = TimeSpan.FromMinutes(1)
+            }));</code></pre></div><p class="rail-note">Allows 60 calls a minute from one IPv4 address or IPv6 /64 network, then replies 429. One home or phone has a whole /64, so a limit for each IPv6 address would limit nobody. Some customers have thousands of /64 networks, so the /48 that holds them has a limit of 600. The smaller limit is first, so that one visitor cannot use up the shared one. Pages without <code>RequireRateLimiting</code> have no limit. Choose limits that suit your traffic.</p></div>
 </div>
 </section>
 <section class="section" id="issuer-app">

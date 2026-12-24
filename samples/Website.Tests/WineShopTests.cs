@@ -122,6 +122,76 @@ public class WineShopTests
         Assert.False(await IsRefusedAsync("192.0.2.2"));
     }
 
+    /// <summary>One customer can have many IPv6 networks. Without a limit on all of them, these visits would fill the shop's store in minutes.</summary>
+    [Theory]
+    [InlineData("2001:db8:1:{0:x}::1", 700, 600)] // One /48.
+    [InlineData("2001:db8:{0:x}::1", 700, 700)] // 700 customers with a /48 each.
+    [InlineData("10.0.{0}.1", 255, 255)] // IPv4 has only the limit for each address.
+    public async Task One_customer_with_many_networks_shares_a_larger_limit(string visitor, int visits, int allowed)
+    {
+        await using var world = await World.StartAsync("--ForwardedHeaders_Enabled", "true");
+        using var browser = world.Browser("https://shop.example", keepCookies: false);
+        async Task<HttpStatusCode> StartAsync(string from)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/age-check") { Headers = { { "X-Forwarded-For", from } } };
+            using var reply = await browser.SendAsync(request);
+            return reply.StatusCode;
+        }
+
+        var replies = await Task.WhenAll(Enumerable.Range(1, visits).Select(i => StartAsync(string.Format(visitor, i))));
+        Assert.Equal(allowed, replies.Count(r => r == HttpStatusCode.SeeOther));
+        Assert.Equal(visits - allowed, replies.Count(r => r == HttpStatusCode.TooManyRequests));
+        Assert.Equal(HttpStatusCode.SeeOther, await StartAsync("2001:db8:ffff:1::1")); // Someone else is not affected.
+    }
+
+    [Fact]
+    public async Task One_visitor_cannot_use_up_the_limit_they_share_with_neighbours()
+    {
+        await using var world = await World.StartAsync("--ForwardedHeaders_Enabled", "true");
+        using var browser = world.Browser("https://shop.example");
+        async Task<HttpStatusCode> AskAsync(string visitor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/bareproof/request/x") { Headers = { { "X-Forwarded-For", visitor } } };
+            using var reply = await browser.SendAsync(request);
+            return reply.StatusCode;
+        }
+
+        var replies = await Task.WhenAll(Enumerable.Range(1, 1000).Select(i => AskAsync($"2001:db8:1:1::{i:x}")));
+        Assert.Equal(60, replies.Count(r => r == HttpStatusCode.NotFound));
+        Assert.Equal(HttpStatusCode.NotFound, await AskAsync("2001:db8:1:2::1"));
+    }
+
+    [Fact]
+    public async Task Pages_that_need_no_limit_have_none()
+    {
+        await using var world = await World.StartAsync();
+        using var browser = world.Browser("https://shop.example");
+        for (var i = 0; i < 700; i++) Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/sorry")).StatusCode);
+    }
+
+    /// <summary>The third sample runs once and stops, so it cannot be called from here. Its limits must be the same text as the other two.</summary>
+    [Fact]
+    public void All_three_samples_have_the_same_limits()
+    {
+        static string Part(string code, string from, string to)
+        {
+            var start = code.IndexOf(from, StringComparison.Ordinal);
+            Assert.True(start >= 0, from);
+            return code[start..code.IndexOf(to, start, StringComparison.Ordinal)];
+        }
+
+        var limits = new List<string>();
+        foreach (var sample in new[] { "Website", "Issuer", "Over18" })
+        {
+            var code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Samples", sample + ".txt"));
+            var text = Part(code, "AddRateLimiter(", "});") + Part(code, "static string Network(", "}\n\n".ReplaceLineEndings(code.Contains('\r') ? "\r\n" : "\n")) + Part(code, "static PartitionedRateLimiter<HttpContext> PerMinute(", "}));");
+            limits.Add(string.Concat(text.Replace("\"wallets\"", "\"visitors\"").Where(c => !char.IsWhiteSpace(c))));
+            // Every address that Bareproof adds has the limit.
+            Assert.Equal(code.Split("app.MapBareproof").Length - 1, code.Split(".RequireRateLimiting(").Length - 1);
+        }
+        Assert.Single(limits.Distinct());
+    }
+
     [Fact]
     public void The_pretend_sign_in_and_throwaway_keys_are_only_for_development()
     {
