@@ -1,6 +1,7 @@
 package bareproof.interop
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.file.Files as Paths
 import java.nio.file.StandardCopyOption
@@ -43,7 +44,13 @@ class MlDsaOnlySecureArea(private val inner: SecureArea) : SecureArea by inner {
     }
 }
 
-class Wallet(val store: DocumentStore, val secureArea: SecureArea, val repository: SecureAreaRepository)
+class Wallet(
+    val store: DocumentStore,
+    val secureArea: SecureArea,
+    val repository: SecureAreaRepository,
+    /** Writes the wallet to disk now. An app whose storage saves each change itself does not need this. */
+    val save: suspend () -> Unit,
+)
 
 private const val WALLET_FILE = "wallet.cbor"
 
@@ -70,12 +77,20 @@ suspend fun <T> withWallet(dir: File, create: Boolean, block: suspend (Wallet) -
                 val secureArea = MlDsaOnlySecureArea(SoftwareSecureArea.create(storage))
                 val repository = SecureAreaRepository.Builder().add(secureArea).build()
                 val store = buildDocumentStore(storage, repository) {}
-                try {
-                    block(Wallet(store, secureArea, repository))
-                } finally {
+                val save = suspend {
                     val temporary = File(dir, "$WALLET_FILE.new")
-                    temporary.writeBytes(storage.serialize().toByteArray())
+                    val bytes = storage.serialize().toByteArray()
+                    FileOutputStream(temporary).use {
+                        it.write(bytes)
+                        it.fd.sync() // So that a power cut cannot bring the old file back.
+                    }
                     Paths.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                    Unit
+                }
+                try {
+                    block(Wallet(store, secureArea, repository, save))
+                } finally {
+                    save()
                 }
             }
         }

@@ -326,7 +326,7 @@ After the user agrees, and before it uses up a credential, it checks again that 
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
@@ -1186,7 +1186,7 @@ Both steps refuse a request unless the browser marks it `Sec-Fetch-Site: same-or
 - Issuer metadata is cached for 5 minutes per URL. Use a new host name for each test.
 - Present with `uriSchemePresentment` and `promptModelSilentConsent`. The default leaves unknown sites untrusted but still answers.
 - Its silent-consent mode answers sites it doesn't know, and it accepts requests with no `exp` or `aud`. Our own wallet is stricter.
-- With `batch_size` above 5 it still collects 5. **When they are used up it presents a used one again**, so an app built on it must refill in time. Such reuse lets sites link visits, but it is not a forgery.
+- With `batch_size` above 5 it still collects 5. **When they are used up it presents a used one again**, so an app built on it must delete each one, as `SingleUse.kt` in `interop/multipaz` does, and refill in time. Its refill looks for used credentials to replace, so it needs the `TopUpHandler` there once they are deleted. Such reuse lets sites link visits, but it is not a forgery.
 - It keeps a refresh token but refills only when the app asks. It handles `credential_sets` and our own document types.
 - After an `invalid_grant` on a code with `tx_code` it asks for the code again.
 - Multipaz checks the issuer signature against the certificate sent with it, but not whether that issuer is trusted. Our wallet rules are stricter.

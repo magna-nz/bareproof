@@ -10,7 +10,7 @@ private val USAGE = """
     usage: produce <dir>
            check <dir> [--at <instant>]
            collect <offer-link> <wallet-dir> [--tx-code N] [--connect HOST=PORT] [--ca FILE]
-           present <request-link> <wallet-dir> [--connect HOST=PORT] [--ca FILE]
+           present <request-link> <wallet-dir> [--single-use] [--connect HOST=PORT] [--ca FILE]
            refill <wallet-dir> [--connect HOST=PORT] [--ca FILE]
 """.trimIndent()
 
@@ -20,11 +20,16 @@ private fun runWallet(args: Array<String>, out: (String) -> Unit): Int {
     val connect = mutableMapOf<String, Int>()
     var ca: File? = null
     var txCode: String? = null
+    var singleUse = false
     var index = 1
     while (index < args.size) {
         val argument = args[index++]
         if (!argument.startsWith("--")) {
             positional.add(argument)
+            continue
+        }
+        if (argument == "--single-use" && args[0] == "present") {
+            singleUse = true
             continue
         }
         val given = args.getOrNull(index++) ?: return usage(out)
@@ -46,7 +51,7 @@ private fun runWallet(args: Array<String>, out: (String) -> Unit): Int {
         try {
             when (args[0]) {
                 "collect" -> collect(positional[0], File(positional[1]), txCode, net)
-                "present" -> present(positional[0], File(positional[1]), net)
+                "present" -> present(positional[0], File(positional[1]), net, singleUse)
                 else -> refill(File(positional[0]), net)
             }
         } catch (e: Exception) {

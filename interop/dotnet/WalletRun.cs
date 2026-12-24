@@ -95,7 +95,7 @@ internal sealed class WalletRun(string program, string folder)
         }
 
         var refill = await WalletAsync("refill", null, "wallet");
-        Check("refills without a new offer", IsOk(refill) && refill.GetProperty("fetched").ToString() is not "0", refill);
+        Check("refills the four that were used and deleted, without a new offer", IsOk(refill) && refill.GetProperty("fetched").GetInt32() == 4, refill);
 
         var memberOffer = (await issuer.CreateOfferAsync("user", Member.Id, requireTransactionCode: false))!;
         Check("collects a custom fact, without a transaction code", IsOk(await WalletAsync("collect", memberOffer.Link, "wallet")));
@@ -121,7 +121,7 @@ internal sealed class WalletRun(string program, string folder)
 
     private async Task<(JsonElement Reply, ProofResult Result)> PresentAsync(OpenIdVerifier site, string session, ProofPolicy policy, string link)
     {
-        var reply = await WalletAsync("present", link, "wallet");
+        var reply = await WalletAsync("present", link, "wallet", "--single-use");
         var redirect = reply.TryGetProperty("redirect_uri", out var uri) ? uri.GetString() : null;
         return (reply, await site.CompleteAsync(session, policy, redirect?.Split("#response_code=")[^1]));
     }
