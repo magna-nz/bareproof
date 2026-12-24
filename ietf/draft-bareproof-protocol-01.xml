@@ -20,7 +20,7 @@
 <keyword>mdoc</keyword>
 <keyword>ML-DSA</keyword>
 <abstract>
-<t>This document defines how an issuer, a wallet and a verifier exchange a single yes/no fact about a person, such as "over 18". The proof holds no other information about them, but it does show who the issuer is. It is a profile of OpenID for Verifiable Credential Issuance, OpenID for Verifiable Presentations and the ISO/IEC 18013-5 mdoc credential format. It selects options from those standards, signs with ML-DSA-65, and adds rules that stop verifiers from linking a person's visits by comparing proofs.</t>
+<t>This document defines how an issuer, a wallet and a verifier exchange a single yes/no fact about a person, such as "over 18". The proof holds no other information about them, but it does show who the issuer is and the dates between which the credential is valid. It is a profile of OpenID for Verifiable Credential Issuance, OpenID for Verifiable Presentations and the ISO/IEC 18013-5 mdoc credential format. It selects options from those standards, signs with ML-DSA-65, and adds rules that stop verifiers from linking a person's visits by comparing proofs.</t>
 </abstract>
 </front>
 <middle>
@@ -424,7 +424,7 @@ NOTE: '\' line wrapping per RFC 8792
 <li>the DPoP proof's <tt>ath</tt> matches the access token</li>
 <li>the rule is true for this person now, using current records</li>
 </ol>
-<t>If any check fails, the issuer MUST refuse the whole batch. The issuer MUST NOT store or log device keys, random values or credentials, or a hash or other fingerprint of them.</t>
+<t>If any check fails, the issuer MUST refuse the whole batch. The issuer MUST NOT store or log device keys, random values or credentials, or a hash or other fingerprint of them. This does not cover nonces and token identifiers, which it has to remember for a short time to stop them being used twice.</t>
 <figure><name>Credential Reply</name><sourcecode type="json"><![CDATA[
 { "credentials": [{ "credential": "<base64url IssuerSigned>" }] }
 ]]></sourcecode></figure>
@@ -544,8 +544,8 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <t>The wallet MUST then show its owner who is asking and which facts will be shared, and MUST wait for them to agree.</t>
 </section>
 <section anchor="answer"><name>Answer</name>
-<t>An owner may take a while to agree. Before it uses up a credential, the wallet MUST check again that neither the request nor the credential has expired. If one has, it MUST NOT use up a credential or send a proof.</t>
-<t>The wallet MUST use a credential that has not been used before, and MUST delete it and its device key <strong>before</strong> it sends the answer. It MUST NOT present the same credential twice, even if sending fails. If it has no unused credential that is valid now, it MUST NOT answer with a used one.</t>
+<t>An owner may take a while to agree. Before it uses up a credential, the wallet MUST check again that neither the request nor any credential it is about to use has expired. If one has, it MUST NOT use up a credential or send a proof.</t>
+<t>The wallet MUST use a credential that has not been used before, and MUST delete it and its device key <strong>before</strong> it sends the answer. Marking the credential as used is not enough. It MUST NOT present the same credential twice, even if sending fails. If it has no unused credential that is valid now, it MUST NOT answer with a used one.</t>
 <t>The deletion MUST be saved permanently before the answer is sent, so that a crash or a restart cannot bring the credential back. Restoring a backup MUST NOT bring it back either. The simplest way is to leave credentials and device keys out of backups.</t>
 <t>No signature covers the order of <tt>nameSpaces</tt> and <tt>issuerAuth</tt>, or anything beside them, so an issuer could use those to mark a person. The wallet MUST write exactly these two fields, always in the same order, whatever the issuer sent.</t>
 <t>The answer is a form sent to <tt>response_uri</tt>. A verifier SHOULD ask for encryption, using a new key for every request. The form then has one field, <tt>response</tt>: a compact JWE <xref target="RFC7516"/> with <tt>alg</tt> <tt>ECDH-ES</tt>, <tt>enc</tt> <tt>A256GCM</tt>, the <tt>kid</tt> from the request, and the content below. The verifier MUST accept only those values, MUST reject <tt>zip</tt>, and MUST check that the sender's key is a valid P-256 point. It MUST refuse an unencrypted proof if it asked for encryption. Without encryption, <tt>response_mode</tt> is <tt>direct_post</tt>, and the form has the fields <tt>vp_token</tt> and <tt>state</tt>.</t>
@@ -732,7 +732,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li><strong>Issuer and verifier together.</strong> Both see the device key, the random value and the issuer's signature. If they share them, they can identify the person. This profile does not prevent that, and only zero-knowledge proofs would. The rules against storing these values reduce the risk.</li>
 <li><strong>Reused credentials.</strong> Two proofs from one credential can be linked. This is why a wallet uses each one once. Proofs from two credentials still show the same fact, issuer and often the same dates, but so do those of everyone else in the group.</li>
 <li><strong>Wallets made by an issuer.</strong> The wallet learns which verifiers ask. It MUST NOT send that to the issuer, including in logs or analytics.</li>
-<li><strong>Timing.</strong> A wallet that collects credentials straight after using one tells the issuer when it was used. Wallets MUST choose a random time. If a lifetime is short, a wallet SHOULD collect on a regular schedule, whether or not it has used any, so that refills do not show how often its owner proves the fact.</li>
+<li><strong>Timing.</strong> A wallet that collects credentials straight after using one tells the issuer when it was used. Wallets MUST choose a random time. This is about refills: when its owner opens an offer (<xref target="offer"/>), a wallet collects straight away. If a lifetime is short, a wallet SHOULD collect on a regular schedule, whether or not it has used any, so that refills do not show how often its owner proves the fact.</li>
 <li><strong>Rare facts.</strong> A person is hidden only among others with the same fact, issuer and dates. A lifetime shorter than 7 days makes that group smaller, because its dates show the day and not only the week. Issuers SHOULD NOT offer facts that are true of very few people.</li>
 <li><strong>Stored proofs.</strong> A verifier MUST NOT keep proofs, device keys or signatures after the check, or a hash or other fingerprint of them. It needs only the answer, and SHOULD keep that only for as long as it is needed. This covers logs, crash reports, backups and any company that handles the data for the verifier. The rule for issuers in <xref target="credentials"/> covers the same places.</li>
 <li><strong>Other signals.</strong> Network addresses, cookies and accounts can still identify a person. They are outside this profile.</li>
@@ -998,6 +998,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>A wallet checks again, after its owner agrees, that neither the request nor the credential has expired.</li>
 <li>A wallet deletes a used credential permanently, so that a crash or a restored backup cannot bring it back.</li>
 <li>The rules against keeping proofs and device keys also cover fingerprints of them, logs, backups and companies that handle the data.</li>
+<li>The rule about collecting at a random time covers refills, not a new offer that the owner opens.</li>
 <li>The abstract no longer says that visits are unlinkable, only that comparing proofs does not link them.</li>
 </ul>
 </section>

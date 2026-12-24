@@ -80,7 +80,7 @@
 </tbody></table></div>
 <p>There is no Bareproof wallet app. Any app that supports these standards, including ML-DSA-65 signatures, can be the wallet. <a href="standards.html">See every standard, and what is supported.</a></p>
 <h3>Compared with uploading an ID</h3>
-<p>An ID scan gives a site everything on the card, and that copy can leak. A Bareproof proof contains no personal details for the site to store or lose.</p>
+<p>An ID scan gives a site everything on the card, and that copy can leak. A Bareproof proof holds one yes/no fact and none of the details on the card.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Install</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># For an issuer
 dotnet add package Bareproof.Issuer.AspNetCore
@@ -105,7 +105,7 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 <p>The verifier checks that a trusted issuer signed the credential, that it is in date, and that the wallet signed <em>this</em> request. A copied answer is useless anywhere else.</p>
 <h3>What keeps people anonymous</h3>
 <ul>
-<li><strong>Each credential is used once</strong>, so two proofs share nothing that points to one person.</li>
+<li><strong>Each credential is used once</strong>, so two proofs share only what everyone in the same group shares: the fact, the issuer and the dates.</li>
 <li><strong>Everyone gets the same dates.</strong> They are rounded to the week, so they don't show when someone signed up.</li>
 <li><strong>Unknown fields are refused.</strong> An issuer can't slip a hidden tag into a credential.</li>
 <li><strong>Only a yes is ever issued.</strong> A "no" is never put in a credential.</li>

@@ -326,7 +326,7 @@ After the user agrees, and before it uses up a credential, it checks again that 
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
