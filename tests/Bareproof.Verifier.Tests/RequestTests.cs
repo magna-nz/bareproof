@@ -196,6 +196,19 @@ public class RequestTests
         Assert.Contains("missing or disabled", (await Assert.ThrowsAsync<SigningKeyException>(() => _site.Verifier.CheckReadyAsync())).Message);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_health_check_fails_when_encryption_is_needed_and_broken(bool encrypts)
+    {
+        var verifier = new OpenIdVerifier(_site.Options with { EncryptAnswers = encrypts }, _site, _site, _site.Store, _site.Clock)
+        {
+            CheckEncryption = () => throw new PlatformNotSupportedException("No P-256."),
+        };
+        if (encrypts) Assert.Equal("No P-256.", (await Assert.ThrowsAsync<PlatformNotSupportedException>(() => verifier.CheckReadyAsync())).Message);
+        else await verifier.CheckReadyAsync();
+    }
+
     [Fact]
     public async Task The_health_check_tries_the_current_key_and_not_an_older_one()
     {

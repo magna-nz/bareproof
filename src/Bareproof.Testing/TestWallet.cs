@@ -96,10 +96,11 @@ public sealed class TestWallet
 
     /// <summary>Uses the first group it can satisfy. Returns the page to open next, if any.</summary>
     /// <param name="consent">Called once every check has passed. Return false to decline, which uses up nothing.</param>
+    /// <exception cref="WalletRefusedException">A check failed, or the request or a credential expired before the user agreed.</exception>
     public async Task<string?> PresentAsync(string requestLink, Func<ConsentRequest, bool> consent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(consent);
-        var request = await SiteRequest.FetchAsync(_http, requestLink, _clock.GetUtcNow(), ct).ConfigureAwait(false);
+        var request = await SiteRequest.FetchAsync(_http, requestLink, _clock, ct).ConfigureAwait(false);
 
         AskedFact[] asked;
         WalletCredential[] chosen;
@@ -116,6 +117,10 @@ public sealed class TestWallet
         lock (_lock)
         {
             if (!chosen.All(_credentials.Contains)) throw Json.Refuse("Another request used these credentials first. Try again.");
+            // The user may have taken a while. Nothing is used up yet, so stop if the answer would come too late.
+            var now = _clock.GetUtcNow();
+            Json.Require(now < request.ExpiresAt, "The request expired before the user agreed. Start again.");
+            Json.Require(chosen.All(c => now < c.Validity.ValidUntil), "A credential expired before the user agreed. Start again.");
             _credentials.RemoveAll(chosen.Contains);
         }
 

@@ -12,7 +12,7 @@ internal sealed record AskedFact(string Id, MdocClaim Claim);
 /// <summary>A site's request, after every check that needs no user.</summary>
 /// <param name="Groups">Any one of these is enough.</param>
 /// <param name="EncryptionKey">Null if the site asked for an answer that is not encrypted.</param>
-internal sealed record SiteRequest(string ClientId, string Host, string ResponseUri, string Nonce, string State, IReadOnlyList<AskedFact[]> Groups, JsonElement? EncryptionKey)
+internal sealed record SiteRequest(string ClientId, string Host, string ResponseUri, string Nonce, string State, IReadOnlyList<AskedFact[]> Groups, JsonElement? EncryptionKey, DateTimeOffset ExpiresAt)
 {
     private const string ClientIdPrefix = "x509_san_dns:";
     private const string Audience = "https://self-issued.me/v2";
@@ -25,7 +25,7 @@ internal sealed record SiteRequest(string ClientId, string Host, string Response
     public byte[] SessionTranscript() =>
         Core.Mdoc.SessionTranscript.ForRedirect(ClientId, Nonce, EncryptionKey is { } key ? AnswerEncryption.Thumbprint(key) : null, ResponseUri);
 
-    public static async Task<SiteRequest> FetchAsync(WalletHttp http, string link, DateTimeOffset now, CancellationToken ct)
+    public static async Task<SiteRequest> FetchAsync(WalletHttp http, string link, TimeProvider clock, CancellationToken ct)
     {
         var query = ReadLink(link, "openid4vp");
         var clientId = query["client_id"] ?? throw Json.Refuse("The link has no client_id.");
@@ -33,7 +33,7 @@ internal sealed record SiteRequest(string ClientId, string Host, string Response
         var text = await http.GetTextAsync(query["request_uri"]!, "application/" + Type, ct).ConfigureAwait(false);
         try
         {
-            return Read(text, clientId, now);
+            return Read(text, clientId, clock.GetUtcNow()); // Read after the fetch, which may have been slow.
         }
         catch (Exception e) when (e is MalformedJoseException or FormatException)
         {
@@ -68,7 +68,7 @@ internal sealed record SiteRequest(string ClientId, string Host, string Response
         Json.Require(WalletHttp.IsHttps(responseUri, out var uri) && uri.Host == certificate.Host, "response_uri must be HTTPS, on the certificate's host.");
         Json.Require(StrictJson.Text(claims, "aud") == Audience, $"aud must be {Audience}.");
         Json.Require(StrictJson.Text(claims, "response_type") == "vp_token", "response_type must be vp_token.");
-        Json.Require(JsonFields.Time(claims, "exp") is { } expiresAt && now < expiresAt, $"{Where} has expired, or has no exp.");
+        if (JsonFields.Time(claims, "exp") is not { } expiresAt || now >= expiresAt) throw Json.Refuse($"{Where} has expired, or has no exp.");
         Json.Require(JsonFields.Time(claims, "iat") is not { } issuedAt || issuedAt <= now + ClockAllowance, $"{Where} is from the future.");
 
         var metadata = claims.Required("client_metadata", JsonValueKind.Object, Where);
@@ -77,7 +77,7 @@ internal sealed record SiteRequest(string ClientId, string Host, string Response
             Json.Require(!formats.Has(name) || formats.GetProperty(name).Contains(CoseAlgorithm), $"{name} must include ML-DSA-65 (-49).");
 
         return new(clientId, certificate.Host!, responseUri, claims.RequiredText("nonce", Where), claims.RequiredText("state", Where),
-            ReadGroups(claims.Required("dcql_query", JsonValueKind.Object, Where)), ReadEncryptionKey(StrictJson.Text(claims, "response_mode"), metadata));
+            ReadGroups(claims.Required("dcql_query", JsonValueKind.Object, Where)), ReadEncryptionKey(StrictJson.Text(claims, "response_mode"), metadata), expiresAt);
     }
 
     private static JsonElement? ReadEncryptionKey(string? mode, JsonElement metadata)

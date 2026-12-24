@@ -36,6 +36,9 @@ public sealed class OpenIdVerifier
     private readonly TimeProvider _clock;
     private readonly AnswerChecker _checker;
 
+    /// <summary>Only tests change this, because encryption cannot be broken from outside.</summary>
+    internal Action CheckEncryption { get; init; } = AnswerEncryption.CheckWorks;
+
     /// <exception cref="ArgumentException">An option is not allowed.</exception>
     public OpenIdVerifier(OpenIdVerifierOptions options, IKeyRing siteKeys, ITrustSource trust, ITransactionStore store, TimeProvider? clock = null)
     {
@@ -96,6 +99,8 @@ public sealed class OpenIdVerifier
             throw new SigningKeyException(e.Message, e); // So that the reason can be logged.
         }
         await _trial.CheckAsync(signer.Key, ct).ConfigureAwait(false);
+        // If this machine cannot decrypt, every answer looks like a bad one from the wallet, and nothing else would say why.
+        if (_options.EncryptAnswers) CheckEncryption();
         await _trust.GetAsync(ct).ConfigureAwait(false);
         await _store.GetAsync(Key("ready", NewSecret()), ct).ConfigureAwait(false);
     }
