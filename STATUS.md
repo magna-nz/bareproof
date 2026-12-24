@@ -7,7 +7,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Piece | State | Evidence |
 |---|---|---|
 | [Protocol specification](https://magna-nz.github.io/bareproof/specification.html) | Draft 1 | Written from SPEC.md and the code. Nobody outside has reviewed or implemented it |
-| [Internet-Draft](ietf/draft-bareproof-protocol-00.txt) of the specification | Written. Being submitted to the IETF as version 00 | [Feedback was requested](https://github.com/openwallet-foundation/multipaz/discussions/2394) on 2026-12-24. Same text in the IETF's format. The IETF's own tool, xml2rfc 3.35.0, gives no errors or warnings |
+| [Internet-Draft](https://datatracker.ietf.org/doc/draft-bareproof-protocol/) of the specification | Version 00 posted on 2026-12-24. It has no formal standing in the IETF. It expires on 2027-06-27 unless it is updated | [Feedback was requested](https://github.com/openwallet-foundation/multipaz/discussions/2394) on 2026-12-24. Same text in the IETF's format. The IETF's own tool, xml2rfc 3.35.0, gives no errors or warnings. The posted file is identical to [ours](ietf/draft-bareproof-protocol-00.xml) |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
 | Core: credentials, signatures, certificates, JSON | Done | 989 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
@@ -73,3 +73,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-24:** Version 0.1.1 is on NuGet. It is the first published version.
 - **2026-12-24:** The specification now explains why it uses ML-DSA without a second algorithm. An Internet-Draft of it is ready to review, and has not been submitted.
 - **2026-12-24:** Asked the Multipaz community to review the specification. The Internet-Draft is being submitted to the IETF without waiting for a reply. The second edition of ISO/IEC 18013-5 may need a change to the credential format, which would go into a later version.
+- **2026-12-24:** Version 00 of the Internet-Draft is [posted on the IETF site](https://datatracker.ietf.org/doc/draft-bareproof-protocol/).

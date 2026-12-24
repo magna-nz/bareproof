@@ -23,7 +23,7 @@ The issuer and site libraries are also tested with [Multipaz](https://github.com
 
 ## The Internet-Draft
 
-[ietf/draft-bareproof-protocol-00.xml](ietf/draft-bareproof-protocol-00.xml) holds the text of the [specification](docs/specification.html) in the IETF's format. Change both together. Once a version is submitted, it can't change: copy it to the next number and edit that. Make the text copy with [xml2rfc](https://pypi.org/project/xml2rfc/):
+[ietf/draft-bareproof-protocol-00.xml](ietf/draft-bareproof-protocol-00.xml) holds the text of the [specification](docs/specification.html) in the IETF's format. Change both together. Version 00 is [posted](https://datatracker.ietf.org/doc/draft-bareproof-protocol/), so its files must not change. For the next version, copy the XML file to the next number, change its `docName`, `seriesInfo` and `date`, and edit that. A draft expires after 185 days without a new version. Make the text copy with [xml2rfc](https://pypi.org/project/xml2rfc/):
 
 ```bash
 xml2rfc --text ietf/draft-bareproof-protocol-00.xml

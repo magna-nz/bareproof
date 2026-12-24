@@ -3,9 +3,12 @@
 <front>
 <title abbrev="Bareproof Protocol">The Bareproof Protocol: Proving One Fact About a Person with Single-Use Credentials</title>
 <seriesInfo name="Internet-Draft" value="draft-bareproof-protocol-00"/>
-<author>
+<author fullname="Daniel Anderson" initials="D." surname="Anderson">
 <organization>The Bareproof Project</organization>
 <address>
+<postal>
+<country>Australia</country>
+</postal>
 <email>magna.1989@protonmail.com</email>
 <uri>https://github.com/magna-nz/bareproof</uri>
 </address>
@@ -953,7 +956,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 </section>
 <section anchor="implementation-status" removeInRFC="true"><name>Implementation Status</name>
 <t>This section follows <xref target="RFC7942"/>.</t>
-<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the authors of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones.</t>
+<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones.</t>
 <t>No outside expert has reviewed this document or the implementation. Comments are welcome as <eref target="https://github.com/magna-nz/bareproof/issues">GitHub issues</eref>.</t>
 </section>
 
