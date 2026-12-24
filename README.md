@@ -13,7 +13,7 @@
     <a href="https://magna-nz.github.io/bareproof/standards.html"><img src="https://img.shields.io/badge/standards-ISO%20mdoc%20%C2%B7%20OpenID4VCI%20%C2%B7%20OpenID4VP-1F7A6D" alt="Standards: ISO mdoc, OpenID4VCI and OpenID4VP" /></a>
     <a href="https://magna-nz.github.io/bareproof/science.html#signatures"><img src="https://img.shields.io/badge/signatures-ML--DSA--65-3E5470" alt="Signatures: ML-DSA-65" /></a>
   </p>
-  <p><a href="https://magna-nz.github.io/bareproof/">Documentation</a> · <a href="https://magna-nz.github.io/bareproof/specification.html">Specification</a></p>
+  <p><a href="https://magna-nz.github.io/bareproof/">Documentation</a> · <a href="https://magna-nz.github.io/bareproof/specification.html">Specification</a> · <a href="https://datatracker.ietf.org/doc/draft-bareproof-protocol/">IETF Draft</a></p>
 </div>
 
 <br />
