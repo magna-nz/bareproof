@@ -108,8 +108,13 @@ public static class IssuerHosting
         group.MapGet("/.well-known/openid-credential-issuer", (HttpContext c) => HttpReplies.SendAsync(c.Response, issuer.GetIssuerMetadata()));
         group.MapGet("/.well-known/oauth-authorization-server", (HttpContext c) => HttpReplies.SendAsync(c.Response, issuer.GetServerMetadata()));
         group.MapPost("/nonce", async (HttpContext c) => await HttpReplies.SendAsync(c.Response, await issuer.CreateNonceAsync(c.RequestAborted)));
-        group.MapPost("/token", (HttpContext c) => HttpReplies.HandleAsync(c, OpenIdIssuer.MaxBodyBytes, Token));
-        group.MapPost("/credential", (HttpContext c) => HttpReplies.HandleAsync(c, OpenIdIssuer.MaxBodyBytes, Credential));
+        group.MapPost("/token", (HttpContext c) => HttpReplies.HandleAsync(c, OpenIdIssuer.MaxFormBytes, Token));
+        group.MapPost("/credential", async (HttpContext c) =>
+        {
+            // Before the body is read, so that strangers cannot fill the memory with large ones.
+            var refusal = await issuer.RefuseWithoutTokenAsync(HttpReplies.Header(c.Request, "Authorization"), HttpReplies.Header(c.Request, "DPoP"), c.RequestAborted);
+            await (refusal is null ? HttpReplies.HandleAsync(c, OpenIdIssuer.MaxCredentialRequestBytes, Credential) : HttpReplies.SendAsync(c.Response, refusal));
+        });
         return group.AllowAnonymous().ExcludeFromDescription();
 
         Task<ProtocolReply> Token(HttpRequest request, ReadOnlyMemory<byte> body, CancellationToken ct) =>

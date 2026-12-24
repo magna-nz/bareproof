@@ -92,9 +92,10 @@ internal static class ProofCheck
     {
         Protect(context.Response);
         if (IsFromAnotherSite(context)) return;
-        if (await HttpReplies.ReadAsync(context.Request, MaxFormBytes, context.RequestAborted) is not { } body)
+        var (body, refusal) = await HttpReplies.ReadAsync(context, MaxFormBytes);
+        if (body is null)
         {
-            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            context.Response.StatusCode = refusal;
             return;
         }
         string? code = null; // Never passed on as null, which would mean a proof from another device, and those can be relayed.

@@ -210,7 +210,7 @@ With refills on, the token reply also has `refresh_token`. The wallet later send
 It lasts 5 minutes. It **must** work for one successful request only, enforced by marking it used once every other check has passed.
 
 ### Credentials
-Headers `Authorization: DPoP <token>` and `DPoP`. At most 1 MiB.
+Headers `Authorization: DPoP <token>` and `DPoP`. At most 1 MiB. A host **must** check both headers before it reads the body, so that someone with no token cannot make it hold a large one.
 
 ```json
 {"credential_identifier":"age_over_18","proofs":{"jwt":["...","..."]}}
@@ -1123,7 +1123,8 @@ namespace Bareproof.Redis
 
 ### Hosting rules
 - Every reply has `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. A 401 also has `WWW-Authenticate: DPoP algs="ML-DSA-65"`.
-- A body over the library's limit gets 413, without being read to the end.
+- A body over the library's limit gets 413, without being read to the end. The limit is 16 KiB for `/token`, 1 MiB for `/credential` and 256 KiB for an answer.
+- A body that is not complete after 30 seconds gets 408. It is held in memory until then, and a rate limit counts only new requests, not open ones.
 - The wallet endpoints allow anonymous callers even if the app requires sign-in everywhere else.
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it. The library **must** match cookie names exactly. ASP.NET Core ignores case, and a browser may protect only the exact prefix.
