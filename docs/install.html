@@ -64,7 +64,7 @@
 <tr><td>A verifier, which asks for a fact</td><td><code>Bareproof.Verifier.AspNetCore</code></td></tr>
 <tr><td>Tests for either one</td><td><code>Bareproof.Testing</code></td></tr>
 </tbody></table></div>
-<p>An app can be both an issuer and a verifier. A wallet app doesn't use these packages: see <a href="add-to-apps.html#wallet">the wallet</a>.</p>
+<p>An app can be both an issuer and a verifier. The app that holds the wallet doesn't use these packages, even when it is the issuer's own app: see <a href="add-to-apps.html#wallet">the wallet</a>.</p>
 <p>Always use the same version of every Bareproof package.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Issuer</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Issuer.AspNetCore</code></pre></div><p class="rail-note">Adds everything an issuer needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Verifier</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rail-note">Adds everything a verifier needs in ASP.NET Core.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Tests</span><span class="cb-lang">bash</span></div><pre><code class="language-bash">dotnet add package Bareproof.Testing</code></pre></div><p class="rail-note">Add this to your test project, not to your app.</p></div>
