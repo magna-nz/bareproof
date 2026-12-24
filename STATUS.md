@@ -74,3 +74,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-24:** The specification now explains why it uses ML-DSA without a second algorithm. An Internet-Draft of it is ready to review, and has not been submitted.
 - **2026-12-24:** Asked the Multipaz community to review the specification. The Internet-Draft is being submitted to the IETF without waiting for a reply. The second edition of ISO/IEC 18013-5 may need a change to the credential format, which would go into a later version.
 - **2026-12-24:** Version 00 of the Internet-Draft is [posted on the IETF site](https://datatracker.ietf.org/doc/draft-bareproof-protocol/).
+- **2026-12-24:** The docs have a new page on [what issuers publish](https://magna-nz.github.io/bareproof/publish.html).

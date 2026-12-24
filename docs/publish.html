@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What issuers publish - Bareproof</title>
+<meta name="description" content="What an issuer must publish so that wallets can collect its credentials and verifiers can trust them.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#publish">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="specification.html">Specification</a>
+<a class="toplink" href="https://www.nuget.org/packages?q=bareproof">NuGet</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+<li><a href="specification-summary.html">Specification summary</a></li>
+<li><a href="specification.html">Specification</a></li>
+<li><a href="standards.html">Open standards</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="publish.html" aria-current="page">What issuers publish</a></li>
+<li><a href="verifier.html">Verifier</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="publish">
+<div class="row">
+<div class="prose">
+<div class="eyebrow">Guide</div>
+<h1>What issuers publish <a class="anchor" href="#publish" aria-label="Link to this section">#</a></h1>
+<p class="lede">The public information that wallets and verifiers need from an issuer.</p>
+<p>A verifier can only ask for a fact it knows about, from an issuer it has chosen to trust. The <a href="specification.html#issuer-requirements">specification</a> says what an issuer publishes to make that possible.</p>
+<div class="table-wrap"><table><thead><tr><th>What</th><th>Used by</th><th>Required?</th><th>Who does it</th></tr></thead><tbody>
+<tr><td><a href="#facts-and-rules">Each fact and its rule</a></td><td>Wallets and verifiers</td><td>Yes</td><td>The library</td></tr>
+<tr><td><a href="#public-details">Your public details</a></td><td>Verifiers and wallets</td><td>Yes</td><td>The library makes the text. You publish it</td></tr>
+<tr><td><a href="#how-you-checked">How you checked each fact</a></td><td>Verifiers</td><td>Recommended</td><td>You</td></tr>
+</tbody></table></div>
+<p>All of this is public. It says what you can confirm, never who you have confirmed it for.</p>
+<h3 id="facts-and-rules">Each fact and its rule</h3>
+<p>The library publishes these for every fact you add, at <code>/.well-known/openid-credential-issuer</code> on your issuer address. Wallets read it to collect credentials. A verifier's developer can read it to see exactly what a fact means.</p>
+<p>The rule is public, including any limits in it and the names of the attributes it uses. Don't put anything confidential in a rule. If you give a rule a new meaning, <a href="rules.html">give the fact a new version</a>.</p>
+<h3 id="public-details">Your public details</h3>
+<p>These let a verifier recognise your signature. They are one line of text that holds your issuer address, your certificates and how many weeks your credentials last. Publish the text at an HTTPS address on your own site.</p>
+<div class="note"><p><strong>Verifiers must be sure that the text came from you.</strong> Anyone who can change it can make a verifier accept false proofs. Limit who can edit the page, and don't rely on email alone to send the text.</p></div>
+<h3 id="how-you-checked">How you checked each fact</h3>
+<p>A signature shows who stated a fact, not how carefully it was checked. Say whether each one comes from a passport, from your own records or from the person's own statement. Verifiers use this to decide whether your check is good enough for them.</p>
+<h3 id="a-page-for-verifiers">A page for verifiers</h3>
+<p>Put everything on one page for developers. For each fact, give its name, document type, element, rule in plain words and how you checked it. Then link to your public details and give a contact. The example shows one layout. The specification doesn't set one.</p>
+<h3 id="when-something-changes">When something changes</h3>
+<div class="table-wrap"><table><thead><tr><th>Change</th><th>What to publish</th></tr></thead><tbody>
+<tr><td>A new signing key</td><td>New public details, before the new certificate starts and preferably at least a week ahead. Tell your verifiers, because the text in their settings doesn't update itself. Keep the old certificate listed until its last credential expires. See <a href="production.html#changing-keys">Changing keys</a></td></tr>
+<tr><td>A changed rule</td><td>The fact with a new version, such as <code>loyal_customer_v2</code>. Verifiers must choose to accept it</td></tr>
+<tr><td>A new fact</td><td>The fact on your page. Verifiers that want it add it to the facts they trust you for</td></tr>
+<tr><td>A different credential lifetime</td><td>New public details, because they include the lifetime</td></tr>
+</tbody></table></div>
+<h3 id="many-issuers">Many issuers</h3>
+<p>There is no public directory of issuers. A group can publish a signed <a href="specification.html#trust-lists">trust list</a> of issuers and the facts each may state. Verifiers that follow the list get changes without editing their settings.</p>
+<p>Issuers that want their facts treated as the same must use the same document type, element and rule. See <a href="specification.html#facts-shared-by-several-issuers">Facts shared by several issuers</a>.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Publish your public details</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp" data-source="samples/Issuer/Program.cs">app.MapGet(&quot;/for-verifiers&quot;, async (
+    OpenIdIssuer issuer,
+    CancellationToken ct) =&gt;
+{
+    var description =
+        await issuer.GetDescriptionAsync(ct);
+    return description.ToText();
+});</code></pre></div><p class="rail-note">From the sample issuer. Verifiers copy this text into their settings.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Published for each fact</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;format&quot;: &quot;mso_mdoc&quot;,
+  &quot;doctype&quot;: &quot;example.bank.facts.1&quot;,
+  &quot;bareproof_rule&quot;: &quot;{\&quot;rule\&quot;:\&quot;all\&quot;, ...}&quot;,
+  &quot;credential_metadata&quot;: {
+    &quot;display&quot;: [{ &quot;name&quot;: &quot;Loyal customer&quot; }],
+    &quot;claims&quot;: [{ &quot;path&quot;: [
+      &quot;example.bank.facts.1&quot;,
+      &quot;loyal_customer_v1&quot;
+    ] }]
+  }
+}</code></pre></div><p class="rail-note">Made by the library. Shortened here: the full version also lists the signature algorithms and the whole rule.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Example page for verifiers</span><span class="cb-lang">text</span></div><pre><code class="language-text">Facts from Example Bank
+
+Over 18
+  Document type  eu.europa.ec.av.1
+  Element        age_over_18
+  How we check   Passport or driving licence,
+                 seen in a branch
+
+Loyal customer
+  Document type  example.bank.facts.1
+  Element        loyal_customer_v1
+  Rule           Joined before 2025, and the
+                 account is active
+  How we check   Our own account records
+
+Public details
+  https://id.example/for-verifiers
+
+Contact for key changes
+  security@id.example</code></pre></div><p class="rail-note">The contact and the checks are made up. Use your own.</p></div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="issuer.html"><span>Previous</span>Issuer</a><a class="next" href="verifier.html"><span>Next</span>Verifier</a></nav>
+<footer class="site-foot">
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

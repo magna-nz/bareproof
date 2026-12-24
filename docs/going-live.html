@@ -40,6 +40,7 @@
 <div class="nav-group"><p class="nav-label">Guides</p><ul>
 <li><a href="rules.html">Your own rules</a></li>
 <li><a href="issuer.html">Issuer</a></li>
+<li><a href="publish.html">What issuers publish</a></li>
 <li><a href="verifier.html">Verifier</a></li>
 <li><a href="production.html">Keys and storage</a></li>
 </ul></div>
@@ -63,7 +64,7 @@
 <li><strong>Make your keys.</strong> Do this once, on a trusted computer. An issuer also needs a nonce key. See <a href="production.html#making-a-key">Making a key</a>.</li>
 <li><strong>Put the keys in your secret store.</strong> Any store that .NET configuration can read will do. See <a href="production.html#settings">Settings</a>.</li>
 <li><strong>Add storage.</strong> Use Redis or Valkey if you have more than one server. See <a href="production.html#storage">Storage</a>.</li>
-<li><strong>Exchange public texts.</strong> Each verifier needs the current text of each issuer it trusts.</li>
+<li><strong>Exchange public texts.</strong> Each verifier needs the current text of each issuer it trusts. See <a href="publish.html">What issuers publish</a>.</li>
 <li><strong>Add rate limits and the health check.</strong> See <a href="production.html#health">Health and rate limits</a>.</li>
 <li><strong>Plan the key change.</strong> Certificates last a year, and an issuer must replace its own at least 3 weeks before that. See <a href="production.html#changing-keys">Changing keys</a>.</li>
 </ol>
