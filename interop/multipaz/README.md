@@ -117,6 +117,8 @@ gradle --no-daemon -q run --args="present <request-link> build/wallet --connect 
 gradle --no-daemon -q run --args="refill build/wallet --connect id.example=8443 --ca build/tls.pem"
 ```
 
+Add `--single-use` to `present` to delete each credential before its answer is sent. See below.
+
 Quote a link inside `--args` with single quotes, because it contains `&`.
 
 - `--connect HOST=PORT` sends connections for `HOST` to `127.0.0.1:PORT`, and may be repeated. It works
@@ -140,6 +142,22 @@ harness adds these, which a wallet app using Multipaz would have to add too:
 - It stops after one refused `tx_code`; Multipaz would ask again.
 - `kotlinx-coroutines-swing`, because `ProvisioningModel` needs `Dispatchers.Main`.
 - The wallet file, and a lock so that two runs cannot use the same credential.
+
+## Using each credential once
+
+A wallet must delete a credential and its key before it sends the answer. Multipaz 0.103.0 only counts the
+use. [SingleUse.kt](src/main/kotlin/bareproof/interop/SingleUse.kt) shows how an app can delete it, without
+changing Multipaz:
+
+- `BeforePost` wraps the HTTP engine that the app gives to Multipaz. Multipaz has counted the use by the time
+  it posts the answer, so `deleteUsed` can delete every used credential just before. If that fails, nothing is sent.
+- `deleteUsed` also runs before each request, in case the app was stopped between the count and the deletion.
+- `TopUpHandler` makes refills work afterwards. Multipaz looks for used credentials to replace, and finds none
+  once they are deleted.
+
+An app must also run one presentation at a time, as the lock in `Wallet.kt` does. Otherwise one could delete
+a credential that another is still using. `present` without `--single-use` leaves Multipaz as it is, so that the
+tests can show what it does by itself. `SingleUseTest` covers all of this.
 
 ## Against our own servers
 

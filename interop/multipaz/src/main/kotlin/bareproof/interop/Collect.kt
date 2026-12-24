@@ -22,7 +22,6 @@ import org.multipaz.mdoc.credential.KeyBoundMdocCredential
 import org.multipaz.prompt.JvmPromptModel
 import org.multipaz.provisioning.AuthorizationChallenge
 import org.multipaz.provisioning.AuthorizationResponse
-import org.multipaz.provisioning.DocumentProvisioningHandler
 import org.multipaz.provisioning.DocumentProvisioningSettings
 import org.multipaz.provisioning.ProvisioningModel
 import org.multipaz.provisioning.openid4vci.OpenID4VCIBackend
@@ -55,10 +54,10 @@ private object NoBackend : OpenID4VCIBackend {
 }
 
 private fun model(wallet: Wallet, engine: Engine) = ProvisioningModel(
-    documentProvisioningHandler = DocumentProvisioningHandler(
-        secureArea = wallet.secureArea,
-        documentStore = wallet.store,
-        defaultDocumentProvisioningSettings = SETTINGS,
+    documentProvisioningHandler = TopUpHandler(
+        wallet.secureArea,
+        wallet.store,
+        SETTINGS,
     ),
     httpClient = engine.client(),
     promptModel = JvmPromptModel.Builder().build(),

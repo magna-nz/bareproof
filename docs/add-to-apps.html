@@ -253,7 +253,7 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <li>Collect credentials when the user opens an issuer's link.</li>
 <li>Answer when the user opens a verifier's link.</li>
 <li>Before each answer, check that an unused credential is left, and still in date, for every fact asked for. If not, don't answer. <strong>Multipaz 0.103.0 doesn't do this:</strong> when it runs out, it presents a used credential again, which lets verifiers link visits.</li>
-<li>Delete each credential and its key before sending the answer. Multipaz only counts the use, and keeps both. It has a <code>deleteCredential</code> function for your app to call. Our test program doesn't use it, so we haven't tested this.</li>
+<li>Delete each credential and its key before sending the answer. Multipaz only counts the use, and keeps both. The example here deletes them, so it also prevents the reuse above.</li>
 <li>Collect more at a random time, before the last one is used. Collecting because someone is asking tells the issuer roughly when the fact is being used.</li>
 <li>Refuse a request with no expiry time, which Multipaz accepts. After the user agrees, check that the request hasn't expired in the meantime.</li>
 <li>Keep credentials and their keys out of backups, so that a used one can't come back.</li>
@@ -273,7 +273,14 @@ model.launchOpenID4VCIProvisioning(
     uri = link,
     appId = null,
     origin = null,
-    httpClientEngineFactory = engine,</code></pre></div><p class="rail-note"><code>link</code> is the verifier's link. Multipaz fetches the request, signs an answer and sends it to the verifier.</p><p class="rail-note">Complete code: <a href="https://github.com/magna-nz/bareproof/tree/main/interop/multipaz">interop/multipaz</a>.</p></div>
+    httpClientEngineFactory = engine,</code></pre></div><p class="rail-note"><code>link</code> is the verifier's link. Multipaz fetches the request, signs an answer and sends it to the verifier.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Use each credential once</span><span class="cb-lang">kotlin</span></div><pre><code class="language-kotlin" data-source="interop/multipaz/src/main/kotlin/bareproof/interop/SingleUse.kt">for (document in store.listDocuments()) {
+    for (credential in document.getCertifiedCredentials()) {
+        if (credential.usageCount &gt; 0) document.deleteCredential(credential.identifier)
+    }
+}
+// ...
+if (data.method == HttpMethod.Post) beforePost()
+return engine.execute(data)</code></pre></div><p class="rail-note">Multipaz sends the answer through your app's HTTP engine. <a href="https://github.com/magna-nz/bareproof/blob/main/interop/multipaz/src/main/kotlin/bareproof/interop/SingleUse.kt">SingleUse.kt</a> wraps that engine, so the deletion runs just before the answer leaves. It also makes refills work after a deletion. Answer one request at a time.</p><p class="rail-note">Complete code: <a href="https://github.com/magna-nz/bareproof/tree/main/interop/multipaz">interop/multipaz</a>.</p></div>
 </div>
 </section>
 <nav class="pager" aria-label="Previous and next page"><a href="install.html"><span>Previous</span>Installing Bareproof</a><a class="next" href="first-rule.html"><span>Next</span>Creating your first rule</a></nav>

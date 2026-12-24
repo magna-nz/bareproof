@@ -15,7 +15,7 @@ private val ALL = Behaviour(facts = listOf(OVER_18, LOCAL, RESIDENT, MEMBER))
 /** Custom document types, several facts in one request and `credential_sets`. */
 class FactsTest {
     @Test
-    fun `a custom document type collects and presents`() = Session(ALL).use { session ->
+    fun `a custom document type collects and presents`(): Unit = Session(ALL).use { session ->
         val ran = session.collected(LOCAL)
         assertEquals("example.city.facts.1", ran.text("docType"))
         assertContains(ran.json["claims"].toString(), """{"example.city.facts.1":{"local_adult_v1":true}}""")
@@ -23,7 +23,7 @@ class FactsTest {
     }
 
     @Test
-    fun `two facts of one document type stay apart`() = Session(ALL).use { session ->
+    fun `two facts of one document type stay apart`(): Unit = Session(ALL).use { session ->
         session.collected(LOCAL)
         session.collected(RESIDENT)
         session.proves(session.stub.ask(listOf(RESIDENT)), RESIDENT)
@@ -42,7 +42,7 @@ class FactsTest {
     }
 
     @Test
-    fun `credential_sets picks the group the wallet can satisfy`() = Session(ALL).use { session ->
+    fun `credential_sets picks the group the wallet can satisfy`(): Unit = Session(ALL).use { session ->
         session.collected(MEMBER)
         session.proves(session.stub.ask(listOf(OVER_18, LOCAL), listOf(MEMBER)), MEMBER)
     }

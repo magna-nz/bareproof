@@ -75,6 +75,8 @@ data class Behaviour(
     val redirects: Set<String> = emptySet(),
     /** The `redirect_uri` sent back to the wallet, if not the usual one. */
     val redirectUri: String? = null,
+    /** Runs when an answer arrives, before it is read. If it throws, the wallet gets no proper reply. */
+    val onAnswer: () -> Unit = {},
 )
 
 /** One request a site made and what came back. */
@@ -550,6 +552,7 @@ class Stub(val behaviour: Behaviour = Behaviour()) : AutoCloseable {
 
     private fun answer(answerId: String, form: Map<String, String>): JsonObject {
         answerForms.add(form)
+        behaviour.onAnswer()
         val request = asked.values.singleOrNull { it.answerId == answerId } ?: throw Refused("invalid_request", "unknown answer ID")
         synchronized(request) {
             need(!request.used, "invalid_request") { "answered already" }
