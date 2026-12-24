@@ -1,11 +1,11 @@
 <div align="center">
   <img src="docs/mark.svg" alt="Bareproof mark" width="104" />
   <h1>Bareproof</h1>
-  <p><strong>.NET libraries for age and attribute verification with minimal data disclosure, built on ISO and OpenID standards.</strong></p>
+  <p><strong>.NET libraries that let a person prove one fact, such as being over 18, without sharing their name, date of birth or other details.</strong></p>
   <p>
     <a href="https://github.com/magna-nz/bareproof/actions/workflows/ci.yml"><img src="https://github.com/magna-nz/bareproof/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+    <a href="https://www.nuget.org/packages/Bareproof.Issuer.AspNetCore"><img src="https://img.shields.io/nuget/v/Bareproof.Issuer.AspNetCore?label=nuget" alt="NuGet" /></a>
     <a href="https://github.com/magna-nz/bareproof/actions/workflows/docs.yml"><img src="https://github.com/magna-nz/bareproof/actions/workflows/docs.yml/badge.svg?branch=main" alt="Docs" /></a>
-    <a href="https://www.nuget.org/packages/Bareproof.Issuer.AspNetCore"><img src="https://img.shields.io/nuget/v/Bareproof.Issuer.AspNetCore?label=NuGet" alt="NuGet version" /></a>
     <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License" /></a>
   </p>
