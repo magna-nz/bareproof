@@ -23,6 +23,8 @@ internal sealed class CredentialBuilder
     public Fields Validity { get; } = new Fields()
         .Set("signed", Date("2026-12-21T00:00:00Z")).Set("validFrom", Date("2026-12-21T00:00:00Z")).Set("validUntil", Date("2027-01-11T00:00:00Z"));
 
+    /// <summary>Writes issuerAuth before nameSpaces, which no signature covers.</summary>
+    public bool IsOuterReversed { get; set; }
     /// <summary>Extra items after the first, in the same namespace. Digests are added for them.</summary>
     public List<Fields> MoreItems { get; } = [];
     /// <summary>Replaces the whole nameSpaces value.</summary>
@@ -47,10 +49,12 @@ internal sealed class CredentialBuilder
         var headers = Bytes(ProtectedHeaders.Encode());
         var signature = Signature ?? MlDsa.Sign(Seed, List(Text("Signature1"), headers, Bytes([]), payload));
 
-        return new Fields()
+        var outer = new Fields()
             .Set("nameSpaces", NameSpaces ?? Map((Text(Type), List(items))))
             .Set("issuerAuth", List(headers, UnprotectedHeaders.Encode(), payload, Bytes(signature)))
-            .Merge(Top).Encode();
+            .Merge(Top);
+        if (IsOuterReversed) outer.Reverse();
+        return outer.Encode();
     }
 }
 

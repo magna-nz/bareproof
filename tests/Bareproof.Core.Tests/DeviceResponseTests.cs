@@ -23,6 +23,28 @@ public class DeviceResponseTests
         Assert.True(bytes.AsSpan().IndexOf(Credential) > 0); // The credential is passed on byte for byte.
     }
 
+    /// <summary>No signature covers these, so an issuer could use them to mark some users.</summary>
+    [Fact]
+    public async Task What_the_issuer_wrote_around_the_signed_parts_never_reaches_a_site()
+    {
+        var swapped = new CredentialBuilder { IsOuterReversed = true }.Build();
+        var extra = new CredentialBuilder { IsOuterReversed = true };
+        extra.Top.Set("mark", Int(1));
+        Assert.NotEqual(Credential, swapped);
+        foreach (var credential in new[] { swapped, extra.Build() })
+        {
+            var sent = await DeviceResponse.CreateAsync(credential, Device, Transcript);
+            var order = new[] { "issuerSigned", "nameSpaces", "issuerAuth", "deviceSigned" }.Select(name => sent.AsSpan().IndexOf(Ascii(name))).ToArray();
+            Assert.Equal(order.Order(), order);
+            Assert.Equal(-1, sent.AsSpan().IndexOf(Ascii("mark")));
+
+            var response = DeviceResponse.Parse(sent);
+            Assert.True(response.IssuerSigned.VerifyIssuer() && response.VerifyDevice(Transcript));
+            Assert.Equal(MdocClaim.AgeOver18, response.RequireProfile());
+        }
+        Assert.Equal(MdocClaim.AgeOver18, IssuerSigned.Parse(swapped).RequireProfile()); // Still accepted, because Multipaz sends this order.
+    }
+
     /// <summary>The published transcript in a DeviceAuthentication written out by hand.</summary>
     [Fact]
     public async Task Signs_and_writes_exactly_the_bytes_in_the_contract()

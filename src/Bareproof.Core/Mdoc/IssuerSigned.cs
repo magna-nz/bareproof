@@ -18,6 +18,8 @@ public sealed class IssuerSigned
     private readonly List<MdocItem> _items = [];
     private readonly List<ReadOnlyMemory<byte>> _receivedItems = []; // Each 24(IssuerSignedItem) as received, in the same order.
     private readonly List<string> _unknown = [];
+    private readonly ReadOnlyMemory<byte> _receivedNamespaces;
+    private readonly ReadOnlyMemory<byte> _receivedIssuerAuth;
     private readonly int _namespaceCount;
     private readonly CoseSign1 _issuerAuth;
     private readonly byte[] _payload;
@@ -27,8 +29,10 @@ public sealed class IssuerSigned
     internal IssuerSigned(ReadOnlyMemory<byte> cbor)
     {
         var fields = new CborFields(cbor, Path);
-        _namespaceCount = ReadNamespaces(fields.Take("nameSpaces"));
-        _issuerAuth = new CoseSign1(fields.Take("issuerAuth"), "issuerAuth", hasCertificate: true, _unknown);
+        _receivedNamespaces = fields.TakeEncoded("nameSpaces");
+        _receivedIssuerAuth = fields.TakeEncoded("issuerAuth");
+        _namespaceCount = ReadNamespaces(new CborReader(_receivedNamespaces, CborConformanceMode.Strict));
+        _issuerAuth = new CoseSign1(new CborReader(_receivedIssuerAuth, CborConformanceMode.Strict), "issuerAuth", hasCertificate: true, _unknown);
         _payload = _issuerAuth.Payload ?? throw new MalformedMdocException("issuerAuth has no payload.");
         _mso = new MobileSecurityObject(StrictCbor.ReadEmbedded(StrictCbor.Open(_payload)), _unknown);
         fields.ReportRest(_unknown);
@@ -54,15 +58,25 @@ public sealed class IssuerSigned
         var mso = MobileSecurityObject.Encode(claim, SHA256.HashData(item), devicePublicKey, validity);
         var issuerAuth = await CoseSign1.CreateAsync(issuer.Key, StrictCbor.Embed(mso), detached: false, issuer.CertificateDer, ct).ConfigureAwait(false);
 
+        var namespaces = StrictCbor.Writer();
+        namespaces.WriteStartMap(1);
+        namespaces.WriteTextString(claim.Namespace);
+        namespaces.WriteStartArray(1);
+        namespaces.WriteEncodedValue(item);
+        namespaces.WriteEndArray();
+        namespaces.WriteEndMap();
+        return Encode(namespaces.Encode(), issuerAuth);
+    }
+
+    /// <summary>The two parts exactly as received, always in the same order, and nothing else. No signature covers the order, so an issuer could use it to mark a user.</summary>
+    internal byte[] EncodeForSite() => Encode(_receivedNamespaces.Span, _receivedIssuerAuth.Span);
+
+    private static byte[] Encode(ReadOnlySpan<byte> namespaces, ReadOnlySpan<byte> issuerAuth)
+    {
         var writer = StrictCbor.Writer();
         writer.WriteStartMap(2);
         writer.WriteTextString("nameSpaces");
-        writer.WriteStartMap(1);
-        writer.WriteTextString(claim.Namespace);
-        writer.WriteStartArray(1);
-        writer.WriteEncodedValue(item);
-        writer.WriteEndArray();
-        writer.WriteEndMap();
+        writer.WriteEncodedValue(namespaces);
         writer.WriteTextString("issuerAuth");
         writer.WriteEncodedValue(issuerAuth);
         writer.WriteEndMap();
