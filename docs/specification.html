@@ -60,9 +60,9 @@
 <p class="lede">What an issuer, a wallet and a verifier must do to work together.</p>
 <p>The <a href="specification-summary.html">short summary</a> covers the main rules in one page.</p>
 <dl>
-<dt>Version</dt><dd>Draft 1, 23 December 2026</dd>
+<dt>Version</dt><dd>Draft 2, in progress, 24 December 2026</dd>
 <dt>Latest version</dt><dd><a href="https://magna-nz.github.io/bareproof/specification.html">magna-nz.github.io/bareproof/specification.html</a></dd>
-<dt>Internet-Draft</dt><dd><a href="https://datatracker.ietf.org/doc/draft-bareproof-protocol/">draft-bareproof-protocol</a></dd>
+<dt>Previous version</dt><dd>Draft 1, posted as <a href="https://datatracker.ietf.org/doc/html/draft-bareproof-protocol-00">Internet-Draft version 00</a></dd>
 <dt>History</dt><dd><a href="https://github.com/magna-nz/bareproof/commits/main/docs/specification.html">Changes to this document</a></dd>
 <dt>Editor</dt><dd>The Bareproof project</dd>
 <dt>Feedback</dt><dd><a href="https://github.com/magna-nz/bareproof/issues">GitHub issues</a></dd>
@@ -80,8 +80,16 @@
 <div class="prose">
 <h2>Status of This Document <a class="anchor" href="#sotd" aria-label="Link to this section">#</a></h2>
 <p>This section describes the status of this document when it was published.</p>
-<p>This is draft 1. It may change at any time, and later drafts may not be compatible with it. It is the work of the Bareproof project. It is not a recognised standard, and no standards body has endorsed it, including W3C, the OpenID Foundation, ISO and IETF.</p>
-<p>The same text is posted as an <a href="https://datatracker.ietf.org/doc/draft-bareproof-protocol/">IETF Internet-Draft</a>. Anyone can post one, and it has no formal standing in the IETF.</p>
+<p>This is a working copy of draft 2. It may change at any time, and later drafts may not be compatible with it. It is the work of the Bareproof project. It is not a recognised standard, and no standards body has endorsed it, including W3C, the OpenID Foundation, ISO and IETF.</p>
+<p>Draft 1 is posted as an <a href="https://datatracker.ietf.org/doc/draft-bareproof-protocol/">IETF Internet-Draft</a>. Anyone can post one, and it has no formal standing in the IETF. Draft 2 has not been posted yet.</p>
+<p>Changes since draft 1:</p>
+<ul>
+<li>Each fact can have its own lifetime, from 1 day to 12 weeks. Lifetimes in whole weeks work as before. An implementation of draft 1 refuses credentials with shorter ones.</li>
+<li>The text says what happens when a fact stops being true without warning.</li>
+<li>A wallet writes the unsigned parts of a credential in one fixed order.</li>
+<li>More dates that software stores by default count as "not known" in a rule.</li>
+</ul>
+<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.2.0.</p></div>
 <p>No outside expert has reviewed it. The only implementation is <a href="https://github.com/magna-nz/bareproof">the Bareproof .NET libraries</a>, by the same authors. It is ready for low-risk pilots.</p>
 <p>Comments are welcome as <a href="https://github.com/magna-nz/bareproof/issues">GitHub issues</a>. Please report security problems <a href="https://github.com/magna-nz/bareproof/security/advisories/new">privately</a>.</p>
 </div>
@@ -180,14 +188,28 @@
 <li>Certificate chains MUST NOT be used.</li>
 </ul>
 <p>Trust in an issuer comes from comparing the <strong>exact bytes</strong> of its certificate with a trusted issuer description (<a href="#trust">section 10</a>). Names in a certificate MUST NOT be relied on.</p>
-<h3 id="weekly-dates">5.5 Weekly dates <a class="anchor" href="#weekly-dates" aria-label="Link to this section">#</a></h3>
-<p>Everyone who collects in the same week receives the same dates, so dates do not identify a person. Weeks start on Monday at 00:00:00 UTC. With times in Unix seconds:</p>
-<div class="codeblock"><div class="cb-head"><span class="cb-title">Dates</span><span class="cb-lang">text</span></div><pre><code class="language-text">weekStart(t) = floor((t - 345600) / 604800) * 604800 + 345600
+<h3 id="weekly-dates">5.5 Lifetimes and dates <a class="anchor" href="#weekly-dates" aria-label="Link to this section">#</a></h3>
+<p>Each fact has a lifetime, <code>lifetimeDays</code>. It MUST be a whole number from 1 to 6, or a multiple of 7 from 7 to 84. An issuer MUST publish the lifetime of each fact (<a href="#issuer-description">section 10.1</a>), and MUST use the same one for everyone.</p>
+<p>Dates are rounded, so that they do not identify a person. With a lifetime of 7 days or more, everyone who collects the fact in the same week receives the same dates. With a shorter one, everyone who collects it on the same day does. Weeks start on Monday, and days and weeks start at 00:00:00 UTC. With times in Unix seconds:</p>
+<div class="codeblock"><div class="cb-head"><span class="cb-title">Dates</span><span class="cb-lang">text</span></div><pre><code class="language-text">dayStart(t)  = floor(t / 86400) * 86400
+weekStart(t) = floor((t - 345600) / 604800) * 604800 + 345600
 
-signed     = weekStart(now)
-validFrom  = weekStart(now)
-validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800</code></pre></div>
-<p><code>lifetimeWeeks</code> is a whole number from 1 to 12. An issuer MUST publish it and MUST use the same value for everyone. For example, with a value of 2, a credential issued at any time in the week of 21 December 2026 is valid from <code>2026-12-21T00:00:00Z</code> until <code>2027-01-11T00:00:00Z</code>.</p>
+If lifetimeDays is 7 or more:
+    start = weekStart(now)
+    extra = 604800
+Otherwise:
+    start = dayStart(now)
+    extra = 86400
+
+signed     = start
+validFrom  = start
+validUntil = start + lifetimeDays * 86400 + extra</code></pre></div>
+<p>A credential therefore lasts for its lifetime and up to one more week, or one more day if the lifetime is shorter than 7 days. For example:</p>
+<ul>
+<li>With a lifetime of 14, a credential issued at any time in the week of 21 December 2026 is valid from <code>2026-12-21T00:00:00Z</code> until <code>2027-01-11T00:00:00Z</code>.</li>
+<li>With a lifetime of 1, a credential issued at any time on 24 December 2026 is valid from <code>2026-12-24T00:00:00Z</code> until <code>2026-12-26T00:00:00Z</code>.</li>
+</ul>
+<p>An issuer SHOULD choose a short lifetime for a fact that can stop being true without warning, such as being a student. A fact that cannot stop being true, such as being over 18, can have a long one.</p>
 </div>
 </div>
 </section>
@@ -208,7 +230,8 @@ validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800</code></pre></div>
 <ul>
 <li>An issuer MUST publish the rule behind each fact, in the form given in <a href="#rule-format">appendix A</a>.</li>
 <li>If a rule changes, its fact MUST get a new version.</li>
-<li>A rule MUST be true from the moment of issue until the credential expires, not only when it is issued.</li>
+<li>A rule MUST be true from the moment of issue until the credential expires, as far as the issuer's records show, and not only when it is issued. If the issuer knows when a fact ends, the rule SHOULD check that date, for example with <code>still_valid</code>. The date itself stays with the issuer.</li>
+<li>Some facts can stop being true without warning. A proof shows what the issuer's records said when the credential was issued. Before it accepts a fact, a verifier SHOULD check that its lifetime is short enough for the purpose (<a href="#no-recall">section 12.5</a>).</li>
 <li>Missing or badly typed data MUST count as "not known". The negation of "not known" is also "not known".</li>
 <li>An age MUST count as reached only when that date has begun everywhere on Earth. A person born on 29 February reaches an age on 1 March in other years.</li>
 </ul>
@@ -274,7 +297,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <li>has any field, COSE header or key parameter that is not shown above, because it could carry a tracking value</li>
 <li>has more than one namespace, item or digest</li>
 <li>has a fixed value other than the one shown, or a value other than <code>true</code></li>
-<li>has dates that are not the start of a week, a <code>signed</code> date different from <code>validFrom</code>, or a life of more than 13 weeks</li>
+<li>has a <code>signed</code> date different from <code>validFrom</code>, or dates that no lifetime in <a href="#weekly-dates">section 5.5</a> gives. The dates are either both the start of a week and 2 to 13 weeks apart, or both the start of a day and 2 to 7 days apart</li>
 <li>has an <code>IssuerSignedItem</code> or MSO that is not exactly the bytes a writer following this document would produce, for example because its map keys are in another order. A credential's form must say nothing about its owner</li>
 </ul>
 </div>
@@ -391,7 +414,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <ol>
 <li>follows <a href="#credential-format">section 7</a>, states the fact it asked for, and holds the device key it sent in that position</li>
 <li>has a correct signature, made under the issuer's current certificate (<a href="#changing-an-issuer-s-key">section 10.2</a>)</li>
-<li>has exactly the dates from <a href="#weekly-dates">section 5.5</a>, worked out for now, 5 minutes ago or 5 minutes ahead</li>
+<li>has exactly the dates that <a href="#weekly-dates">section 5.5</a> gives for this fact's lifetime, worked out for now, 5 minutes ago or 5 minutes ahead</li>
 <li>has a random value that no other credential in the batch has</li>
 </ol>
 <p>If any check fails, the wallet MUST refuse the whole batch.</p>
@@ -483,6 +506,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <p>The wallet MUST then show its owner who is asking and which facts will be shared, and MUST wait for them to agree.</p>
 <h3 id="answer">9.3 Answer <a class="anchor" href="#answer" aria-label="Link to this section">#</a></h3>
 <p>The wallet MUST use a credential that has not been used before, and MUST delete it and its device key <strong>before</strong> it sends the answer. It MUST NOT present the same credential twice, even if sending fails.</p>
+<p>No signature covers the order of <code>nameSpaces</code> and <code>issuerAuth</code>, or anything beside them, so an issuer could use those to mark a person. The wallet MUST write exactly these two fields, always in the same order, whatever the issuer sent.</p>
 <p>The answer is a form sent to <code>response_uri</code>. A verifier SHOULD ask for encryption, using a new key for every request. The form then has one field, <code>response</code>: a compact JWE [<a href="#ref-rfc7516">RFC7516</a>] with <code>alg</code> <code>ECDH-ES</code>, <code>enc</code> <code>A256GCM</code>, the <code>kid</code> from the request, and the content below. The verifier MUST accept only those values, MUST reject <code>zip</code>, and MUST check that the sender's key is a valid P-256 point. It MUST refuse an unencrypted proof if it asked for encryption. Without encryption, <code>response_mode</code> is <code>direct_post</code>, and the form has the fields <code>vp_token</code> and <code>state</code>.</p>
 <div class="codeblock"><div class="cb-head"><span class="cb-title">Example 9: Answer, before encryption</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;vp_token&quot;: { &quot;proof&quot;: [&quot;&lt;base64url DeviceResponse&gt;&quot;] },
@@ -516,14 +540,22 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <p>An issuer gives verifiers and wallets this information. It is public, but they MUST get it in a way that nobody else can change.</p>
 <div class="table-wrap"><table><thead><tr><th>Member</th><th>Requirement</th></tr></thead><tbody>
 <tr><td><code>issuer_id</code></td><td>MUST be the issuer identifier</td></tr>
-<tr><td><code>lifetime_weeks</code></td><td>MUST be the lifetime from <a href="#weekly-dates">section 5.5</a></td></tr>
+<tr><td><code>lifetime_weeks</code></td><td>MUST be a whole number from 1 to 12. It is the lifetime, in weeks, of every fact that is not in <code>fact_lifetimes</code></td></tr>
+<tr><td><code>fact_lifetimes</code></td><td>May be left out. It lists the facts with another lifetime. Each entry MUST have <code>doctype</code>, <code>namespace</code>, <code>element</code> and <code>lifetime_days</code>, which <a href="#weekly-dates">section 5.5</a> defines. A fact MUST NOT be listed twice</td></tr>
 <tr><td><code>certificates</code></td><td>MUST list the issuer's certificates, as base64 DER. <a href="#changing-an-issuer-s-key">Section 10.2</a> says which</td></tr>
 </tbody></table></div>
 <div class="codeblock"><div class="cb-head"><span class="cb-title">Example 11: Issuer description</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;issuer_id&quot;: &quot;https://id.example&quot;,
   &quot;lifetime_weeks&quot;: 2,
+  &quot;fact_lifetimes&quot;: [{
+    &quot;doctype&quot;: &quot;example.university.facts.1&quot;,
+    &quot;namespace&quot;: &quot;example.university.facts.1&quot;,
+    &quot;element&quot;: &quot;current_student_v1&quot;,
+    &quot;lifetime_days&quot;: 1
+  }],
   &quot;certificates&quot;: [&quot;&lt;base64 DER&gt;&quot;]
 }</code></pre></div>
+<p>An issuer MUST publish a changed lifetime before it uses it, because wallets reject any other dates.</p>
 <p>A verifier MUST choose which facts it accepts from each issuer.</p>
 <h3 id="changing-an-issuer-s-key">10.2 Changing an issuer's key <a class="anchor" href="#changing-an-issuer-s-key" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -568,10 +600,10 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <h3 id="issuer-requirements">11.1 Issuers <a class="anchor" href="#issuer-requirements" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table><thead><tr><th>ID</th><th>An issuer MUST</th><th>Section</th></tr></thead><tbody>
 <tr id="i1"><td>I1</td><td>Offer a credential only to the signed-in person it is about</td><td><a href="#offer">8.1</a></td></tr>
-<tr id="i2"><td>I2</td><td>Issue only facts that are true, and will stay true until the credential expires</td><td><a href="#meaning">6.3</a></td></tr>
+<tr id="i2"><td>I2</td><td>Issue only facts that are true and that, as far as its records show, will stay true until the credential expires</td><td><a href="#meaning">6.3</a></td></tr>
 <tr id="i3"><td>I3</td><td>Publish the rule for each fact, and give a changed rule a new version</td><td><a href="#meaning">6.3</a></td></tr>
 <tr id="i4"><td>I4</td><td>Put exactly one fact and no other information in a credential</td><td><a href="#credential-format">7</a></td></tr>
-<tr id="i5"><td>I5</td><td>Give everyone the same weekly dates and the same lifetime</td><td><a href="#weekly-dates">5.5</a></td></tr>
+<tr id="i5"><td>I5</td><td>Give everyone the same lifetime and the same rounded dates for a fact</td><td><a href="#weekly-dates">5.5</a></td></tr>
 <tr id="i6"><td>I6</td><td>Sign with ML-DSA-65, under its current certificate only</td><td><a href="#changing-an-issuer-s-key">10.2</a></td></tr>
 <tr id="i7"><td>I7</td><td>Check every key proof, and refuse the whole batch if one fails</td><td><a href="#credentials">8.5</a></td></tr>
 <tr id="i8"><td>I8</td><td>Never store or log device keys, random values or credentials</td><td><a href="#credentials">8.5</a></td></tr>
@@ -614,7 +646,8 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <h3 id="stolen-or-copied-credentials">12.4 Stolen or copied credentials <a class="anchor" href="#stolen-or-copied-credentials" aria-label="Link to this section">#</a></h3>
 <p>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA.</p>
 <h3 id="no-recall">12.5 No recall <a class="anchor" href="#no-recall" aria-label="Link to this section">#</a></h3>
-<p>An issued credential cannot be recalled. Short lifetimes and refills that check the rule again limit the effect. A verifier can stop trusting an issuer at any time.</p>
+<p>An issued credential cannot be recalled. If a fact stops being true, refills stop, but credentials that are already in the wallet work until they expire. <a href="#weekly-dates">Section 5.5</a> sets how long that can be: up to 21 days for a lifetime of 14, and up to 2 days for a lifetime of 1. A verifier can stop trusting an issuer at any time.</p>
+<p>This document does not define a way to ask whether a credential has been withdrawn. A published list of withdrawn credentials would act sooner. It would also put a number in every credential, and verifiers would have to keep fetching the list. A later version may define one for facts where even a day is too long.</p>
 <h3 id="wallets-that-break-the-rules">12.6 Wallets that break the rules <a class="anchor" href="#wallets-that-break-the-rules" aria-label="Link to this section">#</a></h3>
 <p>An issuer cannot tell whether a wallet follows <a href="#wallet-requirements">section 11.2</a>. Wallet attestation could address this in a later version.</p>
 <h3 id="ml-dsa-alone">12.7 ML-DSA without a second algorithm <a class="anchor" href="#ml-dsa-alone" aria-label="Link to this section">#</a></h3>
@@ -631,8 +664,8 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <li><strong>Issuer and verifier together.</strong> Both see the device key, the random value and the issuer's signature. If they share them, they can identify the person. This profile does not prevent that, and only zero-knowledge proofs would. The rules against storing these values reduce the risk.</li>
 <li><strong>Reused credentials.</strong> Two proofs from one credential can be linked. This is why a wallet uses each one once.</li>
 <li><strong>Wallets made by an issuer.</strong> The wallet learns which verifiers ask. It MUST NOT send that to the issuer, including in logs or analytics.</li>
-<li><strong>Timing.</strong> A wallet that collects credentials straight after using one tells the issuer when it was used. Wallets MUST choose a random time.</li>
-<li><strong>Rare facts.</strong> A person is hidden only among others with the same fact, issuer and week. Issuers SHOULD NOT offer facts that are true of very few people.</li>
+<li><strong>Timing.</strong> A wallet that collects credentials straight after using one tells the issuer when it was used. Wallets MUST choose a random time. If a lifetime is short, a wallet SHOULD collect on a regular schedule, whether or not it has used any, so that refills do not show how often its owner proves the fact.</li>
+<li><strong>Rare facts.</strong> A person is hidden only among others with the same fact, issuer and dates. A lifetime shorter than 7 days makes that group smaller, because its dates show the day and not only the week. Issuers SHOULD NOT offer facts that are true of very few people.</li>
 <li><strong>Stored proofs.</strong> A verifier MUST NOT keep proofs, device keys or signatures after the check. It needs only the answer.</li>
 <li><strong>Other signals.</strong> Network addresses, cookies and accounts can still identify a person. They are outside this profile.</li>
 </ul>
@@ -684,7 +717,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <li><code>all</code> is false if any part is false. Otherwise it is not known if any part is not known.</li>
 <li><code>any</code> is true if any part is true. Otherwise it is not known if any part is not known.</li>
 <li><code>not</code> leaves "not known" as it is.</li>
-<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text that is empty or only white space, and for the date 0001-01-01, which software often stores when no date was given.</li>
+<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text with no visible character, for a date of birth that is in the future or more than 125 years ago, and for the dates that software often stores when none was given: 0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31 and 1900-01-01.</li>
 <li><code>age_under</code> MUST stop being true as soon as the date begins anywhere on Earth. For a person born on 29 February, that is 28 February in other years.</li>
 </ul>
 </div>

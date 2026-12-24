@@ -80,6 +80,14 @@ var localAdult = Fact.Define(
 <p><strong>Leave out anything else you don't know.</strong> An unset number (0), an unset yes/no (false), text such as "N/A" and the date 1970-01-01 all look like real answers. If your records use 1970-01-01 for "not entered", <code>AgeAtLeast</code> would say yes.</p>
 <p>A rule must also hold until the credential expires. Someone who stops qualifying next week doesn't get a credential that lasts three.</p>
 <p>An age counts only once the birthday has begun everywhere on Earth, so nobody is approved a few hours early.</p>
+<h3 id="facts-that-can-change">Facts that can change</h3>
+<p>Every credential has an end date, signed by the issuer, and verifiers refuse it after that. Nothing has to be removed from the wallet. How you use this depends on the fact:</p>
+<ul>
+<li><strong>You know when it ends,</strong> such as a licence or a course. Store the last day and add <code>StillValid</code> to the rule. No credential will outlast that day.</li>
+<li><strong>It can end without warning,</strong> such as a student who leaves early. Update your records at once. Refills stop, but credentials already in the wallet work until they expire. By default that is up to three weeks.</li>
+</ul>
+<p>Tell verifiers how long that can be, so they can decide whether it suits them. Don't offer a fact if a delay of that length would do harm.</p>
+<p>Today, all facts from an issuer share one lifetime. <a href="specification.html#weekly-dates">Draft 2 of the specification</a> proposes a lifetime for each fact, as short as one day. The libraries don't support that yet.</p>
 <h3>Changing a rule</h3>
 <p>Give it a new version. The version is part of the fact's name, so an old credential can't pass under a new meaning.</p>
 <h3>What a verifier can ask for</h3>

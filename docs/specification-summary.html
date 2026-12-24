@@ -107,8 +107,9 @@
 </ol>
 <h3>What to be careful of</h3>
 <ul>
-<li>Give everyone the same dates, rounded to the week.</li>
-<li>Issue only if the fact will stay true until the credential expires.</li>
+<li>Choose a lifetime for each fact, and keep it short if the fact can stop being true without warning.</li>
+<li>Give everyone the same dates for a fact. They are rounded to the week, or to the day if the lifetime is under a week.</li>
+<li>Issue only if your records show that the fact will stay true until the credential expires.</li>
 <li>Never store or log the wallet's keys or the credentials.</li>
 <li>Publish a new certificate before you start using it.</li>
 </ul>
@@ -186,9 +187,9 @@
 <ul>
 <li>It is not a zero-knowledge proof. An issuer and a verifier that work together can identify someone.</li>
 <li>It shows that a phone holds a credential, not who is holding the phone.</li>
-<li>A credential can't be recalled, so lifetimes are short.</li>
+<li>A credential can't be recalled. If a fact stops being true, refills stop, and credentials already in the wallet work until they expire.</li>
 </ul>
-<p>The full specification covers <a href="specification.html#security-considerations">security</a> and <a href="specification.html#privacy">privacy</a> in detail. It is a draft, and nobody outside the project has reviewed it.</p>
+<p>The full specification covers <a href="specification.html#security-considerations">security</a> and <a href="specification.html#privacy">privacy</a> in detail. It is a draft, and nobody outside the project has reviewed it. This page describes draft 2. The Bareproof libraries <a href="specification.html#sotd">don't have separate lifetimes for each fact yet</a>.</p>
 </div>
 <div class="rail"></div>
 </div>

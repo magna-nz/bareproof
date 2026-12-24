@@ -43,6 +43,14 @@ validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800
 - A wallet **must** recompute these dates and reject any others. It accepts the result for now, 5 minutes ago or 5 minutes ahead, to allow for clock differences at the week boundary.
 - A verifier **must** reject dates that are not week starts, that have `signed` different from `validFrom`, or that last more than 13 weeks.
 
+**Not built yet.** [Draft 2 of the specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) gives each fact its own lifetime: 1 to 6 days with dates rounded to the day, or whole weeks as above. These parts will need to change:
+
+- `ValidityPeriod`: take a lifetime in days, and add dates rounded to the day. The check that dates are weekly (`DatesNotWeekly`) must also allow them.
+- `Fact`: an optional lifetime. `OpenIdIssuer` then uses it for the dates, for evaluating the rule and for choosing a certificate that lasts long enough.
+- `AddBareproofIssuer`: a way to set the lifetime. The short setup always uses the default of 2 weeks.
+- `IssuerDescription` and trust lists: write and read `fact_lifetimes`.
+- `Bareproof.Testing`: check each credential against its own fact's lifetime.
+
 ## 3. Credential format (ISO mdoc)
 
 `24(x)` is CBOR tag 24 around a byte string holding encoded `x`. Write shortest-form, definite-length CBOR with map keys in the order shown. When parsing, accept map keys in **any** order: Multipaz uses another one in the parts that no issuer signs. The profile check below is stricter for the signed parts.

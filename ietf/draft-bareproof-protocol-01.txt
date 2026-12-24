@@ -1,0 +1,2016 @@
+
+
+
+
+Network Working Group                                        D. Anderson
+Internet-Draft                                     The Bareproof Project
+Intended status: Informational                          24 December 2026
+Expires: 27 June 2027
+
+
+The Bareproof Protocol: Proving One Fact About a Person with Single-Use
+                              Credentials
+                      draft-bareproof-protocol-01
+
+Abstract
+
+   This document defines how an issuer, a wallet and a verifier exchange
+   a single yes/no fact about a person, such as "over 18", without
+   sharing anything else about them.  It is a profile of OpenID for
+   Verifiable Credential Issuance, OpenID for Verifiable Presentations
+   and the ISO/IEC 18013-5 mdoc credential format.  It selects options
+   from those standards, signs with ML-DSA-65, and adds rules that keep
+   a person's visits unlinkable by verifiers.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 27 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 1]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction  . . . . . . . . . . . . . . . . . . . . . . . .   3
+     1.1.  Out of Scope  . . . . . . . . . . . . . . . . . . . . . .   4
+   2.  Conformance . . . . . . . . . . . . . . . . . . . . . . . . .   4
+   3.  Terminology . . . . . . . . . . . . . . . . . . . . . . . . .   4
+   4.  Overview  . . . . . . . . . . . . . . . . . . . . . . . . . .   5
+   5.  Common Requirements . . . . . . . . . . . . . . . . . . . . .   6
+     5.1.  Algorithms  . . . . . . . . . . . . . . . . . . . . . . .   6
+     5.2.  Encoding  . . . . . . . . . . . . . . . . . . . . . . . .   6
+     5.3.  Signed JSON . . . . . . . . . . . . . . . . . . . . . . .   7
+     5.4.  Certificates  . . . . . . . . . . . . . . . . . . . . . .   7
+     5.5.  Lifetimes and Dates . . . . . . . . . . . . . . . . . . .   8
+   6.  Facts . . . . . . . . . . . . . . . . . . . . . . . . . . . .   9
+     6.1.  Names . . . . . . . . . . . . . . . . . . . . . . . . . .   9
+     6.2.  Age Facts . . . . . . . . . . . . . . . . . . . . . . . .   9
+     6.3.  Meaning . . . . . . . . . . . . . . . . . . . . . . . . .   9
+     6.4.  Facts Shared by Several Issuers . . . . . . . . . . . . .  10
+     6.5.  How a Fact Was Checked  . . . . . . . . . . . . . . . . .  10
+   7.  Credential Format . . . . . . . . . . . . . . . . . . . . . .  10
+     7.1.  Issued Credential . . . . . . . . . . . . . . . . . . . .  10
+     7.2.  Presented Credential  . . . . . . . . . . . . . . . . . .  11
+     7.3.  Reading a Credential  . . . . . . . . . . . . . . . . . .  12
+   8.  Issuing . . . . . . . . . . . . . . . . . . . . . . . . . . .  13
+     8.1.  Offer . . . . . . . . . . . . . . . . . . . . . . . . . .  13
+     8.2.  Metadata  . . . . . . . . . . . . . . . . . . . . . . . .  13
+     8.3.  Token . . . . . . . . . . . . . . . . . . . . . . . . . .  16
+     8.4.  Nonce . . . . . . . . . . . . . . . . . . . . . . . . . .  16
+     8.5.  Credentials . . . . . . . . . . . . . . . . . . . . . . .  16
+     8.6.  Refills . . . . . . . . . . . . . . . . . . . . . . . . .  18
+     8.7.  Errors  . . . . . . . . . . . . . . . . . . . . . . . . .  18
+   9.  Presenting  . . . . . . . . . . . . . . . . . . . . . . . . .  20
+     9.1.  Request . . . . . . . . . . . . . . . . . . . . . . . . .  20
+     9.2.  Checks by the Wallet  . . . . . . . . . . . . . . . . . .  22
+     9.3.  Answer  . . . . . . . . . . . . . . . . . . . . . . . . .  22
+     9.4.  Checks by the Verifier  . . . . . . . . . . . . . . . . .  23
+     9.5.  Reply and Return  . . . . . . . . . . . . . . . . . . . .  23
+   10. Trust . . . . . . . . . . . . . . . . . . . . . . . . . . . .  24
+     10.1.  Issuer Description . . . . . . . . . . . . . . . . . . .  24
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 2]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+     10.2.  Changing an Issuer's Key . . . . . . . . . . . . . . . .  24
+     10.3.  Trust Lists  . . . . . . . . . . . . . . . . . . . . . .  25
+   11. Requirements by Role  . . . . . . . . . . . . . . . . . . . .  26
+     11.1.  Issuers  . . . . . . . . . . . . . . . . . . . . . . . .  26
+     11.2.  Wallets  . . . . . . . . . . . . . . . . . . . . . . . .  27
+     11.3.  Verifiers  . . . . . . . . . . . . . . . . . . . . . . .  28
+   12. Security Considerations . . . . . . . . . . . . . . . . . . .  28
+     12.1.  Relayed Requests . . . . . . . . . . . . . . . . . . . .  28
+     12.2.  Borrowed Devices . . . . . . . . . . . . . . . . . . . .  28
+     12.3.  Encryption with P-256  . . . . . . . . . . . . . . . . .  29
+     12.4.  Stolen or Copied Credentials . . . . . . . . . . . . . .  29
+     12.5.  No Recall  . . . . . . . . . . . . . . . . . . . . . . .  29
+     12.6.  Wallets that Break the Rules . . . . . . . . . . . . . .  29
+     12.7.  ML-DSA without a Second Algorithm  . . . . . . . . . . .  29
+   13. Privacy Considerations  . . . . . . . . . . . . . . . . . . .  29
+   14. Testing an Implementation . . . . . . . . . . . . . . . . . .  30
+   15. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  31
+   16. References  . . . . . . . . . . . . . . . . . . . . . . . . .  31
+     16.1.  Normative References . . . . . . . . . . . . . . . . . .  31
+     16.2.  Informative References . . . . . . . . . . . . . . . . .  33
+   Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  34
+   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  35
+   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  36
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  36
+
+1.  Introduction
+
+   An organisation that already knows a person, such as a bank, can
+   confirm facts about them.  This document lets it do so without
+   learning where the fact is used, and lets a website or app rely on
+   the fact without learning who the person is.
+
+   This document is a profile of [OPENID4VCI], [OPENID4VP] and
+   [ISO18013-5].  It selects options from those standards and adds rules
+   that keep a person's visits unlinkable.  Each credential states one
+   fact, has its own key and is used once.  It can be implemented in any
+   programming language.  [HAIP] is another profile of the same OpenID
+   standards.
+
+   It is not a zero-knowledge proof system.  An issuer and a verifier
+   that work together can identify a person, as Section 13 explains.
+
+   Three roles take part:
+
+   *  An issuer knows the person, decides whether a fact is true, and
+      signs it.  Its requirements are in Section 11.1.
+
+
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 3]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  A wallet holds credentials for the person, asks before sharing,
+      and signs each answer.  Its requirements are in Section 11.2.
+
+   *  A verifier asks for a fact and checks the answer.  Its
+      requirements are in Section 11.3.
+
+1.1.  Out of Scope
+
+   This document does not cover how an issuer checks a person's
+   identity, who may act as an issuer, presentation in person,
+   revocation, wallet attestation, or other credential formats.
+
+2.  Conformance
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in BCP
+   14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+   Section 1, Section 4 and Section 14, and all examples, notes and
+   diagrams, are non-normative.
+
+   This document defines three conformance classes: *issuer*, *wallet*
+   and *verifier*. An implementation conforms to a class if it meets
+   every requirement placed on that role.  One product MAY conform to
+   several.
+
+   Where this document is silent, the standard it profiles applies.
+   Where they differ, this document applies.
+
+   Steps may be carried out in any way that gives the same result.
+
+3.  Terminology
+
+   fact  A yes/no statement about a person, identified by a document
+      type and an element name.
+
+   rule  The condition an issuer evaluates to decide a fact.
+
+   credential  An mdoc, signed by an issuer, that states one fact and
+      holds one device key.
+
+   device key  An ML-DSA-65 key pair that the wallet makes for one
+      credential.
+
+   proof  A credential together with a signature made by its device key
+      over one request.
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 4]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   issuer  The party that decides facts about people it knows, and signs
+      credentials.
+
+   wallet  The software that holds a person's credentials and device
+      keys, and acts for them.
+
+   owner  The person a wallet acts for.
+
+   verifier  The party that asks for a fact and checks the proof.
+
+   issuer identifier  An HTTPS address with no path, query or final
+      slash, which names an issuer.
+
+   issuer description  The public information that a wallet or verifier
+      needs to trust an issuer, defined in Section 10.1.
+
+   current certificate  The certificate that an issuer signs with now,
+      defined in Section 10.2.
+
+4.  Overview
+
+   A person collects a batch of credentials for one fact.  Later, each
+   proof uses up one of them.  The issuer takes no part in presentation.
+
+   Wallet                                               Issuer
+     |                                                     |
+     |<-- 1. offer link with a one-time code --------------|
+     |                                                     |
+     |--- 2. code, DPoP proof ---------------------------->|
+     |<-- 3. access token, tied to the DPoP key -----------|
+     |                                                     |
+     |--- 4. ask for a nonce ----------------------------->|
+     |<-- 5. nonce ----------------------------------------|
+     |                                                     |
+     |    6. make a new key pair for each credential       |
+     |                                                     |
+     |--- 7. token, one signed key proof per key --------->|
+     |                                                     |
+     |          8. check the rule, sign each credential    |
+     |                                                     |
+     |<-- 9. batch of credentials -------------------------|
+
+                             Figure 1: Issuing
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 5]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   Wallet                                             Verifier
+     |                                                     |
+     |<-- 1. link or QR code ------------------------------|
+     |                                                     |
+     |--- 2. get the request ----------------------------->|
+     |<-- 3. signed request with a random nonce -----------|
+     |                                                     |
+     |    4. check the request, ask the owner              |
+     |    5. sign with one device key, then delete it      |
+     |                                                     |
+     |--- 6. encrypted answer: credential, signature ----->|
+     |                                                     |
+     |                          7. check both signatures   |
+     |                                                     |
+     |<-- 8. reply ----------------------------------------|
+
+                            Figure 2: Presenting
+
+5.  Common Requirements
+
+5.1.  Algorithms
+
+   +===========+=======================================================+
+   | Use       | Algorithm                                             |
+   +===========+=======================================================+
+   | Every     | ML-DSA-65 [FIPS204] with an empty context.            |
+   | signature | JOSE name ML-DSA-65, COSE identifier -49,             |
+   |           | X.509 identifier 2.16.840.1.101.3.4.3.18              |
+   |           | with no parameters                                    |
+   +-----------+-------------------------------------------------------+
+   | Hashing   | SHA-256                                               |
+   +-----------+-------------------------------------------------------+
+   | Encrypted | ECDH-ES on P-256 with A256GCM [RFC7518]               |
+   | answers   |                                                       |
+   +-----------+-------------------------------------------------------+
+
+                                  Table 1
+
+   Implementations MUST NOT accept any other signature algorithm.
+   Section 12.3 explains why P-256 is allowed for encryption.
+
+5.2.  Encoding
+
+   *  Every address MUST use HTTPS.  Clients MUST NOT follow redirects.
+
+   *  Binary values are base64url with no padding, unless this document
+      says base64.  Readers MUST reject padding and other characters in
+      base64url.
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 6]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  JSON MUST be UTF-8.  Readers MUST reject repeated names, trailing
+      content and nesting deeper than 16.  Readers MUST ignore JSON
+      fields they do not know.
+
+   *  Random values MUST have at least 16 bytes from a secure generator,
+      and 32 bytes where stated.
+
+5.3.  Signed JSON
+
+   Signed messages are compact JWS values [RFC7515].  Readers MUST check
+   that alg is ML-DSA-65 and that typ is exactly the value given for
+   that message, and MUST reject a crit header.
+
+   A public key is written as a JWK [RFC9964].  Readers MUST reject one
+   that has a priv field.
+
+   { "kty": "AKP", "alg": "ML-DSA-65", "pub": "..." }
+
+                               Figure 3: JWK
+
+   Its thumbprint [RFC7638] is the SHA-256 hash of {"alg":"ML-DSA-
+   65","kty":"AKP","pub":"..."}, with no spaces and in that order.
+
+5.4.  Certificates
+
+   Each issuer key and verifier key has one self-signed X.509 version 3
+   certificate [RFC5280] [RFC9881], sent on its own.
+
+   *  The key and signature algorithm MUST be ML-DSA-65, and the
+      certificate MUST be signed by its own key.
+
+   *  Key Usage MUST be digitalSignature only.  Basic Constraints MUST
+      be present and state that it is not a CA.
+
+   *  A verifier's certificate MUST have exactly one Subject Alternative
+      Name, a dNSName holding its host.
+
+   *  Certificate chains MUST NOT be used.
+
+   Trust in an issuer comes from comparing the *exact bytes* of its
+   certificate with a trusted issuer description (Section 10).  Names in
+   a certificate MUST NOT be relied on.
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 7]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+5.5.  Lifetimes and Dates
+
+   Each fact has a lifetime, lifetimeDays.  It MUST be a whole number
+   from 1 to 6, or a multiple of 7 from 7 to 84.  An issuer MUST publish
+   the lifetime of each fact (Section 10.1), and MUST use the same one
+   for everyone.
+
+   Dates are rounded, so that they do not identify a person.  With a
+   lifetime of 7 days or more, everyone who collects the fact in the
+   same week receives the same dates.  With a shorter one, everyone who
+   collects it on the same day does.  Weeks start on Monday, and days
+   and weeks start at 00:00:00 UTC.  With times in Unix seconds:
+
+   dayStart(t)  = floor(t / 86400) * 86400
+   weekStart(t) = floor((t - 345600) / 604800) * 604800 + 345600
+
+   If lifetimeDays is 7 or more:
+       start = weekStart(now)
+       extra = 604800
+   Otherwise:
+       start = dayStart(now)
+       extra = 86400
+
+   signed     = start
+   validFrom  = start
+   validUntil = start + lifetimeDays * 86400 + extra
+
+                              Figure 4: Dates
+
+   A credential therefore lasts for its lifetime and up to one more
+   week, or one more day if the lifetime is shorter than 7 days.  For
+   example:
+
+   *  With a lifetime of 14, a credential issued at any time in the week
+      of 21 December 2026 is valid from 2026-12-21T00:00:00Z until
+      2027-01-11T00:00:00Z.
+
+   *  With a lifetime of 1, a credential issued at any time on 24
+      December 2026 is valid from 2026-12-24T00:00:00Z until
+      2026-12-26T00:00:00Z.
+
+   An issuer SHOULD choose a short lifetime for a fact that can stop
+   being true without warning, such as being a student.  A fact that
+   cannot stop being true, such as being over 18, can have a long one.
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 8]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+6.  Facts
+
+6.1.  Names
+
+      +===========+=================================================+
+      | Part      | Requirement                                     |
+      +===========+=================================================+
+      | Document  | 3 to 100 characters: at least two parts         |
+      | type      | separated by dots, each of a-z, 0-9 and inner   |
+      |           | hyphens, starting with a letter.  An example is |
+      |           | example.bank.facts.1.  It SHOULD start with a   |
+      |           | domain name that its owner controls, reversed   |
+      +-----------+-------------------------------------------------+
+      | Namespace | MUST be the same as the document type           |
+      +-----------+-------------------------------------------------+
+      | Element   | <id>_v<version>, such as loyal_customer_v1.     |
+      | name      | The id is 1 to 40 characters of a-z, 0-9 and _, |
+      |           | starting with a letter.  The version is 1 to    |
+      |           | 9999                                            |
+      +-----------+-------------------------------------------------+
+      | Value     | MUST be true.  An issuer MUST NOT issue a       |
+      |           | credential for a fact that is false or not      |
+      |           | known                                           |
+      +-----------+-------------------------------------------------+
+
+                                  Table 2
+
+6.2.  Age Facts
+
+   Age facts use the names from the EU age verification profile [EU-AV]:
+   document type and namespace eu.europa.ec.av.1, and element names
+   age_over_NN with two digits, such as age_over_18.  These have no
+   version.  Other facts MUST NOT use a document type under
+   eu.europa.ec.av.
+
+6.3.  Meaning
+
+   *  An issuer MUST publish the rule behind each fact, in the form
+      given in Appendix A.
+
+   *  If a rule changes, its fact MUST get a new version.
+
+   *  A rule MUST be true from the moment of issue until the credential
+      expires, as far as the issuer's records show, and not only when it
+      is issued.  If the issuer knows when a fact ends, the rule SHOULD
+      check that date, for example with still_valid.  The date itself
+      stays with the issuer.
+
+
+
+
+Anderson                  Expires 27 June 2027                  [Page 9]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  Some facts can stop being true without warning.  A proof shows
+      what the issuer's records said when the credential was issued.
+      Before it accepts a fact, a verifier SHOULD check that its
+      lifetime is short enough for the purpose (Section 12.5).
+
+   *  Missing or badly typed data MUST count as "not known".  The
+      negation of "not known" is also "not known".
+
+   *  An age MUST count as reached only when that date has begun
+      everywhere on Earth.  A person born on 29 February reaches an age
+      on 1 March in other years.
+
+6.4.  Facts Shared by Several Issuers
+
+   Issuers that want verifiers to treat their facts as the same MUST use
+   the same document type, element name and rule.  One party SHOULD own
+   the document type and publish the rule.  A verifier can confirm that
+   two rules match by comparing the SHA-256 hash of their canonical
+   form.
+
+6.5.  How a Fact Was Checked
+
+   A signature shows who stated a fact, not how carefully it was
+   checked.  An issuer SHOULD publish how it established each fact, such
+   as from a passport or from the person's own statement, so that
+   verifiers can decide whether to trust it.
+
+7.  Credential Format
+
+   Credentials are mdocs [ISO18013-5], restricted as follows.  They are
+   encoded in CBOR [RFC8949] and signed with COSE [RFC9052].  The
+   notation is similar to CDDL. 24(x) is CBOR tag 24 around a byte
+   string that holds encoded x.
+
+7.1.  Issued Credential
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 10]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   IssuerSigned = {
+     "nameSpaces": { namespace: [ 24(IssuerSignedItem) ] },
+     "issuerAuth": COSE_Sign1
+   }
+   IssuerSignedItem = {
+     "digestID": 0,
+     "random": 32 random bytes,
+     "elementIdentifier": element name,
+     "elementValue": true
+   }
+   COSE_Sign1 = [ protected, unprotected, payload, signature ]
+
+   issuerAuth:  protected   { 1: -49 }
+                unprotected { 33: issuer certificate, DER }
+                payload     24(MSO)
+   MSO = {
+     "version": "1.0",
+     "digestAlgorithm": "SHA-256",
+     "docType": document type,
+     "valueDigests": {
+       namespace: { 0: SHA-256 of 24(IssuerSignedItem) }
+     },
+     "deviceKeyInfo": { "deviceKey": { 1: 7, 3: -49, -1: public key } },
+     "validityInfo": {
+       "signed": 0(date), "validFrom": 0(date), "validUntil": 0(date)
+     }
+   }
+
+                           Figure 5: IssuerSigned
+
+   Dates are CBOR tag 0 text with no fractions of a second.  The
+   signature covers ["Signature1", protected, h'', payload]. random MUST
+   be new for every credential.
+
+7.2.  Presented Credential
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 11]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   DeviceResponse = {
+     "version": "1.0", "status": 0, "documents": [ Document ]
+   }
+   Document = {
+     "docType": document type,
+     "issuerSigned": IssuerSigned,
+     "deviceSigned": {
+       "nameSpaces": 24({}),
+       "deviceAuth": { "deviceSignature": COSE_Sign1 }
+     }
+   }
+   deviceSignature:  protected { 1: -49 }, unprotected {}, payload null
+
+   DeviceAuthentication =
+     [ "DeviceAuthentication", SessionTranscript, document type,
+       24({}) ]
+   SessionTranscript =
+     [ null, null, [ "OpenID4VPHandover", SHA-256(info) ] ]
+   info = [ client_id, nonce, encryption key thumbprint or null,
+            response_uri ]
+
+                          Figure 6: DeviceResponse
+
+   The device signature covers 24(DeviceAuthentication) as a detached
+   payload.  The thumbprint is the 32-byte JWK thumbprint of the key
+   that encrypts the answer, or null if the answer is not encrypted.
+
+7.3.  Reading a Credential
+
+   Writers MUST use definite lengths and the shortest form of each
+   integer.  Writers MUST write map keys in the order shown above.
+   Readers MUST accept them in any order in the parts that the issuer
+   does not sign.  Signatures and digests MUST be checked over the bytes
+   received, not over a new encoding of them.
+
+   Wallets and verifiers MUST reject a credential that:
+
+   *  is larger than 64 KiB, or has nesting deeper than 16, repeated
+      keys, invalid UTF-8 or bytes left over
+
+   *  has any field, COSE header or key parameter that is not shown
+      above, because it could carry a tracking value
+
+   *  has more than one namespace, item or digest
+
+   *  has a fixed value other than the one shown, or a value other than
+      true
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 12]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  has a signed date different from validFrom, or dates that no
+      lifetime in Section 5.5 gives.  The dates are either both the
+      start of a week and 2 to 13 weeks apart, or both the start of a
+      day and 2 to 7 days apart
+
+   *  has an IssuerSignedItem or MSO that is not exactly the bytes a
+      writer following this document would produce, for example because
+      its map keys are in another order.  A credential's form must say
+      nothing about its owner
+
+8.  Issuing
+
+   Issuing uses [OPENID4VCI] with the pre-authorized code flow.
+
+8.1.  Offer
+
+   The issuer MUST create an offer only for a person who is signed in to
+   it.  The offer is a link:
+
+   openid-credential-offer://?credential_offer=<URL-encoded JSON>
+
+                            Figure 7: Offer Link
+
+   {
+     "credential_issuer": "https://id.example",
+     "credential_configuration_ids": ["age_over_18"],
+     "grants": {
+       "urn:ietf:params:oauth:grant-type:pre-authorized_code": {
+         "pre-authorized_code": "...",
+         "tx_code": { "length": 8, "input_mode": "numeric" }
+       }
+     }
+   }
+
+                              Figure 8: Offer
+
+   *  The code MUST work once, and MUST expire within 5 minutes.
+
+   *  The issuer SHOULD require a transaction code, shown to the person
+      separately from the link.  It MUST stop working after 3 wrong
+      attempts.
+
+8.2.  Metadata
+
+   The issuer publishes two documents.  The first is at /.well-known/
+   openid-credential-issuer, under the issuer identifier.
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 13]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   credential_issuer
+      MUST be the issuer identifier
+
+   credential_endpoint, nonce_endpoint
+      MUST be addresses under the issuer identifier
+
+   batch_credential_issuance
+      Its batch_size is the most credentials that one request can ask
+      for.  If it is missing, the limit is 1
+
+   credential_configurations_supported
+      MUST have one entry for each fact.  The entry's name is used in
+      offers and requests
+
+   Each entry in credential_configurations_supported has these members:
+
+   format
+      MUST be mso_mdoc
+
+   doctype
+      MUST be the fact's document type
+
+   cryptographic_binding_methods_supported
+      MUST be ["cose_key"]
+
+   credential_signing_alg_values_supported
+      MUST be [-49]
+
+   proof_types_supported
+      MUST have jwt, with proof_signing_alg_values_supported set to
+      ["ML-DSA-65"]
+
+   bareproof_rule
+      MUST be the canonical form of the rule (Appendix A), as one text
+      value
+
+   credential_metadata
+      claims MUST have exactly one entry, whose path is the namespace
+      and then the element name. display SHOULD have a name for people
+      to read
+
+   In the next example, one long line is folded as described in
+   [RFC8792].
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 14]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   NOTE: '\' line wrapping per RFC 8792
+
+   {
+     "credential_issuer": "https://id.example",
+     "credential_endpoint": "https://id.example/credential",
+     "nonce_endpoint": "https://id.example/nonce",
+     "batch_credential_issuance": { "batch_size": 20 },
+     "credential_configurations_supported": {
+       "age_over_18": {
+         "format": "mso_mdoc",
+         "doctype": "eu.europa.ec.av.1",
+         "cryptographic_binding_methods_supported": ["cose_key"],
+         "credential_signing_alg_values_supported": [-49],
+         "proof_types_supported": {
+           "jwt": {
+             "proof_signing_alg_values_supported": ["ML-DSA-65"]
+           }
+         },
+         "bareproof_rule": "{\"rule\":\"age_at_least\",\
+           \"attribute\":\"birth_date\",\"years\":18}",
+         "credential_metadata": {
+           "display": [{ "name": "Over 18" }],
+           "claims": [{ "path": ["eu.europa.ec.av.1", "age_over_18"] }]
+         }
+       }
+     }
+   }
+
+                         Figure 9: Issuer Metadata
+
+   The second is at /.well-known/oauth-authorization-server [RFC8414]:
+
+   issuer
+      MUST be the issuer identifier
+
+   token_endpoint
+      MUST be an address under the issuer identifier
+
+   grant_types_supported
+      MUST include the pre-authorized code grant, and refresh_token if
+      the issuer gives refills
+
+   token_endpoint_auth_methods_supported
+      MUST include none
+
+   dpop_signing_alg_values_supported
+      MUST be ["ML-DSA-65"]
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 15]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   pre-authorized_grant_anonymous_access_supported
+      MUST be true
+
+   {
+     "issuer": "https://id.example",
+     "token_endpoint": "https://id.example/token",
+     "grant_types_supported": [
+       "urn:ietf:params:oauth:grant-type:pre-authorized_code",
+       "refresh_token"
+     ],
+     "token_endpoint_auth_methods_supported": ["none"],
+     "dpop_signing_alg_values_supported": ["ML-DSA-65"],
+     "pre-authorized_grant_anonymous_access_supported": true
+   }
+
+                  Figure 10: Authorization Server Metadata
+
+   A wallet MUST refuse metadata whose issuer identifier is not the one
+   it expected, or whose endpoints are not under it.
+
+8.3.  Token
+
+   The wallet sends the code to the token endpoint as a form, with
+   tx_code if the offer asks for one.  Token and credential requests
+   MUST carry a DPoP proof [RFC9449] with typ dpop+jwt, signed by a key
+   that the wallet uses for nothing else.
+
+   { "access_token": "...", "token_type": "DPoP", "expires_in": 600 }
+
+                           Figure 11: Token Reply
+
+   The issuer MUST check the proof's signature, htm, htu, that iat is
+   within 5 minutes, and that jti has not been used before with that
+   key.  The access token MUST work only with the same DPoP key, and for
+   one batch.
+
+8.4.  Nonce
+
+   The wallet sends an empty POST to the nonce endpoint and receives
+   c_nonce.  A nonce MUST expire within 5 minutes and MUST work for one
+   successful request.
+
+8.5.  Credentials
+
+   The wallet makes a new device key for every credential, and sends one
+   key proof for each.  It MUST store device keys so that other apps
+   cannot read or copy them.  The request has the headers Authorization:
+   DPoP <access token> and DPoP.
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 16]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   {
+     "credential_configuration_id": "age_over_18",
+     "proofs": { "jwt": ["...", "..."] }
+   }
+
+                       Figure 12: Credential Request
+
+   If the token reply had authorization_details, the wallet sends
+   credential_identifier from it instead.  Each key proof has typ
+   openid4vci-proof+jwt, its public key in jwk, and the claims aud (the
+   issuer identifier), iat and nonce.
+
+   The issuer MUST make the following checks:
+
+   1.  there are between 1 and batch_size proofs, each signed by its own
+       key
+
+   2.  every key is different, and none is the DPoP key
+
+   3.  aud is correct, iat is within 5 minutes, and all proofs hold the
+       same valid nonce
+
+   4.  the DPoP proof's ath matches the access token
+
+   5.  the rule is true for this person now, using current records
+
+   If any check fails, the issuer MUST refuse the whole batch.  The
+   issuer MUST NOT store or log device keys, random values or
+   credentials.
+
+   { "credentials": [{ "credential": "<base64url IssuerSigned>" }] }
+
+                        Figure 13: Credential Reply
+
+   Credentials MUST be in the same order as the proofs.
+
+   Before it keeps the credentials, the wallet MUST check that each one:
+
+   1.  follows Section 7, states the fact it asked for, and holds the
+       device key it sent in that position
+
+   2.  has a correct signature, made under the issuer's current
+       certificate (Section 10.2)
+
+   3.  has exactly the dates that Section 5.5 gives for this fact's
+       lifetime, worked out for now, 5 minutes ago or 5 minutes ahead
+
+   4.  has a random value that no other credential in the batch has
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 17]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   If any check fails, the wallet MUST refuse the whole batch.
+
+8.6.  Refills
+
+   An issuer MAY give the wallet a refresh token, to collect later
+   batches without signing in again.  It MUST work only with the DPoP
+   key it was issued to.  The issuer MUST evaluate the rule again on
+   every use, and MUST delete the token if the rule is no longer true.
+
+8.7.  Errors
+
+   An error reply is {"error":"..."} with status 400, unless another is
+   shown.  It MUST NOT explain further.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 18]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+    +===================================+============================+
+    | Error                             | When                       |
+    +===================================+============================+
+    | invalid_request                   | The token request is       |
+    |                                   | malformed, or tx_code is   |
+    |                                   | missing or not expected    |
+    +-----------------------------------+----------------------------+
+    | unsupported_grant_type            | Any other grant type       |
+    +-----------------------------------+----------------------------+
+    | invalid_grant                     | The code, transaction code |
+    |                                   | or refresh token is wrong, |
+    |                                   | used or expired, or the    |
+    |                                   | fact is no longer true     |
+    +-----------------------------------+----------------------------+
+    | invalid_dpop_proof                | The DPoP proof is refused. |
+    |                                   | Status 401 at the          |
+    |                                   | credential endpoint        |
+    +-----------------------------------+----------------------------+
+    | invalid_token                     | The access token is        |
+    |                                   | unknown, used, expired or  |
+    |                                   | tied to another key.       |
+    |                                   | Status 401                 |
+    +-----------------------------------+----------------------------+
+    | invalid_credential_request        | The credential request is  |
+    |                                   | malformed                  |
+    +-----------------------------------+----------------------------+
+    | unknown_credential_configuration, | The token is not for that  |
+    | unknown_credential_identifier     | credential                 |
+    +-----------------------------------+----------------------------+
+    | invalid_proof                     | A key proof is refused, or |
+    |                                   | has no nonce               |
+    +-----------------------------------+----------------------------+
+    | invalid_nonce                     | The nonce is wrong, used   |
+    |                                   | or expired.  The wallet    |
+    |                                   | can get another and try    |
+    |                                   | again                      |
+    +-----------------------------------+----------------------------+
+    | credential_request_denied         | The fact is no longer true |
+    +-----------------------------------+----------------------------+
+    | temporarily_unavailable           | Status 503 for an outage,  |
+    |                                   | or 429 for too many        |
+    |                                   | requests                   |
+    +-----------------------------------+----------------------------+
+
+                                 Table 3
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 19]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+9.  Presenting
+
+   Presenting uses [OPENID4VP] with a signed request [RFC9101] and a
+   direct reply.
+
+9.1.  Request
+
+   The verifier gives the wallet a link, or shows it as a QR code.  The
+   line break here is only for display:
+
+   openid4vp://?client_id=x509_san_dns%3Ashop.example
+     &request_uri=<URL-encoded address>
+
+                          Figure 14: Request Link
+
+   The wallet gets the signed request from request_uri.  Its typ is
+   oauth-authz-req+jwt, and its x5c header holds the verifier's
+   certificate, in base64.  It has these members:
+
+   client_id
+      MUST be x509_san_dns: followed by the host in the certificate
+
+   response_type
+      MUST be vp_token
+
+   response_mode
+      MUST be direct_post.jwt to ask for an encrypted answer, or
+      direct_post
+
+   response_uri
+      MUST be an HTTPS address on the same host.  The wallet sends its
+      answer here
+
+   aud
+      MUST be https://self-issued.me/v2
+
+   nonce, state
+      MUST be separate, new random values for each request
+
+   iat, exp
+      The times the request was made and stops working. exp SHOULD be at
+      most 2 minutes later
+
+   dcql_query
+      MUST have 1 to 8 entries in credentials.  Each MUST have a unique
+      id, format set to mso_mdoc, the document type in meta, and exactly
+      one claim, whose path is the namespace and then the element name
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 20]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   client_metadata
+      MUST list -49 for both algorithms in vp_formats_supported.  For an
+      encrypted answer it MUST also have
+      encrypted_response_enc_values_supported with A256GCM, and a P-256
+      key in jwks with a kid and alg set to ECDH-ES
+
+   {
+     "client_id": "x509_san_dns:shop.example",
+     "response_type": "vp_token",
+     "response_mode": "direct_post.jwt",
+     "response_uri": "https://shop.example/bareproof/response",
+     "aud": "https://self-issued.me/v2",
+     "nonce": "...",
+     "state": "...",
+     "iat": 1766300000,
+     "exp": 1766300120,
+     "dcql_query": {
+       "credentials": [{
+         "id": "proof",
+         "format": "mso_mdoc",
+         "meta": { "doctype_value": "eu.europa.ec.av.1" },
+         "claims": [{
+           "path": ["eu.europa.ec.av.1", "age_over_18"],
+           "intent_to_retain": false
+         }]
+       }]
+     },
+     "client_metadata": {
+       "jwks": { "keys": [{
+         "kty": "EC", "crv": "P-256", "x": "...", "y": "...",
+         "use": "enc", "alg": "ECDH-ES", "kid": "1"
+       }] },
+       "encrypted_response_enc_values_supported": ["A256GCM"],
+       "vp_formats_supported": { "mso_mdoc": {
+         "issuerauth_alg_values": [-49],
+         "deviceauth_alg_values": [-49]
+       } }
+     }
+   }
+
+                             Figure 15: Request
+
+   A request for several facts MAY offer alternatives.  It then has one
+   entry in credential_sets, whose options list the groups of entry
+   names that the verifier accepts.
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 21]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+9.2.  Checks by the Wallet
+
+   Before it asks its owner, the wallet MUST check that:
+
+   1.  the request is signed by the key in its certificate, and has not
+       expired
+
+   2.  the certificate is valid now, and follows Section 5.4
+
+   3.  client_id is the same in the link and the request, and names the
+       certificate's host
+
+   4.  response_uri uses HTTPS and has the same host
+
+   5.  aud is https://self-issued.me/v2
+
+   6.  no fact is asked for twice in one group
+
+   7.  there is no transaction_data
+
+   The wallet MUST then show its owner who is asking and which facts
+   will be shared, and MUST wait for them to agree.
+
+9.3.  Answer
+
+   The wallet MUST use a credential that has not been used before, and
+   MUST delete it and its device key *before* it sends the answer.  It
+   MUST NOT present the same credential twice, even if sending fails.
+
+   No signature covers the order of nameSpaces and issuerAuth, or
+   anything beside them, so an issuer could use those to mark a person.
+   The wallet MUST write exactly these two fields, always in the same
+   order, whatever the issuer sent.
+
+   The answer is a form sent to response_uri.  A verifier SHOULD ask for
+   encryption, using a new key for every request.  The form then has one
+   field, response: a compact JWE [RFC7516] with alg ECDH-ES, enc
+   A256GCM, the kid from the request, and the content below.  The
+   verifier MUST accept only those values, MUST reject zip, and MUST
+   check that the sender's key is a valid P-256 point.  It MUST refuse
+   an unencrypted proof if it asked for encryption.  Without encryption,
+   response_mode is direct_post, and the form has the fields vp_token
+   and state.
+
+   {
+     "vp_token": { "proof": ["<base64url DeviceResponse>"] },
+     "state": "..."
+   }
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 22]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+                    Figure 16: Answer, Before Encryption
+
+   If the owner says no, the wallet sends error with the value
+   access_denied, and state.  It MUST NOT use up a credential.
+
+9.4.  Checks by the Verifier
+
+   The verifier MUST make the following checks, and MUST refuse the
+   proof if any fails:
+
+   1.  state belongs to a request that is waiting for an answer.  It is
+       then used up, whether or not the proof is accepted
+
+   2.  the credential follows Section 7
+
+   3.  the document type and element name are the ones requested
+
+   4.  the certificate is byte for byte one that belongs to a trusted
+       issuer, and that issuer is trusted for this fact
+
+   5.  the issuer's signature and the digest are correct, and the
+       document type is the same in both places
+
+   6.  the time now is at or after validFrom and before validUntil, and
+       signed is within the certificate's validity
+
+   7.  the device signature is correct for the request that the verifier
+       saved, not for values sent by the wallet
+
+   If several facts were requested, the answer MUST hold exactly one of
+   the offered groups, and no two proofs may use the same device key.
+   Several facts do not show that they belong to one person.
+
+9.5.  Reply and Return
+
+   The verifier MUST give the same kind of reply to valid and invalid
+   proofs.  The time it takes is not hidden, and can show how far the
+   checks went.  If an answer is malformed, or its state is unknown,
+   used or expired, the reply is {"error":"invalid_request"} with status
+   400, and no request is used up.  For a request on the same device,
+   the reply holds a one-time code for the browser:
+
+   { "redirect_uri": "https://shop.example/done#response_code=..." }
+
+                              Figure 17: Reply
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 23]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   For a request on another device, the reply is {}. The verifier MUST
+   tie each request to the session that started it.  For the same
+   device, it MUST NOT release the result without the code.
+
+10.  Trust
+
+10.1.  Issuer Description
+
+   An issuer gives verifiers and wallets this information.  It is
+   public, but they MUST get it in a way that nobody else can change.
+
+   issuer_id
+      MUST be the issuer identifier
+
+   lifetime_weeks
+      MUST be a whole number from 1 to 12.  It is the lifetime, in
+      weeks, of every fact that is not in fact_lifetimes
+
+   fact_lifetimes
+      May be left out.  It lists the facts with another lifetime.  Each
+      entry MUST have doctype, namespace, element and lifetime_days,
+      which Section 5.5 defines.  A fact MUST NOT be listed twice
+
+   certificates
+      MUST list the issuer's certificates, as base64 DER.  Section 10.2
+      says which
+
+   {
+     "issuer_id": "https://id.example",
+     "lifetime_weeks": 2,
+     "fact_lifetimes": [{
+       "doctype": "example.university.facts.1",
+       "namespace": "example.university.facts.1",
+       "element": "current_student_v1",
+       "lifetime_days": 1
+     }],
+     "certificates": ["<base64 DER>"]
+   }
+
+                       Figure 18: Issuer Description
+
+   An issuer MUST publish a changed lifetime before it uses it, because
+   wallets reject any other dates.
+
+   A verifier MUST choose which facts it accepts from each issuer.
+
+10.2.  Changing an Issuer's Key
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 24]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  The *current* certificate is the one with the latest start date
+      that is not after the start of this week.  No two may start at the
+      same time.
+
+   *  An issuer MUST sign only with the key of its current certificate.
+      A wallet MUST reject new credentials under any other.  This stops
+      an issuer from marking people by choosing between certificates.
+
+   *  A certificate MUST cover the whole life of the credentials signed
+      under it.
+
+   *  An issuer MUST publish a new certificate before it starts, and
+      SHOULD do so at least a week ahead.  It MUST keep an old one
+      listed until its last credential expires.
+
+10.3.  Trust Lists
+
+   A group MAY publish a signed list of issuers and the facts each may
+   state.  The list is a JWS with typ bareproof-trust-list+jwt.
+
+   iss
+      MUST be the address of the list's publisher
+
+   sequence
+      MUST be a whole number from 0, and higher than in every earlier
+      list with different content
+
+   iat, exp
+      The times the list was made and stops working
+
+   issuers
+      MUST have one issuer description for each issuer, with the facts
+      it may state
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 25]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   {
+     "iss": "https://trust.example",
+     "sequence": 42,
+     "iat": 1766300000,
+     "exp": 1766904800,
+     "issuers": [{
+       "issuer_id": "https://id.example",
+       "lifetime_weeks": 2,
+       "certificates": ["<base64 DER>"],
+       "facts": [{
+         "doctype": "eu.europa.ec.av.1",
+         "namespace": "eu.europa.ec.av.1",
+         "element": "age_over_18"
+       }]
+     }]
+   }
+
+                           Figure 19: Trust List
+
+   A reader MUST check the signature with a key it already trusts, iss
+   and exp, and MUST refuse a list with a lower sequence than one it has
+   seen.  It MUST refuse the whole list if any entry is invalid, or if
+   two issuers share a key.  When a list expires and cannot be replaced,
+   the reader MUST trust nobody on it.
+
+11.  Requirements by Role
+
+   These tables summarise the requirements on each role.  The sections
+   they point to apply in full.
+
+11.1.  Issuers
+
+        +=====+========================================+=========+
+        | ID  | An issuer MUST                         | Section |
+        +=====+========================================+=========+
+        | I1  | Offer a credential only to the signed- | Section |
+        |     | in person it is about                  | 8.1     |
+        +-----+----------------------------------------+---------+
+        | I2  | Issue only facts that are true and     | Section |
+        |     | that, as far as its records show, will | 6.3     |
+        |     | stay true until the credential expires |         |
+        +-----+----------------------------------------+---------+
+        | I3  | Publish the rule for each fact, and    | Section |
+        |     | give a changed rule a new version      | 6.3     |
+        +-----+----------------------------------------+---------+
+        | I4  | Put exactly one fact and no other      | Section |
+        |     | information in a credential            | 7       |
+        +-----+----------------------------------------+---------+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 26]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+        | I5  | Give everyone the same lifetime and    | Section |
+        |     | the same rounded dates for a fact      | 5.5     |
+        +-----+----------------------------------------+---------+
+        | I6  | Sign with ML-DSA-65, under its current | Section |
+        |     | certificate only                       | 10.2    |
+        +-----+----------------------------------------+---------+
+        | I7  | Check every key proof, and refuse the  | Section |
+        |     | whole batch if one fails               | 8.5     |
+        +-----+----------------------------------------+---------+
+        | I8  | Never store or log device keys, random | Section |
+        |     | values or credentials                  | 8.5     |
+        +-----+----------------------------------------+---------+
+        | I9  | Evaluate the rule again before every   | Section |
+        |     | batch                                  | 8.6     |
+        +-----+----------------------------------------+---------+
+        | I10 | Publish its issuer description, and    | Section |
+        |     | new certificates before they start     | 10      |
+        +-----+----------------------------------------+---------+
+
+                                 Table 4
+
+11.2.  Wallets
+
+    +====+=============================================+==============+
+    | ID | A wallet MUST                               | Section      |
+    +====+=============================================+==============+
+    | W1 | Make a new device key for every credential, | Section 8.5  |
+    |    | and protect it from being copied            |              |
+    +----+---------------------------------------------+--------------+
+    | W2 | Reject credentials with extra fields,       | Section 7.3, |
+    |    | unexpected dates, repeated random values or | Section 10.2 |
+    |    | a certificate that is not current           |              |
+    +----+---------------------------------------------+--------------+
+    | W3 | Check who is asking before it asks its      | Section 9.2  |
+    |    | owner                                       |              |
+    +----+---------------------------------------------+--------------+
+    | W4 | Show its owner who is asking and what will  | Section 9.2  |
+    |    | be shared, and wait for them to agree       |              |
+    +----+---------------------------------------------+--------------+
+    | W5 | Use each credential once, and delete it     | Section 9.3  |
+    |    | before answering                            |              |
+    +----+---------------------------------------------+--------------+
+    | W6 | Never tell the issuer, or anyone else,      | Section 13   |
+    |    | where a credential was used                 |              |
+    +----+---------------------------------------------+--------------+
+    | W7 | Collect more credentials at a random time,  | Section 13   |
+    |    | not straight after using one                |              |
+    +----+---------------------------------------------+--------------+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 27]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+                                  Table 5
+
+11.3.  Verifiers
+
+       +====+=======================================+==============+
+       | ID | A verifier MUST                       | Section      |
+       +====+=======================================+==============+
+       | V1 | Get each issuer's description in a    | Section 10.1 |
+       |    | way that nobody else can change       |              |
+       +----+---------------------------------------+--------------+
+       | V2 | Choose which facts it trusts each     | Section 10.1 |
+       |    | issuer for                            |              |
+       +----+---------------------------------------+--------------+
+       | V3 | Sign every request, with a new nonce  | Section 9.1  |
+       |    | and state                             |              |
+       +----+---------------------------------------+--------------+
+       | V4 | Make every check in Section 9.4       | Section 9.4  |
+       +----+---------------------------------------+--------------+
+       | V5 | Accept each answer once, only for the | Section 9.4, |
+       |    | request and session it belongs to     | Section 9.5  |
+       +----+---------------------------------------+--------------+
+       | V6 | Accept only the fact it asked for     | Section 9.4  |
+       +----+---------------------------------------+--------------+
+       | V7 | Not keep proofs, device keys or       | Section 13   |
+       |    | signatures after the check            |              |
+       +----+---------------------------------------+--------------+
+
+                                  Table 6
+
+12.  Security Considerations
+
+12.1.  Relayed Requests
+
+   A QR code can be shown to someone else, who may answer it without
+   knowing where it came from.  The same-device flow prevents this,
+   because the result needs a code that only that browser receives.
+   Verifiers SHOULD use the same-device flow for anything important.
+
+12.2.  Borrowed Devices
+
+   A proof shows that a device holds a credential, not who is holding
+   the device.  Wallets SHOULD ask for a fingerprint, face or passcode
+   before they answer.
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 28]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+12.3.  Encryption with P-256
+
+   The wallet standards have no post-quantum option for encrypting
+   answers yet.  If P-256 were broken, answers would still be protected
+   by HTTPS, and nobody could forge a proof.
+
+12.4.  Stolen or Copied Credentials
+
+   A credential is useless without its device key.  Wallets SHOULD keep
+   device keys in hardware where the device supports ML-DSA.
+
+12.5.  No Recall
+
+   An issued credential cannot be recalled.  If a fact stops being true,
+   refills stop, but credentials that are already in the wallet work
+   until they expire.  Section 5.5 sets how long that can be: up to 21
+   days for a lifetime of 14, and up to 2 days for a lifetime of 1.  A
+   verifier can stop trusting an issuer at any time.
+
+   This document does not define a way to ask whether a credential has
+   been withdrawn.  A published list of withdrawn credentials would act
+   sooner.  It would also put a number in every credential, and
+   verifiers would have to keep fetching the list.  A later version may
+   define one for facts where even a day is too long.
+
+12.6.  Wallets that Break the Rules
+
+   An issuer cannot tell whether a wallet follows Section 11.2.  Wallet
+   attestation could address this in a later version.
+
+12.7.  ML-DSA without a Second Algorithm
+
+   Signatures use ML-DSA-65 alone, not combined with an older algorithm
+   such as ECDSA.  A combined signature would still protect against
+   forgery if a flaw were found in ML-DSA.  This profile does not use
+   one yet, because the format for JOSE and COSE [COMPOSITE] is not
+   final.  It would also add a second key and signature to every
+   credential.
+
+   The cost is that a serious flaw in ML-DSA would let an attacker forge
+   proofs until verifiers stopped accepting them.  A later version may
+   require combined signatures.
+
+13.  Privacy Considerations
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 29]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  *Issuer and verifier together.* Both see the device key, the
+      random value and the issuer's signature.  If they share them, they
+      can identify the person.  This profile does not prevent that, and
+      only zero-knowledge proofs would.  The rules against storing these
+      values reduce the risk.
+
+   *  *Reused credentials.* Two proofs from one credential can be
+      linked.  This is why a wallet uses each one once.
+
+   *  *Wallets made by an issuer.* The wallet learns which verifiers
+      ask.  It MUST NOT send that to the issuer, including in logs or
+      analytics.
+
+   *  *Timing.* A wallet that collects credentials straight after using
+      one tells the issuer when it was used.  Wallets MUST choose a
+      random time.  If a lifetime is short, a wallet SHOULD collect on a
+      regular schedule, whether or not it has used any, so that refills
+      do not show how often its owner proves the fact.
+
+   *  *Rare facts.* A person is hidden only among others with the same
+      fact, issuer and dates.  A lifetime shorter than 7 days makes that
+      group smaller, because its dates show the day and not only the
+      week.  Issuers SHOULD NOT offer facts that are true of very few
+      people.
+
+   *  *Stored proofs.* A verifier MUST NOT keep proofs, device keys or
+      signatures after the check.  It needs only the answer.
+
+   *  *Other signals.* Network addresses, cookies and accounts can still
+      identify a person.  They are outside this profile.
+
+14.  Testing an Implementation
+
+   There is no conformance test suite or certification yet.  These files
+   help to check an implementation:
+
+   *  Example credential, proof and transcript (https://github.com/
+      magna-nz/bareproof/tree/main/interop/multipaz/samples), made by
+      Multipaz, with the certificate and the values they were made from
+
+   *  Session transcript examples (https://github.com/magna-
+      nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/
+      openid4vp-handover.json) from OpenID4VP
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 30]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   *  ML-DSA examples for COSE (https://github.com/magna-
+      nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/
+      rfc9964-cose.json) and JOSE (https://github.com/magna-
+      nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/
+      rfc9964-jose.json) from RFC 9964
+
+   The keys in these files are public.  Never trust them in a live
+   system.
+
+15.  IANA Considerations
+
+   This document has no IANA actions.
+
+16.  References
+
+16.1.  Normative References
+
+   [FIPS204]  National Institute of Standards and Technology, "Module-
+              Lattice-Based Digital Signature Standard", FIPS 204,
+              DOI 10.6028/NIST.FIPS.204, August 2024,
+              <https://csrc.nist.gov/pubs/fips/204/final>.
+
+   [ISO18013-5]
+              ISO/IEC, "Personal identification - ISO-compliant driving
+              licence - Part 5: Mobile driving licence (mDL)
+              application", ISO/IEC 18013-5:2021, September 2021,
+              <https://www.iso.org/standard/69084.html>.
+
+   [OPENID4VCI]
+              Lodderstedt, T., Yasuda, K., Looker, T., and P. Bastian,
+              "OpenID for Verifiable Credential Issuance 1.0", 16
+              September 2025, <https://openid.net/specs/openid-4-
+              verifiable-credential-issuance-1_0.html>.
+
+   [OPENID4VP]
+              Terbu, O., Lodderstedt, T., Yasuda, K., Fett, D., and J.
+              Heenan, "OpenID for Verifiable Presentations 1.0", 9 July
+              2025, <https://openid.net/specs/openid-4-verifiable-
+              presentations-1_0.html>.
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/info/rfc2119>.
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 31]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   [RFC5280]  Cooper, D., Santesson, S., Farrell, S., Boeyen, S.,
+              Housley, R., and W. Polk, "Internet X.509 Public Key
+              Infrastructure Certificate and Certificate Revocation List
+              (CRL) Profile", RFC 5280, DOI 10.17487/RFC5280, May 2008,
+              <https://www.rfc-editor.org/info/rfc5280>.
+
+   [RFC7515]  Jones, M., Bradley, J., and N. Sakimura, "JSON Web
+              Signature (JWS)", RFC 7515, DOI 10.17487/RFC7515, May
+              2015, <https://www.rfc-editor.org/info/rfc7515>.
+
+   [RFC7516]  Jones, M. and J. Hildebrand, "JSON Web Encryption (JWE)",
+              RFC 7516, DOI 10.17487/RFC7516, May 2015,
+              <https://www.rfc-editor.org/info/rfc7516>.
+
+   [RFC7518]  Jones, M., "JSON Web Algorithms (JWA)", RFC 7518,
+              DOI 10.17487/RFC7518, May 2015,
+              <https://www.rfc-editor.org/info/rfc7518>.
+
+   [RFC7638]  Jones, M. and N. Sakimura, "JSON Web Key (JWK)
+              Thumbprint", RFC 7638, DOI 10.17487/RFC7638, September
+              2015, <https://www.rfc-editor.org/info/rfc7638>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/info/rfc8174>.
+
+   [RFC8414]  Jones, M., Sakimura, N., and J. Bradley, "OAuth 2.0
+              Authorization Server Metadata", RFC 8414,
+              DOI 10.17487/RFC8414, June 2018,
+              <https://www.rfc-editor.org/info/rfc8414>.
+
+   [RFC8949]  Bormann, C. and P. Hoffman, "Concise Binary Object
+              Representation (CBOR)", STD 94, RFC 8949,
+              DOI 10.17487/RFC8949, December 2020,
+              <https://www.rfc-editor.org/info/rfc8949>.
+
+   [RFC9052]  Schaad, J., "CBOR Object Signing and Encryption (COSE):
+              Structures and Process", STD 96, RFC 9052,
+              DOI 10.17487/RFC9052, August 2022,
+              <https://www.rfc-editor.org/info/rfc9052>.
+
+   [RFC9101]  Sakimura, N., Bradley, J., and M. Jones, "The OAuth 2.0
+              Authorization Framework: JWT-Secured Authorization Request
+              (JAR)", RFC 9101, DOI 10.17487/RFC9101, August 2021,
+              <https://www.rfc-editor.org/info/rfc9101>.
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 32]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   [RFC9449]  Fett, D., Campbell, B., Bradley, J., Lodderstedt, T.,
+              Jones, M., and D. Waite, "OAuth 2.0 Demonstrating Proof of
+              Possession (DPoP)", RFC 9449, DOI 10.17487/RFC9449,
+              September 2023, <https://www.rfc-editor.org/info/rfc9449>.
+
+   [RFC9881]  Massimo, J., Kampanakis, P., Turner, S., and B. E.
+              Westerbaan, "Internet X.509 Public Key Infrastructure --
+              Algorithm Identifiers for the Module-Lattice-Based Digital
+              Signature Algorithm (ML-DSA)", RFC 9881,
+              DOI 10.17487/RFC9881, October 2025,
+              <https://www.rfc-editor.org/info/rfc9881>.
+
+   [RFC9964]  Prorock, M. and O. Steele, "ML-DSA for JSON Object Signing
+              and Encryption (JOSE) and CBOR Object Signing and
+              Encryption (COSE)", RFC 9964, DOI 10.17487/RFC9964, May
+              2026, <https://www.rfc-editor.org/info/rfc9964>.
+
+16.2.  Informative References
+
+   [COMPOSITE]
+              IETF JOSE Working Group, "PQ/T Hybrid Composite Signatures
+              for JOSE and COSE", Work in Progress, Internet-Draft,
+              draft-ietf-jose-pq-composite-sigs-07, 23 November 2026,
+              <https://datatracker.ietf.org/doc/draft-ietf-jose-pq-
+              composite-sigs/>.
+
+   [EU-AV]    European Commission, "Age Verification Solution Technical
+              Specification", 2026, <https://github.com/eu-digital-
+              identity-wallet/av-doc-technical-specification>.
+
+   [HAIP]     Yasuda, K., Lodderstedt, T., Bormann, C., and J. Heenan,
+              "OpenID4VC High Assurance Interoperability Profile 1.0",
+              24 December 2025, <https://openid.net/specs/openid4vc-
+              high-assurance-interoperability-profile-1_0.html>.
+
+   [RFC7942]  Sheffer, Y. and A. Farrel, "Improving Awareness of Running
+              Code: The Implementation Status Section", BCP 205,
+              RFC 7942, DOI 10.17487/RFC7942, July 2016,
+              <https://www.rfc-editor.org/info/rfc7942>.
+
+   [RFC8792]  Watsen, K., Auerswald, E., Farrel, A., and Q. Wu,
+              "Handling Long Lines in Content of Internet-Drafts and
+              RFCs", RFC 8792, DOI 10.17487/RFC8792, June 2020,
+              <https://www.rfc-editor.org/info/rfc8792>.
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 33]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+Appendix A.  Rule Format
+
+   A rule is a JSON object.  Each kind has exactly the fields shown.
+
+   +===============+===================+==============================+
+   | Rule          | Fields after rule | True when                    |
+   +===============+===================+==============================+
+   | age_at_least, | attribute, years  | The date of birth gives that |
+   | age_under     |                   | age                          |
+   +---------------+-------------------+------------------------------+
+   | is_true       | attribute         | The value is true            |
+   +---------------+-------------------+------------------------------+
+   | equal         | attribute, value  | The text is exactly the same |
+   +---------------+-------------------+------------------------------+
+   | one_of        | attribute, values | The text is exactly one of   |
+   |               |                   | the values                   |
+   +---------------+-------------------+------------------------------+
+   | at_least      | attribute,        | The whole number is that or  |
+   |               | minimum           | more                         |
+   +---------------+-------------------+------------------------------+
+   | at_most       | attribute,        | The whole number is that or  |
+   |               | maximum           | less                         |
+   +---------------+-------------------+------------------------------+
+   | on_or_after,  | attribute, date   | The stored date is on that   |
+   | on_or_before  |                   | side of the date             |
+   +---------------+-------------------+------------------------------+
+   | still_valid   | attribute         | The stored end date is after |
+   |               |                   | the credential expires       |
+   +---------------+-------------------+------------------------------+
+   | all, any      | rules             | All, or at least one, of the |
+   |               |                   | rules are true               |
+   +---------------+-------------------+------------------------------+
+   | not           | of                | The rule is false            |
+   +---------------+-------------------+------------------------------+
+
+                                 Table 7
+
+   {
+     "rule": "all",
+     "rules": [
+       {
+         "rule": "on_or_before",
+         "attribute": "joined",
+         "date": "2024-12-31"
+       },
+       { "rule": "is_true", "attribute": "is_active" }
+     ]
+   }
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 34]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+                              Figure 20: Rule
+
+   The canonical form has the fields in the order shown, no spaces,
+   values sorted by UTF-16 code unit, and text escaped as JSON.stringify
+   does in JavaScript.  Readers MUST refuse unknown, missing or repeated
+   fields.  A rule has at most 8 levels and 64 parts.  Text is 1 to 256
+   characters.  Whole numbers are at most 2^53 - 1 either side of zero.
+
+   Each part of a rule is true, false or not known:
+
+   *  all is false if any part is false.  Otherwise it is not known if
+      any part is not known.
+
+   *  any is true if any part is true.  Otherwise it is not known if any
+      part is not known.
+
+   *  not leaves "not known" as it is.
+
+   *  A rule about a value that is missing or has the wrong type is not
+      known.  The same goes for text with no visible character, for a
+      date of birth that is in the future or more than 125 years ago,
+      and for the dates that software often stores when none was given:
+      0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31 and
+      1900-01-01.
+
+   *  age_under MUST stop being true as soon as the date begins anywhere
+      on Earth.  For a person born on 29 February, that is 28 February
+      in other years.
+
+Appendix B.  Implementation Status
+
+   This section is to be removed before publishing as an RFC.
+
+   This section follows [RFC7942].
+
+   There is one implementation: the Bareproof .NET libraries
+   (https://github.com/magna-nz/bareproof) for issuers and verifiers, by
+   the author of this document.  They are open source under the MIT
+   licence, and are ready for low-risk pilots.  They have been tested
+   with the published Multipaz wallet library, version 0.103.0, on
+   desktop Java.  They have not been tested on phones.  They use one
+   lifetime of 1 to 12 weeks for every fact from an issuer, as in
+   version 00, and not yet the separate lifetimes in Section 5.5.
+
+   No outside expert has reviewed this document or the implementation.
+   Comments are welcome as GitHub issues (https://github.com/magna-
+   nz/bareproof/issues).
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 35]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+Appendix C.  Changes since Version 00
+
+   This section is to be removed before publishing as an RFC.
+
+   *  Each fact can have its own lifetime, from 1 day to 12 weeks.
+      Lifetimes in whole weeks work as before.  An implementation of
+      version 00 refuses credentials with shorter ones.
+
+   *  The text says what happens when a fact stops being true without
+      warning.
+
+   *  A wallet writes the unsigned parts of a credential in one fixed
+      order.
+
+   *  More dates that software stores by default count as "not known" in
+      a rule.
+
+Author's Address
+
+   Daniel Anderson
+   The Bareproof Project
+   Australia
+   Email: magna.1989@protonmail.com
+   URI:   https://github.com/magna-nz/bareproof
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 27 June 2027                 [Page 36]

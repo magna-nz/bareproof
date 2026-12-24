@@ -1,0 +1,998 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rfc xmlns:xi="http://www.w3.org/2001/XInclude" version="3" submissionType="IETF" category="info" ipr="trust200902" docName="draft-bareproof-protocol-01" tocInclude="true" sortRefs="true" symRefs="true" xml:lang="en">
+<front>
+<title abbrev="Bareproof Protocol">The Bareproof Protocol: Proving One Fact About a Person with Single-Use Credentials</title>
+<seriesInfo name="Internet-Draft" value="draft-bareproof-protocol-01"/>
+<author fullname="Daniel Anderson" initials="D." surname="Anderson">
+<organization>The Bareproof Project</organization>
+<address>
+<postal>
+<country>Australia</country>
+</postal>
+<email>magna.1989@protonmail.com</email>
+<uri>https://github.com/magna-nz/bareproof</uri>
+</address>
+</author>
+<date year="2026" month="December" day="24"/>
+<area>Security</area>
+<keyword>age verification</keyword>
+<keyword>digital credentials</keyword>
+<keyword>mdoc</keyword>
+<keyword>ML-DSA</keyword>
+<abstract>
+<t>This document defines how an issuer, a wallet and a verifier exchange a single yes/no fact about a person, such as "over 18", without sharing anything else about them. It is a profile of OpenID for Verifiable Credential Issuance, OpenID for Verifiable Presentations and the ISO/IEC 18013-5 mdoc credential format. It selects options from those standards, signs with ML-DSA-65, and adds rules that keep a person's visits unlinkable by verifiers.</t>
+</abstract>
+</front>
+<middle>
+<section anchor="spec-introduction"><name>Introduction</name>
+<t>An organisation that already knows a person, such as a bank, can confirm facts about them. This document lets it do so without learning where the fact is used, and lets a website or app rely on the fact without learning who the person is.</t>
+<t>This document is a profile of <xref target="OPENID4VCI"/>, <xref target="OPENID4VP"/> and <xref target="ISO18013-5"/>. It selects options from those standards and adds rules that keep a person's visits unlinkable. Each credential states one fact, has its own key and is used once. It can be implemented in any programming language. <xref target="HAIP"/> is another profile of the same OpenID standards.</t>
+<t>It is not a zero-knowledge proof system. An issuer and a verifier that work together can identify a person, as <xref target="privacy"/> explains.</t>
+<t>Three roles take part:</t>
+<ul>
+<li>An issuer knows the person, decides whether a fact is true, and signs it. Its requirements are in <xref target="issuer-requirements"/>.</li>
+<li>A wallet holds credentials for the person, asks before sharing, and signs each answer. Its requirements are in <xref target="wallet-requirements"/>.</li>
+<li>A verifier asks for a fact and checks the answer. Its requirements are in <xref target="verifier-requirements"/>.</li>
+</ul>
+<section anchor="out-of-scope"><name>Out of Scope</name>
+<t>This document does not cover how an issuer checks a person's identity, who may act as an issuer, presentation in person, revocation, wallet attestation, or other credential formats.</t>
+</section>
+</section>
+<section anchor="conformance"><name>Conformance</name>
+<t>The key words "<bcp14>MUST</bcp14>", "<bcp14>MUST NOT</bcp14>", "<bcp14>REQUIRED</bcp14>", "<bcp14>SHALL</bcp14>", "<bcp14>SHALL NOT</bcp14>", "<bcp14>SHOULD</bcp14>", "<bcp14>SHOULD NOT</bcp14>", "<bcp14>RECOMMENDED</bcp14>", "<bcp14>NOT RECOMMENDED</bcp14>", "<bcp14>MAY</bcp14>", and "<bcp14>OPTIONAL</bcp14>" in this document are to be interpreted as described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/> when, and only when, they appear in all capitals, as shown here.</t>
+<t><xref target="spec-introduction"/>, <xref target="overview"/> and <xref target="test-vectors"/>, and all examples, notes and diagrams, are non-normative.</t>
+<t>This document defines three conformance classes: <strong>issuer</strong>, <strong>wallet</strong> and <strong>verifier</strong>. An implementation conforms to a class if it meets every requirement placed on that role. One product MAY conform to several.</t>
+<t>Where this document is silent, the standard it profiles applies. Where they differ, this document applies.</t>
+<t>Steps may be carried out in any way that gives the same result.</t>
+</section>
+<section anchor="terminology"><name>Terminology</name>
+<dl>
+<dt anchor="term-fact">fact</dt>
+<dd>A yes/no statement about a person, identified by a document type and an element name.</dd>
+<dt anchor="term-rule">rule</dt>
+<dd>The condition an issuer evaluates to decide a fact.</dd>
+<dt anchor="term-credential">credential</dt>
+<dd>An mdoc, signed by an issuer, that states one fact and holds one device key.</dd>
+<dt anchor="term-device-key">device key</dt>
+<dd>An ML-DSA-65 key pair that the wallet makes for one credential.</dd>
+<dt anchor="term-proof">proof</dt>
+<dd>A credential together with a signature made by its device key over one request.</dd>
+<dt anchor="term-issuer">issuer</dt>
+<dd>The party that decides facts about people it knows, and signs credentials.</dd>
+<dt anchor="term-wallet">wallet</dt>
+<dd>The software that holds a person's credentials and device keys, and acts for them.</dd>
+<dt anchor="term-owner">owner</dt>
+<dd>The person a wallet acts for.</dd>
+<dt anchor="term-verifier">verifier</dt>
+<dd>The party that asks for a fact and checks the proof.</dd>
+<dt anchor="term-issuer-identifier">issuer identifier</dt>
+<dd>An HTTPS address with no path, query or final slash, which names an issuer.</dd>
+<dt anchor="term-issuer-description">issuer description</dt>
+<dd>The public information that a wallet or verifier needs to trust an issuer, defined in <xref target="issuer-description"/>.</dd>
+<dt anchor="term-current-certificate">current certificate</dt>
+<dd>The certificate that an issuer signs with now, defined in <xref target="changing-an-issuer-s-key"/>.</dd>
+</dl>
+</section>
+<section anchor="overview"><name>Overview</name>
+<t>A person collects a batch of credentials for one fact. Later, each proof uses up one of them. The issuer takes no part in presentation.</t>
+<figure anchor="fig-issuing"><name>Issuing</name><artwork type="ascii-art"><![CDATA[
+Wallet                                               Issuer
+  |                                                     |
+  |<-- 1. offer link with a one-time code --------------|
+  |                                                     |
+  |--- 2. code, DPoP proof ---------------------------->|
+  |<-- 3. access token, tied to the DPoP key -----------|
+  |                                                     |
+  |--- 4. ask for a nonce ----------------------------->|
+  |<-- 5. nonce ----------------------------------------|
+  |                                                     |
+  |    6. make a new key pair for each credential       |
+  |                                                     |
+  |--- 7. token, one signed key proof per key --------->|
+  |                                                     |
+  |          8. check the rule, sign each credential    |
+  |                                                     |
+  |<-- 9. batch of credentials -------------------------|
+]]></artwork></figure>
+<figure anchor="fig-presenting"><name>Presenting</name><artwork type="ascii-art"><![CDATA[
+Wallet                                             Verifier
+  |                                                     |
+  |<-- 1. link or QR code ------------------------------|
+  |                                                     |
+  |--- 2. get the request ----------------------------->|
+  |<-- 3. signed request with a random nonce -----------|
+  |                                                     |
+  |    4. check the request, ask the owner              |
+  |    5. sign with one device key, then delete it      |
+  |                                                     |
+  |--- 6. encrypted answer: credential, signature ----->|
+  |                                                     |
+  |                          7. check both signatures   |
+  |                                                     |
+  |<-- 8. reply ----------------------------------------|
+]]></artwork></figure>
+</section>
+<section anchor="common"><name>Common Requirements</name>
+<section anchor="algorithms"><name>Algorithms</name>
+<table>
+<thead>
+<tr><th>Use</th><th>Algorithm</th></tr>
+</thead>
+<tbody>
+<tr><td>Every signature</td><td>ML-DSA-65 <xref target="FIPS204"/> with an empty context. JOSE name <tt>ML-DSA-65</tt>, COSE identifier <tt>-49</tt>, X.509 identifier <tt>2.16.840.1.101.3.4.3.18</tt> with no parameters</td></tr>
+<tr><td>Hashing</td><td>SHA-256</td></tr>
+<tr><td>Encrypted answers</td><td>ECDH-ES on P-256 with A256GCM <xref target="RFC7518"/></td></tr>
+</tbody>
+</table>
+<t>Implementations MUST NOT accept any other signature algorithm. <xref target="encryption-with-p-256"/> explains why P-256 is allowed for encryption.</t>
+</section>
+<section anchor="encoding"><name>Encoding</name>
+<ul>
+<li>Every address MUST use HTTPS. Clients MUST NOT follow redirects.</li>
+<li>Binary values are base64url with no padding, unless this document says base64. Readers MUST reject padding and other characters in base64url.</li>
+<li>JSON MUST be UTF-8. Readers MUST reject repeated names, trailing content and nesting deeper than 16. Readers MUST ignore JSON fields they do not know.</li>
+<li>Random values MUST have at least 16 bytes from a secure generator, and 32 bytes where stated.</li>
+</ul>
+</section>
+<section anchor="signed-json"><name>Signed JSON</name>
+<t>Signed messages are compact JWS values <xref target="RFC7515"/>. Readers MUST check that <tt>alg</tt> is <tt>ML-DSA-65</tt> and that <tt>typ</tt> is exactly the value given for that message, and MUST reject a <tt>crit</tt> header.</t>
+<t>A public key is written as a JWK <xref target="RFC9964"/>. Readers MUST reject one that has a <tt>priv</tt> field.</t>
+<figure><name>JWK</name><sourcecode type="json"><![CDATA[
+{ "kty": "AKP", "alg": "ML-DSA-65", "pub": "..." }
+]]></sourcecode></figure>
+<t>Its thumbprint <xref target="RFC7638"/> is the SHA-256 hash of <tt>{"alg":"ML-DSA-65","kty":"AKP","pub":"..."}</tt>, with no spaces and in that order.</t>
+</section>
+<section anchor="certificates"><name>Certificates</name>
+<t>Each issuer key and verifier key has one self-signed X.509 version 3 certificate <xref target="RFC5280"/> <xref target="RFC9881"/>, sent on its own.</t>
+<ul>
+<li>The key and signature algorithm MUST be ML-DSA-65, and the certificate MUST be signed by its own key.</li>
+<li>Key Usage MUST be <tt>digitalSignature</tt> only. Basic Constraints MUST be present and state that it is not a CA.</li>
+<li>A verifier's certificate MUST have exactly one Subject Alternative Name, a <tt>dNSName</tt> holding its host.</li>
+<li>Certificate chains MUST NOT be used.</li>
+</ul>
+<t>Trust in an issuer comes from comparing the <strong>exact bytes</strong> of its certificate with a trusted issuer description (<xref target="trust"/>). Names in a certificate MUST NOT be relied on.</t>
+</section>
+<section anchor="weekly-dates"><name>Lifetimes and Dates</name>
+<t>Each fact has a lifetime, <tt>lifetimeDays</tt>. It MUST be a whole number from 1 to 6, or a multiple of 7 from 7 to 84. An issuer MUST publish the lifetime of each fact (<xref target="issuer-description"/>), and MUST use the same one for everyone.</t>
+<t>Dates are rounded, so that they do not identify a person. With a lifetime of 7 days or more, everyone who collects the fact in the same week receives the same dates. With a shorter one, everyone who collects it on the same day does. Weeks start on Monday, and days and weeks start at 00:00:00 UTC. With times in Unix seconds:</t>
+<figure><name>Dates</name><sourcecode><![CDATA[
+dayStart(t)  = floor(t / 86400) * 86400
+weekStart(t) = floor((t - 345600) / 604800) * 604800 + 345600
+
+If lifetimeDays is 7 or more:
+    start = weekStart(now)
+    extra = 604800
+Otherwise:
+    start = dayStart(now)
+    extra = 86400
+
+signed     = start
+validFrom  = start
+validUntil = start + lifetimeDays * 86400 + extra
+]]></sourcecode></figure>
+<t>A credential therefore lasts for its lifetime and up to one more week, or one more day if the lifetime is shorter than 7 days. For example:</t>
+<ul>
+<li>With a lifetime of 14, a credential issued at any time in the week of 21 December 2026 is valid from <tt>2026-12-21T00:00:00Z</tt> until <tt>2027-01-11T00:00:00Z</tt>.</li>
+<li>With a lifetime of 1, a credential issued at any time on 24 December 2026 is valid from <tt>2026-12-24T00:00:00Z</tt> until <tt>2026-12-26T00:00:00Z</tt>.</li>
+</ul>
+<t>An issuer SHOULD choose a short lifetime for a fact that can stop being true without warning, such as being a student. A fact that cannot stop being true, such as being over 18, can have a long one.</t>
+</section>
+</section>
+<section anchor="facts"><name>Facts</name>
+<section anchor="names"><name>Names</name>
+<table>
+<thead>
+<tr><th>Part</th><th>Requirement</th></tr>
+</thead>
+<tbody>
+<tr><td>Document type</td><td>3 to 100 characters: at least two parts separated by dots, each of <tt>a-z</tt>, <tt>0-9</tt> and inner hyphens, starting with a letter. An example is <tt>example.bank.facts.1</tt>. It SHOULD start with a domain name that its owner controls, reversed</td></tr>
+<tr><td>Namespace</td><td>MUST be the same as the document type</td></tr>
+<tr><td>Element name</td><td><tt>&lt;id&gt;_v&lt;version&gt;</tt>, such as <tt>loyal_customer_v1</tt>. The id is 1 to 40 characters of <tt>a-z</tt>, <tt>0-9</tt> and <tt>_</tt>, starting with a letter. The version is 1 to 9999</td></tr>
+<tr><td>Value</td><td>MUST be <tt>true</tt>. An issuer MUST NOT issue a credential for a fact that is false or not known</td></tr>
+</tbody>
+</table>
+</section>
+<section anchor="age-facts"><name>Age Facts</name>
+<t>Age facts use the names from the EU age verification profile <xref target="EU-AV"/>: document type and namespace <tt>eu.europa.ec.av.1</tt>, and element names <tt>age_over_NN</tt> with two digits, such as <tt>age_over_18</tt>. These have no version. Other facts MUST NOT use a document type under <tt>eu.europa.ec.av</tt>.</t>
+</section>
+<section anchor="meaning"><name>Meaning</name>
+<ul>
+<li>An issuer MUST publish the rule behind each fact, in the form given in <xref target="rule-format"/>.</li>
+<li>If a rule changes, its fact MUST get a new version.</li>
+<li>A rule MUST be true from the moment of issue until the credential expires, as far as the issuer's records show, and not only when it is issued. If the issuer knows when a fact ends, the rule SHOULD check that date, for example with <tt>still_valid</tt>. The date itself stays with the issuer.</li>
+<li>Some facts can stop being true without warning. A proof shows what the issuer's records said when the credential was issued. Before it accepts a fact, a verifier SHOULD check that its lifetime is short enough for the purpose (<xref target="no-recall"/>).</li>
+<li>Missing or badly typed data MUST count as "not known". The negation of "not known" is also "not known".</li>
+<li>An age MUST count as reached only when that date has begun everywhere on Earth. A person born on 29 February reaches an age on 1 March in other years.</li>
+</ul>
+</section>
+<section anchor="facts-shared-by-several-issuers"><name>Facts Shared by Several Issuers</name>
+<t>Issuers that want verifiers to treat their facts as the same MUST use the same document type, element name and rule. One party SHOULD own the document type and publish the rule. A verifier can confirm that two rules match by comparing the SHA-256 hash of their canonical form.</t>
+</section>
+<section anchor="how-a-fact-was-checked"><name>How a Fact Was Checked</name>
+<t>A signature shows who stated a fact, not how carefully it was checked. An issuer SHOULD publish how it established each fact, such as from a passport or from the person's own statement, so that verifiers can decide whether to trust it.</t>
+</section>
+</section>
+<section anchor="credential-format"><name>Credential Format</name>
+<t>Credentials are mdocs <xref target="ISO18013-5"/>, restricted as follows. They are encoded in CBOR <xref target="RFC8949"/> and signed with COSE <xref target="RFC9052"/>. The notation is similar to CDDL. <tt>24(x)</tt> is CBOR tag 24 around a byte string that holds encoded <tt>x</tt>.</t>
+<section anchor="issued-credential"><name>Issued Credential</name>
+<figure><name>IssuerSigned</name><sourcecode><![CDATA[
+IssuerSigned = {
+  "nameSpaces": { namespace: [ 24(IssuerSignedItem) ] },
+  "issuerAuth": COSE_Sign1
+}
+IssuerSignedItem = {
+  "digestID": 0,
+  "random": 32 random bytes,
+  "elementIdentifier": element name,
+  "elementValue": true
+}
+COSE_Sign1 = [ protected, unprotected, payload, signature ]
+
+issuerAuth:  protected   { 1: -49 }
+             unprotected { 33: issuer certificate, DER }
+             payload     24(MSO)
+MSO = {
+  "version": "1.0",
+  "digestAlgorithm": "SHA-256",
+  "docType": document type,
+  "valueDigests": {
+    namespace: { 0: SHA-256 of 24(IssuerSignedItem) }
+  },
+  "deviceKeyInfo": { "deviceKey": { 1: 7, 3: -49, -1: public key } },
+  "validityInfo": {
+    "signed": 0(date), "validFrom": 0(date), "validUntil": 0(date)
+  }
+}
+]]></sourcecode></figure>
+<t>Dates are CBOR tag 0 text with no fractions of a second. The signature covers <tt>["Signature1", protected, h'', payload]</tt>. <tt>random</tt> MUST be new for every credential.</t>
+</section>
+<section anchor="presented-credential"><name>Presented Credential</name>
+<figure><name>DeviceResponse</name><sourcecode><![CDATA[
+DeviceResponse = {
+  "version": "1.0", "status": 0, "documents": [ Document ]
+}
+Document = {
+  "docType": document type,
+  "issuerSigned": IssuerSigned,
+  "deviceSigned": {
+    "nameSpaces": 24({}),
+    "deviceAuth": { "deviceSignature": COSE_Sign1 }
+  }
+}
+deviceSignature:  protected { 1: -49 }, unprotected {}, payload null
+
+DeviceAuthentication =
+  [ "DeviceAuthentication", SessionTranscript, document type,
+    24({}) ]
+SessionTranscript =
+  [ null, null, [ "OpenID4VPHandover", SHA-256(info) ] ]
+info = [ client_id, nonce, encryption key thumbprint or null,
+         response_uri ]
+]]></sourcecode></figure>
+<t>The device signature covers <tt>24(DeviceAuthentication)</tt> as a detached payload. The thumbprint is the 32-byte JWK thumbprint of the key that encrypts the answer, or null if the answer is not encrypted.</t>
+</section>
+<section anchor="reading-a-credential"><name>Reading a Credential</name>
+<t>Writers MUST use definite lengths and the shortest form of each integer. Writers MUST write map keys in the order shown above. Readers MUST accept them in any order in the parts that the issuer does not sign. Signatures and digests MUST be checked over the bytes received, not over a new encoding of them.</t>
+<t>Wallets and verifiers MUST reject a credential that:</t>
+<ul>
+<li>is larger than 64 KiB, or has nesting deeper than 16, repeated keys, invalid UTF-8 or bytes left over</li>
+<li>has any field, COSE header or key parameter that is not shown above, because it could carry a tracking value</li>
+<li>has more than one namespace, item or digest</li>
+<li>has a fixed value other than the one shown, or a value other than <tt>true</tt></li>
+<li>has a <tt>signed</tt> date different from <tt>validFrom</tt>, or dates that no lifetime in <xref target="weekly-dates"/> gives. The dates are either both the start of a week and 2 to 13 weeks apart, or both the start of a day and 2 to 7 days apart</li>
+<li>has an <tt>IssuerSignedItem</tt> or MSO that is not exactly the bytes a writer following this document would produce, for example because its map keys are in another order. A credential's form must say nothing about its owner</li>
+</ul>
+</section>
+</section>
+<section anchor="issuing"><name>Issuing</name>
+<t>Issuing uses <xref target="OPENID4VCI"/> with the pre-authorized code flow.</t>
+<section anchor="offer"><name>Offer</name>
+<t>The issuer MUST create an offer only for a person who is signed in to it. The offer is a link:</t>
+<figure><name>Offer Link</name><sourcecode><![CDATA[
+openid-credential-offer://?credential_offer=<URL-encoded JSON>
+]]></sourcecode></figure>
+<figure><name>Offer</name><sourcecode type="json"><![CDATA[
+{
+  "credential_issuer": "https://id.example",
+  "credential_configuration_ids": ["age_over_18"],
+  "grants": {
+    "urn:ietf:params:oauth:grant-type:pre-authorized_code": {
+      "pre-authorized_code": "...",
+      "tx_code": { "length": 8, "input_mode": "numeric" }
+    }
+  }
+}
+]]></sourcecode></figure>
+<ul>
+<li>The code MUST work once, and MUST expire within 5 minutes.</li>
+<li>The issuer SHOULD require a transaction code, shown to the person separately from the link. It MUST stop working after 3 wrong attempts.</li>
+</ul>
+</section>
+<section anchor="metadata"><name>Metadata</name>
+<t>The issuer publishes two documents. The first is at <tt>/.well-known/openid-credential-issuer</tt>, under the issuer identifier.</t>
+<dl newline="true">
+<dt><tt>credential_issuer</tt></dt>
+<dd>MUST be the issuer identifier</dd>
+<dt><tt>credential_endpoint</tt>, <tt>nonce_endpoint</tt></dt>
+<dd>MUST be addresses under the issuer identifier</dd>
+<dt><tt>batch_credential_issuance</tt></dt>
+<dd>Its <tt>batch_size</tt> is the most credentials that one request can ask for. If it is missing, the limit is 1</dd>
+<dt><tt>credential_configurations_supported</tt></dt>
+<dd>MUST have one entry for each fact. The entry's name is used in offers and requests</dd>
+</dl>
+<t>Each entry in <tt>credential_configurations_supported</tt> has these members:</t>
+<dl newline="true">
+<dt><tt>format</tt></dt>
+<dd>MUST be <tt>mso_mdoc</tt></dd>
+<dt><tt>doctype</tt></dt>
+<dd>MUST be the fact's document type</dd>
+<dt><tt>cryptographic_binding_methods_supported</tt></dt>
+<dd>MUST be <tt>["cose_key"]</tt></dd>
+<dt><tt>credential_signing_alg_values_supported</tt></dt>
+<dd>MUST be <tt>[-49]</tt></dd>
+<dt><tt>proof_types_supported</tt></dt>
+<dd>MUST have <tt>jwt</tt>, with <tt>proof_signing_alg_values_supported</tt> set to <tt>["ML-DSA-65"]</tt></dd>
+<dt><tt>bareproof_rule</tt></dt>
+<dd>MUST be the canonical form of the rule (<xref target="rule-format"/>), as one text value</dd>
+<dt><tt>credential_metadata</tt></dt>
+<dd><tt>claims</tt> MUST have exactly one entry, whose <tt>path</tt> is the namespace and then the element name. <tt>display</tt> SHOULD have a name for people to read</dd>
+</dl>
+<t>In the next example, one long line is folded as described in <xref target="RFC8792"/>.</t>
+<figure><name>Issuer Metadata</name><sourcecode><![CDATA[
+NOTE: '\' line wrapping per RFC 8792
+
+{
+  "credential_issuer": "https://id.example",
+  "credential_endpoint": "https://id.example/credential",
+  "nonce_endpoint": "https://id.example/nonce",
+  "batch_credential_issuance": { "batch_size": 20 },
+  "credential_configurations_supported": {
+    "age_over_18": {
+      "format": "mso_mdoc",
+      "doctype": "eu.europa.ec.av.1",
+      "cryptographic_binding_methods_supported": ["cose_key"],
+      "credential_signing_alg_values_supported": [-49],
+      "proof_types_supported": {
+        "jwt": {
+          "proof_signing_alg_values_supported": ["ML-DSA-65"]
+        }
+      },
+      "bareproof_rule": "{\"rule\":\"age_at_least\",\
+        \"attribute\":\"birth_date\",\"years\":18}",
+      "credential_metadata": {
+        "display": [{ "name": "Over 18" }],
+        "claims": [{ "path": ["eu.europa.ec.av.1", "age_over_18"] }]
+      }
+    }
+  }
+}
+]]></sourcecode></figure>
+<t>The second is at <tt>/.well-known/oauth-authorization-server</tt> <xref target="RFC8414"/>:</t>
+<dl newline="true">
+<dt><tt>issuer</tt></dt>
+<dd>MUST be the issuer identifier</dd>
+<dt><tt>token_endpoint</tt></dt>
+<dd>MUST be an address under the issuer identifier</dd>
+<dt><tt>grant_types_supported</tt></dt>
+<dd>MUST include the pre-authorized code grant, and <tt>refresh_token</tt> if the issuer gives refills</dd>
+<dt><tt>token_endpoint_auth_methods_supported</tt></dt>
+<dd>MUST include <tt>none</tt></dd>
+<dt><tt>dpop_signing_alg_values_supported</tt></dt>
+<dd>MUST be <tt>["ML-DSA-65"]</tt></dd>
+<dt><tt>pre-authorized_grant_anonymous_access_supported</tt></dt>
+<dd>MUST be <tt>true</tt></dd>
+</dl>
+<figure><name>Authorization Server Metadata</name><sourcecode type="json"><![CDATA[
+{
+  "issuer": "https://id.example",
+  "token_endpoint": "https://id.example/token",
+  "grant_types_supported": [
+    "urn:ietf:params:oauth:grant-type:pre-authorized_code",
+    "refresh_token"
+  ],
+  "token_endpoint_auth_methods_supported": ["none"],
+  "dpop_signing_alg_values_supported": ["ML-DSA-65"],
+  "pre-authorized_grant_anonymous_access_supported": true
+}
+]]></sourcecode></figure>
+<t>A wallet MUST refuse metadata whose issuer identifier is not the one it expected, or whose endpoints are not under it.</t>
+</section>
+<section anchor="token"><name>Token</name>
+<t>The wallet sends the code to the token endpoint as a form, with <tt>tx_code</tt> if the offer asks for one. Token and credential requests MUST carry a DPoP proof <xref target="RFC9449"/> with <tt>typ</tt> <tt>dpop+jwt</tt>, signed by a key that the wallet uses for nothing else.</t>
+<figure><name>Token Reply</name><sourcecode type="json"><![CDATA[
+{ "access_token": "...", "token_type": "DPoP", "expires_in": 600 }
+]]></sourcecode></figure>
+<t>The issuer MUST check the proof's signature, <tt>htm</tt>, <tt>htu</tt>, that <tt>iat</tt> is within 5 minutes, and that <tt>jti</tt> has not been used before with that key. The access token MUST work only with the same DPoP key, and for one batch.</t>
+</section>
+<section anchor="nonce"><name>Nonce</name>
+<t>The wallet sends an empty <tt>POST</tt> to the nonce endpoint and receives <tt>c_nonce</tt>. A nonce MUST expire within 5 minutes and MUST work for one successful request.</t>
+</section>
+<section anchor="credentials"><name>Credentials</name>
+<t>The wallet makes a new device key for every credential, and sends one key proof for each. It MUST store device keys so that other apps cannot read or copy them. The request has the headers <tt>Authorization: DPoP &lt;access token&gt;</tt> and <tt>DPoP</tt>.</t>
+<figure><name>Credential Request</name><sourcecode type="json"><![CDATA[
+{
+  "credential_configuration_id": "age_over_18",
+  "proofs": { "jwt": ["...", "..."] }
+}
+]]></sourcecode></figure>
+<t>If the token reply had <tt>authorization_details</tt>, the wallet sends <tt>credential_identifier</tt> from it instead. Each key proof has <tt>typ</tt> <tt>openid4vci-proof+jwt</tt>, its public key in <tt>jwk</tt>, and the claims <tt>aud</tt> (the issuer identifier), <tt>iat</tt> and <tt>nonce</tt>.</t>
+<t>The issuer MUST make the following checks:</t>
+<ol>
+<li>there are between 1 and <tt>batch_size</tt> proofs, each signed by its own key</li>
+<li>every key is different, and none is the DPoP key</li>
+<li><tt>aud</tt> is correct, <tt>iat</tt> is within 5 minutes, and all proofs hold the same valid nonce</li>
+<li>the DPoP proof's <tt>ath</tt> matches the access token</li>
+<li>the rule is true for this person now, using current records</li>
+</ol>
+<t>If any check fails, the issuer MUST refuse the whole batch. The issuer MUST NOT store or log device keys, random values or credentials.</t>
+<figure><name>Credential Reply</name><sourcecode type="json"><![CDATA[
+{ "credentials": [{ "credential": "<base64url IssuerSigned>" }] }
+]]></sourcecode></figure>
+<t>Credentials MUST be in the same order as the proofs.</t>
+<t>Before it keeps the credentials, the wallet MUST check that each one:</t>
+<ol>
+<li>follows <xref target="credential-format"/>, states the fact it asked for, and holds the device key it sent in that position</li>
+<li>has a correct signature, made under the issuer's current certificate (<xref target="changing-an-issuer-s-key"/>)</li>
+<li>has exactly the dates that <xref target="weekly-dates"/> gives for this fact's lifetime, worked out for now, 5 minutes ago or 5 minutes ahead</li>
+<li>has a random value that no other credential in the batch has</li>
+</ol>
+<t>If any check fails, the wallet MUST refuse the whole batch.</t>
+</section>
+<section anchor="refills"><name>Refills</name>
+<t>An issuer MAY give the wallet a refresh token, to collect later batches without signing in again. It MUST work only with the DPoP key it was issued to. The issuer MUST evaluate the rule again on every use, and MUST delete the token if the rule is no longer true.</t>
+</section>
+<section anchor="errors"><name>Errors</name>
+<t>An error reply is <tt>{"error":"..."}</tt> with status 400, unless another is shown. It MUST NOT explain further.</t>
+<table>
+<thead>
+<tr><th>Error</th><th>When</th></tr>
+</thead>
+<tbody>
+<tr><td><tt>invalid_request</tt></td><td>The token request is malformed, or <tt>tx_code</tt> is missing or not expected</td></tr>
+<tr><td><tt>unsupported_grant_type</tt></td><td>Any other grant type</td></tr>
+<tr><td><tt>invalid_grant</tt></td><td>The code, transaction code or refresh token is wrong, used or expired, or the fact is no longer true</td></tr>
+<tr><td><tt>invalid_dpop_proof</tt></td><td>The DPoP proof is refused. Status 401 at the credential endpoint</td></tr>
+<tr><td><tt>invalid_token</tt></td><td>The access token is unknown, used, expired or tied to another key. Status 401</td></tr>
+<tr><td><tt>invalid_credential_request</tt></td><td>The credential request is malformed</td></tr>
+<tr><td><tt>unknown_credential_configuration</tt>, <tt>unknown_credential_identifier</tt></td><td>The token is not for that credential</td></tr>
+<tr><td><tt>invalid_proof</tt></td><td>A key proof is refused, or has no nonce</td></tr>
+<tr><td><tt>invalid_nonce</tt></td><td>The nonce is wrong, used or expired. The wallet can get another and try again</td></tr>
+<tr><td><tt>credential_request_denied</tt></td><td>The fact is no longer true</td></tr>
+<tr><td><tt>temporarily_unavailable</tt></td><td>Status 503 for an outage, or 429 for too many requests</td></tr>
+</tbody>
+</table>
+</section>
+</section>
+<section anchor="presenting"><name>Presenting</name>
+<t>Presenting uses <xref target="OPENID4VP"/> with a signed request <xref target="RFC9101"/> and a direct reply.</t>
+<section anchor="request"><name>Request</name>
+<t>The verifier gives the wallet a link, or shows it as a QR code. The line break here is only for display:</t>
+<figure><name>Request Link</name><sourcecode><![CDATA[
+openid4vp://?client_id=x509_san_dns%3Ashop.example
+  &request_uri=<URL-encoded address>
+]]></sourcecode></figure>
+<t>The wallet gets the signed request from <tt>request_uri</tt>. Its <tt>typ</tt> is <tt>oauth-authz-req+jwt</tt>, and its <tt>x5c</tt> header holds the verifier's certificate, in base64. It has these members:</t>
+<dl newline="true">
+<dt><tt>client_id</tt></dt>
+<dd>MUST be <tt>x509_san_dns:</tt> followed by the host in the certificate</dd>
+<dt><tt>response_type</tt></dt>
+<dd>MUST be <tt>vp_token</tt></dd>
+<dt><tt>response_mode</tt></dt>
+<dd>MUST be <tt>direct_post.jwt</tt> to ask for an encrypted answer, or <tt>direct_post</tt></dd>
+<dt><tt>response_uri</tt></dt>
+<dd>MUST be an HTTPS address on the same host. The wallet sends its answer here</dd>
+<dt><tt>aud</tt></dt>
+<dd>MUST be <tt>https://self-issued.me/v2</tt></dd>
+<dt><tt>nonce</tt>, <tt>state</tt></dt>
+<dd>MUST be separate, new random values for each request</dd>
+<dt><tt>iat</tt>, <tt>exp</tt></dt>
+<dd>The times the request was made and stops working. <tt>exp</tt> SHOULD be at most 2 minutes later</dd>
+<dt><tt>dcql_query</tt></dt>
+<dd>MUST have 1 to 8 entries in <tt>credentials</tt>. Each MUST have a unique <tt>id</tt>, <tt>format</tt> set to <tt>mso_mdoc</tt>, the document type in <tt>meta</tt>, and exactly one claim, whose <tt>path</tt> is the namespace and then the element name</dd>
+<dt><tt>client_metadata</tt></dt>
+<dd>MUST list <tt>-49</tt> for both algorithms in <tt>vp_formats_supported</tt>. For an encrypted answer it MUST also have <tt>encrypted_response_enc_values_supported</tt> with <tt>A256GCM</tt>, and a P-256 key in <tt>jwks</tt> with a <tt>kid</tt> and <tt>alg</tt> set to <tt>ECDH-ES</tt></dd>
+</dl>
+<figure><name>Request</name><sourcecode type="json"><![CDATA[
+{
+  "client_id": "x509_san_dns:shop.example",
+  "response_type": "vp_token",
+  "response_mode": "direct_post.jwt",
+  "response_uri": "https://shop.example/bareproof/response",
+  "aud": "https://self-issued.me/v2",
+  "nonce": "...",
+  "state": "...",
+  "iat": 1766300000,
+  "exp": 1766300120,
+  "dcql_query": {
+    "credentials": [{
+      "id": "proof",
+      "format": "mso_mdoc",
+      "meta": { "doctype_value": "eu.europa.ec.av.1" },
+      "claims": [{
+        "path": ["eu.europa.ec.av.1", "age_over_18"],
+        "intent_to_retain": false
+      }]
+    }]
+  },
+  "client_metadata": {
+    "jwks": { "keys": [{
+      "kty": "EC", "crv": "P-256", "x": "...", "y": "...",
+      "use": "enc", "alg": "ECDH-ES", "kid": "1"
+    }] },
+    "encrypted_response_enc_values_supported": ["A256GCM"],
+    "vp_formats_supported": { "mso_mdoc": {
+      "issuerauth_alg_values": [-49],
+      "deviceauth_alg_values": [-49]
+    } }
+  }
+}
+]]></sourcecode></figure>
+<t>A request for several facts MAY offer alternatives. It then has one entry in <tt>credential_sets</tt>, whose <tt>options</tt> list the groups of entry names that the verifier accepts.</t>
+</section>
+<section anchor="checks-by-the-wallet"><name>Checks by the Wallet</name>
+<t>Before it asks its owner, the wallet MUST check that:</t>
+<ol>
+<li>the request is signed by the key in its certificate, and has not expired</li>
+<li>the certificate is valid now, and follows <xref target="certificates"/></li>
+<li><tt>client_id</tt> is the same in the link and the request, and names the certificate's host</li>
+<li><tt>response_uri</tt> uses HTTPS and has the same host</li>
+<li><tt>aud</tt> is <tt>https://self-issued.me/v2</tt></li>
+<li>no fact is asked for twice in one group</li>
+<li>there is no <tt>transaction_data</tt></li>
+</ol>
+<t>The wallet MUST then show its owner who is asking and which facts will be shared, and MUST wait for them to agree.</t>
+</section>
+<section anchor="answer"><name>Answer</name>
+<t>The wallet MUST use a credential that has not been used before, and MUST delete it and its device key <strong>before</strong> it sends the answer. It MUST NOT present the same credential twice, even if sending fails.</t>
+<t>No signature covers the order of <tt>nameSpaces</tt> and <tt>issuerAuth</tt>, or anything beside them, so an issuer could use those to mark a person. The wallet MUST write exactly these two fields, always in the same order, whatever the issuer sent.</t>
+<t>The answer is a form sent to <tt>response_uri</tt>. A verifier SHOULD ask for encryption, using a new key for every request. The form then has one field, <tt>response</tt>: a compact JWE <xref target="RFC7516"/> with <tt>alg</tt> <tt>ECDH-ES</tt>, <tt>enc</tt> <tt>A256GCM</tt>, the <tt>kid</tt> from the request, and the content below. The verifier MUST accept only those values, MUST reject <tt>zip</tt>, and MUST check that the sender's key is a valid P-256 point. It MUST refuse an unencrypted proof if it asked for encryption. Without encryption, <tt>response_mode</tt> is <tt>direct_post</tt>, and the form has the fields <tt>vp_token</tt> and <tt>state</tt>.</t>
+<figure><name>Answer, Before Encryption</name><sourcecode type="json"><![CDATA[
+{
+  "vp_token": { "proof": ["<base64url DeviceResponse>"] },
+  "state": "..."
+}
+]]></sourcecode></figure>
+<t>If the owner says no, the wallet sends <tt>error</tt> with the value <tt>access_denied</tt>, and <tt>state</tt>. It MUST NOT use up a credential.</t>
+</section>
+<section anchor="checks-by-the-verifier"><name>Checks by the Verifier</name>
+<t>The verifier MUST make the following checks, and MUST refuse the proof if any fails:</t>
+<ol>
+<li><tt>state</tt> belongs to a request that is waiting for an answer. It is then used up, whether or not the proof is accepted</li>
+<li>the credential follows <xref target="credential-format"/></li>
+<li>the document type and element name are the ones requested</li>
+<li>the certificate is byte for byte one that belongs to a trusted issuer, and that issuer is trusted for this fact</li>
+<li>the issuer's signature and the digest are correct, and the document type is the same in both places</li>
+<li>the time now is at or after <tt>validFrom</tt> and before <tt>validUntil</tt>, and <tt>signed</tt> is within the certificate's validity</li>
+<li>the device signature is correct for the request that the verifier saved, not for values sent by the wallet</li>
+</ol>
+<t>If several facts were requested, the answer MUST hold exactly one of the offered groups, and no two proofs may use the same device key. Several facts do not show that they belong to one person.</t>
+</section>
+<section anchor="reply-and-return"><name>Reply and Return</name>
+<t>The verifier MUST give the same kind of reply to valid and invalid proofs. The time it takes is not hidden, and can show how far the checks went. If an answer is malformed, or its <tt>state</tt> is unknown, used or expired, the reply is <tt>{"error":"invalid_request"}</tt> with status 400, and no request is used up. For a request on the same device, the reply holds a one-time code for the browser:</t>
+<figure><name>Reply</name><sourcecode type="json"><![CDATA[
+{ "redirect_uri": "https://shop.example/done#response_code=..." }
+]]></sourcecode></figure>
+<t>For a request on another device, the reply is <tt>{}</tt>. The verifier MUST tie each request to the session that started it. For the same device, it MUST NOT release the result without the code.</t>
+</section>
+</section>
+<section anchor="trust"><name>Trust</name>
+<section anchor="issuer-description"><name>Issuer Description</name>
+<t>An issuer gives verifiers and wallets this information. It is public, but they MUST get it in a way that nobody else can change.</t>
+<dl newline="true">
+<dt><tt>issuer_id</tt></dt>
+<dd>MUST be the issuer identifier</dd>
+<dt><tt>lifetime_weeks</tt></dt>
+<dd>MUST be a whole number from 1 to 12. It is the lifetime, in weeks, of every fact that is not in <tt>fact_lifetimes</tt></dd>
+<dt><tt>fact_lifetimes</tt></dt>
+<dd>May be left out. It lists the facts with another lifetime. Each entry MUST have <tt>doctype</tt>, <tt>namespace</tt>, <tt>element</tt> and <tt>lifetime_days</tt>, which <xref target="weekly-dates"/> defines. A fact MUST NOT be listed twice</dd>
+<dt><tt>certificates</tt></dt>
+<dd>MUST list the issuer's certificates, as base64 DER. <xref target="changing-an-issuer-s-key"/> says which</dd>
+</dl>
+<figure><name>Issuer Description</name><sourcecode type="json"><![CDATA[
+{
+  "issuer_id": "https://id.example",
+  "lifetime_weeks": 2,
+  "fact_lifetimes": [{
+    "doctype": "example.university.facts.1",
+    "namespace": "example.university.facts.1",
+    "element": "current_student_v1",
+    "lifetime_days": 1
+  }],
+  "certificates": ["<base64 DER>"]
+}
+]]></sourcecode></figure>
+<t>An issuer MUST publish a changed lifetime before it uses it, because wallets reject any other dates.</t>
+<t>A verifier MUST choose which facts it accepts from each issuer.</t>
+</section>
+<section anchor="changing-an-issuer-s-key"><name>Changing an Issuer's Key</name>
+<ul>
+<li>The <strong>current</strong> certificate is the one with the latest start date that is not after the start of this week. No two may start at the same time.</li>
+<li>An issuer MUST sign only with the key of its current certificate. A wallet MUST reject new credentials under any other. This stops an issuer from marking people by choosing between certificates.</li>
+<li>A certificate MUST cover the whole life of the credentials signed under it.</li>
+<li>An issuer MUST publish a new certificate before it starts, and SHOULD do so at least a week ahead. It MUST keep an old one listed until its last credential expires.</li>
+</ul>
+</section>
+<section anchor="trust-lists"><name>Trust Lists</name>
+<t>A group MAY publish a signed list of issuers and the facts each may state. The list is a JWS with <tt>typ</tt> <tt>bareproof-trust-list+jwt</tt>.</t>
+<dl newline="true">
+<dt><tt>iss</tt></dt>
+<dd>MUST be the address of the list's publisher</dd>
+<dt><tt>sequence</tt></dt>
+<dd>MUST be a whole number from 0, and higher than in every earlier list with different content</dd>
+<dt><tt>iat</tt>, <tt>exp</tt></dt>
+<dd>The times the list was made and stops working</dd>
+<dt><tt>issuers</tt></dt>
+<dd>MUST have one issuer description for each issuer, with the <tt>facts</tt> it may state</dd>
+</dl>
+<figure><name>Trust List</name><sourcecode type="json"><![CDATA[
+{
+  "iss": "https://trust.example",
+  "sequence": 42,
+  "iat": 1766300000,
+  "exp": 1766904800,
+  "issuers": [{
+    "issuer_id": "https://id.example",
+    "lifetime_weeks": 2,
+    "certificates": ["<base64 DER>"],
+    "facts": [{
+      "doctype": "eu.europa.ec.av.1",
+      "namespace": "eu.europa.ec.av.1",
+      "element": "age_over_18"
+    }]
+  }]
+}
+]]></sourcecode></figure>
+<t>A reader MUST check the signature with a key it already trusts, <tt>iss</tt> and <tt>exp</tt>, and MUST refuse a list with a lower <tt>sequence</tt> than one it has seen. It MUST refuse the whole list if any entry is invalid, or if two issuers share a key. When a list expires and cannot be replaced, the reader MUST trust nobody on it.</t>
+</section>
+</section>
+<section anchor="requirements"><name>Requirements by Role</name>
+<t>These tables summarise the requirements on each role. The sections they point to apply in full.</t>
+<section anchor="issuer-requirements"><name>Issuers</name>
+<table>
+<thead>
+<tr><th>ID</th><th>An issuer MUST</th><th>Section</th></tr>
+</thead>
+<tbody>
+<tr anchor="i1"><td>I1</td><td>Offer a credential only to the signed-in person it is about</td><td><xref target="offer"/></td></tr>
+<tr anchor="i2"><td>I2</td><td>Issue only facts that are true and that, as far as its records show, will stay true until the credential expires</td><td><xref target="meaning"/></td></tr>
+<tr anchor="i3"><td>I3</td><td>Publish the rule for each fact, and give a changed rule a new version</td><td><xref target="meaning"/></td></tr>
+<tr anchor="i4"><td>I4</td><td>Put exactly one fact and no other information in a credential</td><td><xref target="credential-format"/></td></tr>
+<tr anchor="i5"><td>I5</td><td>Give everyone the same lifetime and the same rounded dates for a fact</td><td><xref target="weekly-dates"/></td></tr>
+<tr anchor="i6"><td>I6</td><td>Sign with ML-DSA-65, under its current certificate only</td><td><xref target="changing-an-issuer-s-key"/></td></tr>
+<tr anchor="i7"><td>I7</td><td>Check every key proof, and refuse the whole batch if one fails</td><td><xref target="credentials"/></td></tr>
+<tr anchor="i8"><td>I8</td><td>Never store or log device keys, random values or credentials</td><td><xref target="credentials"/></td></tr>
+<tr anchor="i9"><td>I9</td><td>Evaluate the rule again before every batch</td><td><xref target="refills"/></td></tr>
+<tr anchor="i10"><td>I10</td><td>Publish its issuer description, and new certificates before they start</td><td><xref target="trust"/></td></tr>
+</tbody>
+</table>
+</section>
+<section anchor="wallet-requirements"><name>Wallets</name>
+<table>
+<thead>
+<tr><th>ID</th><th>A wallet MUST</th><th>Section</th></tr>
+</thead>
+<tbody>
+<tr anchor="w1"><td>W1</td><td>Make a new device key for every credential, and protect it from being copied</td><td><xref target="credentials"/></td></tr>
+<tr anchor="w2"><td>W2</td><td>Reject credentials with extra fields, unexpected dates, repeated random values or a certificate that is not current</td><td><xref target="reading-a-credential"/>, <xref target="changing-an-issuer-s-key"/></td></tr>
+<tr anchor="w3"><td>W3</td><td>Check who is asking before it asks its owner</td><td><xref target="checks-by-the-wallet"/></td></tr>
+<tr anchor="w4"><td>W4</td><td>Show its owner who is asking and what will be shared, and wait for them to agree</td><td><xref target="checks-by-the-wallet"/></td></tr>
+<tr anchor="w5"><td>W5</td><td>Use each credential once, and delete it before answering</td><td><xref target="answer"/></td></tr>
+<tr anchor="w6"><td>W6</td><td>Never tell the issuer, or anyone else, where a credential was used</td><td><xref target="privacy"/></td></tr>
+<tr anchor="w7"><td>W7</td><td>Collect more credentials at a random time, not straight after using one</td><td><xref target="privacy"/></td></tr>
+</tbody>
+</table>
+</section>
+<section anchor="verifier-requirements"><name>Verifiers</name>
+<table>
+<thead>
+<tr><th>ID</th><th>A verifier MUST</th><th>Section</th></tr>
+</thead>
+<tbody>
+<tr anchor="v1"><td>V1</td><td>Get each issuer's description in a way that nobody else can change</td><td><xref target="issuer-description"/></td></tr>
+<tr anchor="v2"><td>V2</td><td>Choose which facts it trusts each issuer for</td><td><xref target="issuer-description"/></td></tr>
+<tr anchor="v3"><td>V3</td><td>Sign every request, with a new nonce and state</td><td><xref target="request"/></td></tr>
+<tr anchor="v4"><td>V4</td><td>Make every check in <xref target="checks-by-the-verifier"/></td><td><xref target="checks-by-the-verifier"/></td></tr>
+<tr anchor="v5"><td>V5</td><td>Accept each answer once, only for the request and session it belongs to</td><td><xref target="checks-by-the-verifier"/>, <xref target="reply-and-return"/></td></tr>
+<tr anchor="v6"><td>V6</td><td>Accept only the fact it asked for</td><td><xref target="checks-by-the-verifier"/></td></tr>
+<tr anchor="v7"><td>V7</td><td>Not keep proofs, device keys or signatures after the check</td><td><xref target="privacy"/></td></tr>
+</tbody>
+</table>
+</section>
+</section>
+<section anchor="security-considerations"><name>Security Considerations</name>
+<section anchor="relayed-requests"><name>Relayed Requests</name>
+<t>A QR code can be shown to someone else, who may answer it without knowing where it came from. The same-device flow prevents this, because the result needs a code that only that browser receives. Verifiers SHOULD use the same-device flow for anything important.</t>
+</section>
+<section anchor="borrowed-devices"><name>Borrowed Devices</name>
+<t>A proof shows that a device holds a credential, not who is holding the device. Wallets SHOULD ask for a fingerprint, face or passcode before they answer.</t>
+</section>
+<section anchor="encryption-with-p-256"><name>Encryption with P-256</name>
+<t>The wallet standards have no post-quantum option for encrypting answers yet. If P-256 were broken, answers would still be protected by HTTPS, and nobody could forge a proof.</t>
+</section>
+<section anchor="stolen-or-copied-credentials"><name>Stolen or Copied Credentials</name>
+<t>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA.</t>
+</section>
+<section anchor="no-recall"><name>No Recall</name>
+<t>An issued credential cannot be recalled. If a fact stops being true, refills stop, but credentials that are already in the wallet work until they expire. <xref target="weekly-dates"/> sets how long that can be: up to 21 days for a lifetime of 14, and up to 2 days for a lifetime of 1. A verifier can stop trusting an issuer at any time.</t>
+<t>This document does not define a way to ask whether a credential has been withdrawn. A published list of withdrawn credentials would act sooner. It would also put a number in every credential, and verifiers would have to keep fetching the list. A later version may define one for facts where even a day is too long.</t>
+</section>
+<section anchor="wallets-that-break-the-rules"><name>Wallets that Break the Rules</name>
+<t>An issuer cannot tell whether a wallet follows <xref target="wallet-requirements"/>. Wallet attestation could address this in a later version.</t>
+</section>
+<section anchor="ml-dsa-alone"><name>ML-DSA without a Second Algorithm</name>
+<t>Signatures use ML-DSA-65 alone, not combined with an older algorithm such as ECDSA. A combined signature would still protect against forgery if a flaw were found in ML-DSA. This profile does not use one yet, because the format for JOSE and COSE <xref target="COMPOSITE"/> is not final. It would also add a second key and signature to every credential.</t>
+<t>The cost is that a serious flaw in ML-DSA would let an attacker forge proofs until verifiers stopped accepting them. A later version may require combined signatures.</t>
+</section>
+</section>
+<section anchor="privacy"><name>Privacy Considerations</name>
+<ul>
+<li><strong>Issuer and verifier together.</strong> Both see the device key, the random value and the issuer's signature. If they share them, they can identify the person. This profile does not prevent that, and only zero-knowledge proofs would. The rules against storing these values reduce the risk.</li>
+<li><strong>Reused credentials.</strong> Two proofs from one credential can be linked. This is why a wallet uses each one once.</li>
+<li><strong>Wallets made by an issuer.</strong> The wallet learns which verifiers ask. It MUST NOT send that to the issuer, including in logs or analytics.</li>
+<li><strong>Timing.</strong> A wallet that collects credentials straight after using one tells the issuer when it was used. Wallets MUST choose a random time. If a lifetime is short, a wallet SHOULD collect on a regular schedule, whether or not it has used any, so that refills do not show how often its owner proves the fact.</li>
+<li><strong>Rare facts.</strong> A person is hidden only among others with the same fact, issuer and dates. A lifetime shorter than 7 days makes that group smaller, because its dates show the day and not only the week. Issuers SHOULD NOT offer facts that are true of very few people.</li>
+<li><strong>Stored proofs.</strong> A verifier MUST NOT keep proofs, device keys or signatures after the check. It needs only the answer.</li>
+<li><strong>Other signals.</strong> Network addresses, cookies and accounts can still identify a person. They are outside this profile.</li>
+</ul>
+</section>
+<section anchor="test-vectors"><name>Testing an Implementation</name>
+<t>There is no conformance test suite or certification yet. These files help to check an implementation:</t>
+<ul>
+<li><eref target="https://github.com/magna-nz/bareproof/tree/main/interop/multipaz/samples">Example credential, proof and transcript</eref>, made by Multipaz, with the certificate and the values they were made from</li>
+<li><eref target="https://github.com/magna-nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/openid4vp-handover.json">Session transcript examples</eref> from OpenID4VP</li>
+<li>ML-DSA examples for <eref target="https://github.com/magna-nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/rfc9964-cose.json">COSE</eref> and <eref target="https://github.com/magna-nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/rfc9964-jose.json">JOSE</eref> from RFC 9964</li>
+</ul>
+<t>The keys in these files are public. Never trust them in a live system.</t>
+</section>
+<section anchor="iana"><name>IANA Considerations</name>
+<t>This document has no IANA actions.</t>
+</section>
+</middle>
+<back>
+<references><name>References</name>
+<references><name>Normative References</name>
+<reference anchor="RFC2119" target="https://www.rfc-editor.org/info/rfc2119">
+  <front>
+    <title>Key words for use in RFCs to Indicate Requirement Levels</title>
+    <author fullname="S. Bradner" initials="S." surname="Bradner"/>
+    <date month="March" year="1997"/>
+  </front>
+  <seriesInfo name="BCP" value="14"/>
+  <seriesInfo name="RFC" value="2119"/>
+  <seriesInfo name="DOI" value="10.17487/RFC2119"/>
+</reference>
+<reference anchor="RFC8174" target="https://www.rfc-editor.org/info/rfc8174">
+  <front>
+    <title>Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words</title>
+    <author fullname="B. Leiba" initials="B." surname="Leiba"/>
+    <date month="May" year="2017"/>
+  </front>
+  <seriesInfo name="BCP" value="14"/>
+  <seriesInfo name="RFC" value="8174"/>
+  <seriesInfo name="DOI" value="10.17487/RFC8174"/>
+</reference>
+<reference anchor="FIPS204" target="https://csrc.nist.gov/pubs/fips/204/final"><front><title>Module-Lattice-Based Digital Signature Standard</title><author><organization>National Institute of Standards and Technology</organization></author><date month="August" year="2024"/></front><seriesInfo name="FIPS" value="204"/><seriesInfo name="DOI" value="10.6028/NIST.FIPS.204"/></reference>
+<reference anchor="ISO18013-5" target="https://www.iso.org/standard/69084.html"><front><title>Personal identification - ISO-compliant driving licence - Part 5: Mobile driving licence (mDL) application</title><author><organization>ISO/IEC</organization></author><date month="September" year="2021"/></front><seriesInfo name="ISO/IEC" value="18013-5:2021"/></reference>
+<reference anchor="OPENID4VCI" target="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html"><front><title>OpenID for Verifiable Credential Issuance 1.0</title><author fullname="Torsten Lodderstedt" initials="T." surname="Lodderstedt"/><author fullname="Kristina Yasuda" initials="K." surname="Yasuda"/><author fullname="Tobias Looker" initials="T." surname="Looker"/><author fullname="Paul Bastian" initials="P." surname="Bastian"/><date day="16" month="September" year="2025"/></front></reference>
+<reference anchor="OPENID4VP" target="https://openid.net/specs/openid-4-verifiable-presentations-1_0.html"><front><title>OpenID for Verifiable Presentations 1.0</title><author fullname="Oliver Terbu" initials="O." surname="Terbu"/><author fullname="Torsten Lodderstedt" initials="T." surname="Lodderstedt"/><author fullname="Kristina Yasuda" initials="K." surname="Yasuda"/><author fullname="Daniel Fett" initials="D." surname="Fett"/><author fullname="Joseph Heenan" initials="J." surname="Heenan"/><date day="9" month="July" year="2025"/></front></reference>
+<reference anchor="RFC5280" target="https://www.rfc-editor.org/info/rfc5280">
+  <front>
+    <title>Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile</title>
+    <author fullname="D. Cooper" initials="D." surname="Cooper"/>
+    <author fullname="S. Santesson" initials="S." surname="Santesson"/>
+    <author fullname="S. Farrell" initials="S." surname="Farrell"/>
+    <author fullname="S. Boeyen" initials="S." surname="Boeyen"/>
+    <author fullname="R. Housley" initials="R." surname="Housley"/>
+    <author fullname="W. Polk" initials="W." surname="Polk"/>
+    <date month="May" year="2008"/>
+  </front>
+  <seriesInfo name="RFC" value="5280"/>
+  <seriesInfo name="DOI" value="10.17487/RFC5280"/>
+</reference>
+<reference anchor="RFC7515" target="https://www.rfc-editor.org/info/rfc7515">
+  <front>
+    <title>JSON Web Signature (JWS)</title>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <author fullname="J. Bradley" initials="J." surname="Bradley"/>
+    <author fullname="N. Sakimura" initials="N." surname="Sakimura"/>
+    <date month="May" year="2015"/>
+  </front>
+  <seriesInfo name="RFC" value="7515"/>
+  <seriesInfo name="DOI" value="10.17487/RFC7515"/>
+</reference>
+<reference anchor="RFC7516" target="https://www.rfc-editor.org/info/rfc7516">
+  <front>
+    <title>JSON Web Encryption (JWE)</title>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <author fullname="J. Hildebrand" initials="J." surname="Hildebrand"/>
+    <date month="May" year="2015"/>
+  </front>
+  <seriesInfo name="RFC" value="7516"/>
+  <seriesInfo name="DOI" value="10.17487/RFC7516"/>
+</reference>
+<reference anchor="RFC7518" target="https://www.rfc-editor.org/info/rfc7518">
+  <front>
+    <title>JSON Web Algorithms (JWA)</title>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <date month="May" year="2015"/>
+  </front>
+  <seriesInfo name="RFC" value="7518"/>
+  <seriesInfo name="DOI" value="10.17487/RFC7518"/>
+</reference>
+<reference anchor="RFC7638" target="https://www.rfc-editor.org/info/rfc7638">
+  <front>
+    <title>JSON Web Key (JWK) Thumbprint</title>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <author fullname="N. Sakimura" initials="N." surname="Sakimura"/>
+    <date month="September" year="2015"/>
+  </front>
+  <seriesInfo name="RFC" value="7638"/>
+  <seriesInfo name="DOI" value="10.17487/RFC7638"/>
+</reference>
+<reference anchor="RFC8414" target="https://www.rfc-editor.org/info/rfc8414">
+  <front>
+    <title>OAuth 2.0 Authorization Server Metadata</title>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <author fullname="N. Sakimura" initials="N." surname="Sakimura"/>
+    <author fullname="J. Bradley" initials="J." surname="Bradley"/>
+    <date month="June" year="2018"/>
+  </front>
+  <seriesInfo name="RFC" value="8414"/>
+  <seriesInfo name="DOI" value="10.17487/RFC8414"/>
+</reference>
+<reference anchor="RFC8949" target="https://www.rfc-editor.org/info/rfc8949">
+  <front>
+    <title>Concise Binary Object Representation (CBOR)</title>
+    <author fullname="C. Bormann" initials="C." surname="Bormann"/>
+    <author fullname="P. Hoffman" initials="P." surname="Hoffman"/>
+    <date month="December" year="2020"/>
+  </front>
+  <seriesInfo name="STD" value="94"/>
+  <seriesInfo name="RFC" value="8949"/>
+  <seriesInfo name="DOI" value="10.17487/RFC8949"/>
+</reference>
+<reference anchor="RFC9052" target="https://www.rfc-editor.org/info/rfc9052">
+  <front>
+    <title>CBOR Object Signing and Encryption (COSE): Structures and Process</title>
+    <author fullname="J. Schaad" initials="J." surname="Schaad"/>
+    <date month="August" year="2022"/>
+  </front>
+  <seriesInfo name="STD" value="96"/>
+  <seriesInfo name="RFC" value="9052"/>
+  <seriesInfo name="DOI" value="10.17487/RFC9052"/>
+</reference>
+<reference anchor="RFC9101" target="https://www.rfc-editor.org/info/rfc9101">
+  <front>
+    <title>The OAuth 2.0 Authorization Framework: JWT-Secured Authorization Request (JAR)</title>
+    <author fullname="N. Sakimura" initials="N." surname="Sakimura"/>
+    <author fullname="J. Bradley" initials="J." surname="Bradley"/>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <date month="August" year="2021"/>
+  </front>
+  <seriesInfo name="RFC" value="9101"/>
+  <seriesInfo name="DOI" value="10.17487/RFC9101"/>
+</reference>
+<reference anchor="RFC9449" target="https://www.rfc-editor.org/info/rfc9449">
+  <front>
+    <title>OAuth 2.0 Demonstrating Proof of Possession (DPoP)</title>
+    <author fullname="D. Fett" initials="D." surname="Fett"/>
+    <author fullname="B. Campbell" initials="B." surname="Campbell"/>
+    <author fullname="J. Bradley" initials="J." surname="Bradley"/>
+    <author fullname="T. Lodderstedt" initials="T." surname="Lodderstedt"/>
+    <author fullname="M. Jones" initials="M." surname="Jones"/>
+    <author fullname="D. Waite" initials="D." surname="Waite"/>
+    <date month="September" year="2023"/>
+  </front>
+  <seriesInfo name="RFC" value="9449"/>
+  <seriesInfo name="DOI" value="10.17487/RFC9449"/>
+</reference>
+<reference anchor="RFC9881" target="https://www.rfc-editor.org/info/rfc9881">
+  <front>
+    <title>Internet X.509 Public Key Infrastructure -- Algorithm Identifiers for the Module-Lattice-Based Digital Signature Algorithm (ML-DSA)</title>
+    <author fullname="J. Massimo" initials="J." surname="Massimo"/>
+    <author fullname="P. Kampanakis" initials="P." surname="Kampanakis"/>
+    <author fullname="S. Turner" initials="S." surname="Turner"/>
+    <author fullname="B. E. Westerbaan" initials="B. E." surname="Westerbaan"/>
+    <date month="October" year="2025"/>
+  </front>
+  <seriesInfo name="RFC" value="9881"/>
+  <seriesInfo name="DOI" value="10.17487/RFC9881"/>
+</reference>
+<reference anchor="RFC9964" target="https://www.rfc-editor.org/info/rfc9964">
+  <front>
+    <title>ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)</title>
+    <author fullname="M. Prorock" initials="M." surname="Prorock"/>
+    <author fullname="O. Steele" initials="O." surname="Steele"/>
+    <date month="May" year="2026"/>
+  </front>
+  <seriesInfo name="RFC" value="9964"/>
+  <seriesInfo name="DOI" value="10.17487/RFC9964"/>
+</reference>
+</references>
+<references><name>Informative References</name>
+<reference anchor="COMPOSITE" target="https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/"><front><title>PQ/T Hybrid Composite Signatures for JOSE and COSE</title><author><organization>IETF JOSE Working Group</organization></author><date day="23" month="November" year="2026"/></front><seriesInfo name="Internet-Draft" value="draft-ietf-jose-pq-composite-sigs-07"/><refcontent>Work in Progress</refcontent></reference>
+<reference anchor="EU-AV" target="https://github.com/eu-digital-identity-wallet/av-doc-technical-specification"><front><title>Age Verification Solution Technical Specification</title><author><organization>European Commission</organization></author><date year="2026"/></front></reference>
+<reference anchor="HAIP" target="https://openid.net/specs/openid4vc-high-assurance-interoperability-profile-1_0.html"><front><title>OpenID4VC High Assurance Interoperability Profile 1.0</title><author fullname="Kristina Yasuda" initials="K." surname="Yasuda"/><author fullname="Torsten Lodderstedt" initials="T." surname="Lodderstedt"/><author fullname="Christian Bormann" initials="C." surname="Bormann"/><author fullname="Joseph Heenan" initials="J." surname="Heenan"/><date day="24" month="December" year="2025"/></front></reference>
+<reference anchor="RFC7942" target="https://www.rfc-editor.org/info/rfc7942">
+  <front>
+    <title>Improving Awareness of Running Code: The Implementation Status Section</title>
+    <author fullname="Y. Sheffer" initials="Y." surname="Sheffer"/>
+    <author fullname="A. Farrel" initials="A." surname="Farrel"/>
+    <date month="July" year="2016"/>
+  </front>
+  <seriesInfo name="BCP" value="205"/>
+  <seriesInfo name="RFC" value="7942"/>
+  <seriesInfo name="DOI" value="10.17487/RFC7942"/>
+</reference>
+<reference anchor="RFC8792" target="https://www.rfc-editor.org/info/rfc8792">
+  <front>
+    <title>Handling Long Lines in Content of Internet-Drafts and RFCs</title>
+    <author fullname="K. Watsen" initials="K." surname="Watsen"/>
+    <author fullname="E. Auerswald" initials="E." surname="Auerswald"/>
+    <author fullname="A. Farrel" initials="A." surname="Farrel"/>
+    <author fullname="Q. Wu" initials="Q." surname="Wu"/>
+    <date month="June" year="2020"/>
+  </front>
+  <seriesInfo name="RFC" value="8792"/>
+  <seriesInfo name="DOI" value="10.17487/RFC8792"/>
+</reference>
+</references>
+</references>
+<section anchor="rule-format"><name>Rule Format</name>
+<t>A rule is a JSON object. Each kind has exactly the fields shown.</t>
+<table>
+<thead>
+<tr><th>Rule</th><th>Fields after <tt>rule</tt></th><th>True when</th></tr>
+</thead>
+<tbody>
+<tr><td><tt>age_at_least</tt>, <tt>age_under</tt></td><td><tt>attribute</tt>, <tt>years</tt></td><td>The date of birth gives that age</td></tr>
+<tr><td><tt>is_true</tt></td><td><tt>attribute</tt></td><td>The value is true</td></tr>
+<tr><td><tt>equal</tt></td><td><tt>attribute</tt>, <tt>value</tt></td><td>The text is exactly the same</td></tr>
+<tr><td><tt>one_of</tt></td><td><tt>attribute</tt>, <tt>values</tt></td><td>The text is exactly one of the values</td></tr>
+<tr><td><tt>at_least</tt></td><td><tt>attribute</tt>, <tt>minimum</tt></td><td>The whole number is that or more</td></tr>
+<tr><td><tt>at_most</tt></td><td><tt>attribute</tt>, <tt>maximum</tt></td><td>The whole number is that or less</td></tr>
+<tr><td><tt>on_or_after</tt>, <tt>on_or_before</tt></td><td><tt>attribute</tt>, <tt>date</tt></td><td>The stored date is on that side of the date</td></tr>
+<tr><td><tt>still_valid</tt></td><td><tt>attribute</tt></td><td>The stored end date is after the credential expires</td></tr>
+<tr><td><tt>all</tt>, <tt>any</tt></td><td><tt>rules</tt></td><td>All, or at least one, of the rules are true</td></tr>
+<tr><td><tt>not</tt></td><td><tt>of</tt></td><td>The rule is false</td></tr>
+</tbody>
+</table>
+<figure><name>Rule</name><sourcecode type="json"><![CDATA[
+{
+  "rule": "all",
+  "rules": [
+    {
+      "rule": "on_or_before",
+      "attribute": "joined",
+      "date": "2024-12-31"
+    },
+    { "rule": "is_true", "attribute": "is_active" }
+  ]
+}
+]]></sourcecode></figure>
+<t>The canonical form has the fields in the order shown, no spaces, <tt>values</tt> sorted by UTF-16 code unit, and text escaped as <tt>JSON.stringify</tt> does in JavaScript. Readers MUST refuse unknown, missing or repeated fields. A rule has at most 8 levels and 64 parts. Text is 1 to 256 characters. Whole numbers are at most 2^53 - 1 either side of zero.</t>
+<t>Each part of a rule is true, false or not known:</t>
+<ul>
+<li><tt>all</tt> is false if any part is false. Otherwise it is not known if any part is not known.</li>
+<li><tt>any</tt> is true if any part is true. Otherwise it is not known if any part is not known.</li>
+<li><tt>not</tt> leaves "not known" as it is.</li>
+<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text with no visible character, for a date of birth that is in the future or more than 125 years ago, and for the dates that software often stores when none was given: 0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31 and 1900-01-01.</li>
+<li><tt>age_under</tt> MUST stop being true as soon as the date begins anywhere on Earth. For a person born on 29 February, that is 28 February in other years.</li>
+</ul>
+</section>
+<section anchor="implementation-status" removeInRFC="true"><name>Implementation Status</name>
+<t>This section follows <xref target="RFC7942"/>.</t>
+<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>.</t>
+<t>No outside expert has reviewed this document or the implementation. Comments are welcome as <eref target="https://github.com/magna-nz/bareproof/issues">GitHub issues</eref>.</t>
+</section>
+<section anchor="changes" removeInRFC="true"><name>Changes since Version 00</name>
+<ul>
+<li>Each fact can have its own lifetime, from 1 day to 12 weeks. Lifetimes in whole weeks work as before. An implementation of version 00 refuses credentials with shorter ones.</li>
+<li>The text says what happens when a fact stops being true without warning.</li>
+<li>A wallet writes the unsigned parts of a credential in one fixed order.</li>
+<li>More dates that software stores by default count as "not known" in a rule.</li>
+</ul>
+</section>
+
+</back>
+</rfc>
