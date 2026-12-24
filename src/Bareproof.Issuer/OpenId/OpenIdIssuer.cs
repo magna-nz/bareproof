@@ -19,10 +19,9 @@ namespace Bareproof.Issuer.OpenId;
 /// </summary>
 public sealed class OpenIdIssuer
 {
-    private const int MaxFormBytes = 16 * 1024;
-    private const int MaxCredentialRequestBytes = 1024 * 1024;
+    internal const int MaxFormBytes = 16 * 1024;
+    internal const int MaxCredentialRequestBytes = 1024 * 1024;
     private const int MaxUserIdLength = 256;
-    internal const int MaxBodyBytes = MaxCredentialRequestBytes;
     private const int SecretSize = 32;
     private const int TransactionCodeLength = 8;
     private const int TransactionCodeCount = 100_000_000;
@@ -130,7 +129,7 @@ public sealed class OpenIdIssuer
     public Task<ProtocolReply> CreateNonceAsync(CancellationToken ct = default) =>
         ReplyAsync(async () => new JsonObject { ["c_nonce"] = await _nonces.CreateAsync(ct).ConfigureAwait(false) }, ct);
 
-    /// <summary>For <c>POST /token</c>.</summary>
+    /// <summary>For <c>POST /token</c>. Do not read more than 16 KiB of the body, or wait long for it.</summary>
     /// <param name="contentType">The header as sent. Join repeated ones with a comma.</param>
     /// <param name="dpopHeaders">Every DPoP header that was sent.</param>
     public Task<ProtocolReply> TokenAsync(string? contentType, ReadOnlyMemory<byte> body, IReadOnlyList<string> dpopHeaders, CancellationToken ct = default)
@@ -139,7 +138,9 @@ public sealed class OpenIdIssuer
         return ReplyAsync(() => CreateTokenAsync(contentType, body, dpopHeaders, ct), ct);
     }
 
-    /// <summary>For <c>POST /credential</c>. Do not read more than 1 MiB of the body.</summary>
+    /// <summary>
+    /// For <c>POST /credential</c>. Do not read more than 1 MiB of the body, or wait long for it: anyone can start a request and never finish it.
+    /// </summary>
     /// <param name="contentType">The header as sent. Join repeated ones with a comma.</param>
     /// <param name="authorizationHeaders">Every Authorization header that was sent.</param>
     /// <param name="dpopHeaders">Every DPoP header that was sent.</param>
@@ -149,6 +150,17 @@ public sealed class OpenIdIssuer
         ArgumentNullException.ThrowIfNull(authorizationHeaders);
         ArgumentNullException.ThrowIfNull(dpopHeaders);
         return ReplyAsync(() => CreateCredentialsAsync(contentType, body, authorizationHeaders, dpopHeaders, ct), ct);
+    }
+
+    /// <summary>The reply to a sender who has no working token, or null. For a host to call before it reads a large body. Uses nothing up.</summary>
+    internal async Task<ProtocolReply?> RefuseWithoutTokenAsync(IReadOnlyList<string> authorizationHeaders, IReadOnlyList<string> dpopHeaders, CancellationToken ct = default)
+    {
+        var reply = await ReplyAsync(async () =>
+        {
+            await FindTokenGrantAsync(authorizationHeaders, dpopHeaders, ct).ConfigureAwait(false);
+            return [];
+        }, ct).ConfigureAwait(false);
+        return reply.Status == 200 ? null : reply;
     }
 
     private async Task<JsonObject> CreateTokenAsync(string? contentType, ReadOnlyMemory<byte> body, IReadOnlyList<string> dpopHeaders, CancellationToken ct)
@@ -241,15 +253,7 @@ public sealed class OpenIdIssuer
     private async Task<JsonObject> CreateCredentialsAsync(string? contentType, ReadOnlyMemory<byte> body, IReadOnlyList<string> authorizationHeaders,
         IReadOnlyList<string> dpopHeaders, CancellationToken ct)
     {
-        const string scheme = "DPoP ";
-        if (authorizationHeaders is not [var authorization] || !authorization.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
-            throw RefusedException.InvalidToken("There must be one Authorization header, with a DPoP token.");
-        var token = authorization[scheme.Length..].Trim(' ');
-
-        var dpop = Dpop.Check(dpopHeaders, _metadata.CredentialEndpoint, token, 401, _clock.GetUtcNow());
-        var grant = await _grants.FindTokenAsync(token, ct).ConfigureAwait(false);
-        if (grant is null || !_facts.TryGetValue(grant.FactId, out var fact)) throw RefusedException.InvalidToken("The token is unknown, used or expired.");
-        if (grant.KeyId != dpop.KeyId) throw RefusedException.InvalidToken("The token belongs to another key.");
+        var (token, dpop, grant, fact) = await FindTokenGrantAsync(authorizationHeaders, dpopHeaders, ct).ConfigureAwait(false);
         await UseProofAsync(dpop, token, 401, ct).ConfigureAwait(false);
 
         if (!HttpText.IsType(contentType, HttpText.Json)) throw RefusedException.InvalidCredentialRequest("The body must be JSON.");
@@ -281,6 +285,21 @@ public sealed class OpenIdIssuer
         {
             if (!isIssued) await GiveBackQuietlyAsync(batch).ConfigureAwait(false);
         }
+    }
+
+    private async Task<(string Token, CheckedDpop Dpop, Grant Grant, Fact Fact)> FindTokenGrantAsync(
+        IReadOnlyList<string> authorizationHeaders, IReadOnlyList<string> dpopHeaders, CancellationToken ct)
+    {
+        const string scheme = "DPoP ";
+        if (authorizationHeaders is not [var authorization] || !authorization.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+            throw RefusedException.InvalidToken("There must be one Authorization header, with a DPoP token.");
+        var token = authorization[scheme.Length..].Trim(' ');
+
+        var dpop = Dpop.Check(dpopHeaders, _metadata.CredentialEndpoint, token, 401, _clock.GetUtcNow());
+        var grant = await _grants.FindTokenAsync(token, ct).ConfigureAwait(false);
+        if (grant is null || !_facts.TryGetValue(grant.FactId, out var fact)) throw RefusedException.InvalidToken("The token is unknown, used or expired.");
+        if (grant.KeyId != dpop.KeyId) throw RefusedException.InvalidToken("The token belongs to another key.");
+        return (token, dpop, grant, fact);
     }
 
     /// <summary>The dates to issue with, if the fact is true for all of the time the credential could be used. Otherwise null.</summary>

@@ -84,6 +84,8 @@
 <p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage can be used now. Each issuer or verifier makes a trial signature at most once a minute, so it also notices a key it isn't allowed to sign with. The page shows only the kind of error, and your log has the key and the reason. Starting a proof can fail with the same <code>SigningKeyException</code>, so don't show its message to visitors. It doesn't notice storage that is full, so watch its memory too. Add a rate limit to the wallet addresses <strong>and to your own page that starts a proof</strong>, because anyone can call them. Without one, someone could fill your storage and stop proofs for everyone. Count IPv6 visitors by their /64 network, not by address, as the <a href="add-to-apps.html">example</a> does.</p>
 <h3>Logging</h3>
 <p>The libraries never log codes, tokens, attributes, private keys or credentials. If a signing key fails, the log names it by its AWS KMS address, which includes your AWS account number.</p>
+<h3>Slow requests</h3>
+<p>A request to a wallet address must arrive within 30 seconds, or it gets a 408. If you call <code>OpenIdIssuer</code> or <code>OpenIdVerifier</code> yourself, without our web packages, set a time limit like this too.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">appsettings.json: nothing secret</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;Bareproof&quot;: {
