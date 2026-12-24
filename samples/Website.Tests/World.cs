@@ -72,6 +72,7 @@ internal sealed class World : IAsyncDisposable
     private static SocketsHttpHandler Handler(IReadOnlyDictionary<string, WebApplication> apps) => new()
     {
         AllowAutoRedirect = false,
+        MaxConnectionsPerServer = 20, // A small test machine cannot open hundreds at the same moment.
         ConnectCallback = async (connection, ct) =>
         {
             var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
