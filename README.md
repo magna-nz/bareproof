@@ -75,7 +75,7 @@ For an app that asks for a fact and checks the answer.
 
 ## Issuer
 
-An issuer must meet the [issuer requirements](https://magna-nz.github.io/bareproof/specification.html#issuer-requirements). The library handles the messages, dates and signatures.
+An issuer must meet the [issuer requirements](https://magna-nz.github.io/bareproof/specification.html#issuer-requirements). The library handles the messages, dates and signatures. See [what issuers publish](https://magna-nz.github.io/bareproof/publish.html).
 
 Set it up:
 
