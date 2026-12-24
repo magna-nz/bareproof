@@ -52,9 +52,9 @@
 <dt anchor="term-rule">rule</dt>
 <dd>The condition an issuer evaluates to decide a fact.</dd>
 <dt anchor="term-credential">credential</dt>
-<dd>An mdoc, signed by an issuer, that states one fact and holds one device key.</dd>
+<dd>An mdoc, signed by an issuer, that states one fact and holds the public key of one device key.</dd>
 <dt anchor="term-device-key">device key</dt>
-<dd>An ML-DSA-65 key pair that the wallet makes for one credential.</dd>
+<dd>An ML-DSA-65 key pair that the wallet makes for one credential. Its private key stays in the wallet. A device key that is sent, or held by an issuer or a verifier, is only the public key.</dd>
 <dt anchor="term-proof">proof</dt>
 <dd>A credential together with a signature made by its device key over one request.</dd>
 <dt anchor="term-issuer">issuer</dt>
@@ -991,6 +991,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>The text says what happens when a fact stops being true without warning.</li>
 <li>A wallet writes the unsigned parts of a credential in one fixed order.</li>
 <li>More dates that software stores by default count as "not known" in a rule.</li>
+<li>The definitions say that a credential holds only the public key of its device key.</li>
 </ul>
 </section>
 
