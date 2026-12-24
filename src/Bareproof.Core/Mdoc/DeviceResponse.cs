@@ -44,10 +44,15 @@ public sealed class DeviceResponse
     /// <exception cref="MalformedMdocException"></exception>
     public static DeviceResponse Parse(ReadOnlyMemory<byte> cbor) => StrictCbor.Parse(cbor, bytes => new DeviceResponse(bytes));
 
+    /// <summary>
+    /// For wallets. Writes the credential's two parts in a fixed order and leaves out anything beside them, whatever the issuer sent, so that a site cannot
+    /// see a mark the issuer left there.
+    /// </summary>
     /// <exception cref="MalformedMdocException">The credential or the transcript is malformed.</exception>
     public static async Task<byte[]> CreateAsync(ReadOnlyMemory<byte> issuerSigned, ISigningKey deviceKey, byte[] sessionTranscript, CancellationToken ct = default)
     {
-        var docType = IssuerSigned.Parse(issuerSigned).DocType;
+        var credential = IssuerSigned.Parse(issuerSigned);
+        var docType = credential.DocType;
         var deviceNamespaces = StrictCbor.Embed(EmptyMap);
         var signedBytes = StrictCbor.Parse(sessionTranscript, transcript => DeviceAuthentication(transcript, docType, deviceNamespaces));
         var signature = await CoseSign1.CreateAsync(deviceKey, signedBytes, detached: true, certificateDer: null, ct).ConfigureAwait(false);
@@ -65,7 +70,7 @@ public sealed class DeviceResponse
         writer.WriteTextString("docType");
         writer.WriteTextString(docType);
         writer.WriteTextString("issuerSigned");
-        writer.WriteEncodedValue(issuerSigned.Span);
+        writer.WriteEncodedValue(credential.EncodeForSite());
         writer.WriteTextString("deviceSigned");
         writer.WriteStartMap(2);
         writer.WriteTextString("nameSpaces");

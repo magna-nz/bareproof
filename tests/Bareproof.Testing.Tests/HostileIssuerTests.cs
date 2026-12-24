@@ -106,6 +106,33 @@ public class HostileIssuerTests
         else await AssertRefusedAsync(net, message);
     }
 
+    /// <summary>An issuer could mark some users by swapping the two outer fields, which it does not sign. The site must see the same order for everyone.</summary>
+    [Fact]
+    public async Task A_site_cannot_see_how_the_issuer_ordered_the_outer_fields()
+    {
+        using var net = new Net(encrypt: false);
+        net.ChangeJson("/credential", json =>
+        {
+            var entry = json["credentials"]![0]!;
+            var received = Base64Url.Decode((string)entry["credential"]!);
+            var builder = new CredentialBuilder { IsOuterReversed = true };
+            builder.DeviceKey.Set(-1, Bytes(IssuerSigned.Parse(received).DevicePublicKey));
+            var swapped = builder.Build();
+            Assert.True(IsSwapped(swapped) && !IsSwapped(received));
+            entry["credential"] = Base64Url.Encode(swapped);
+        });
+        Assert.Equal(3, await net.CollectAsync());
+        for (var i = 0; i < 3; i++)
+            Assert.True((await net.CompleteAsync(await net.Wallet.PresentAsync(await net.AskAsync(), _ => true))).IsValid);
+
+        var sent = net.SentTo("/response/").Select(r => System.Web.HttpUtility.ParseQueryString(r.Body)["vp_token"]!)
+            .Select(token => Base64Url.Decode((string)JsonNode.Parse(token)!["proof"]![0]!)).ToArray();
+        Assert.Equal(3, sent.Length);
+        Assert.All(sent, response => Assert.False(IsSwapped(response)));
+
+        static bool IsSwapped(byte[] cbor) => cbor.AsSpan().IndexOf(Ascii("issuerAuth")) < cbor.AsSpan().IndexOf(Ascii("nameSpaces"));
+    }
+
     /// <summary>With one random value in a whole batch, sites could link a user's visits by themselves.</summary>
     [Fact]
     public async Task Two_credentials_with_the_same_random_value_are_refused()
