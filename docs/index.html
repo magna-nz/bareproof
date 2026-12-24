@@ -94,7 +94,8 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 <h2>How it works <a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
 <p class="lede">Three parties, two short conversations, and one-time credentials.</p>
 <h3>1. Collecting</h3>
-<p>The user signs in to the issuer, which checks your <a href="rules.html#rules">rule</a> against its own records. If the answer is yes, it shows a link or QR code. The wallet makes a fresh key for every credential, and the issuer signs a batch of them, 20 at most by default.</p>
+<p>The user signs in to the issuer and asks for a fact, such as "over 18". The issuer's server checks the <a href="rules.html#rules">issuer's rule</a> for that fact against its own records. If it is true, the server shows a link or QR code that opens the user's wallet.</p>
+<p>The wallet makes a new key for each credential. The server checks the rule again, then signs a batch of credentials, 20 at most by default.</p>
 <h3>2. Proving</h3>
 <p>The verifier shows a request. The wallet checks who is asking, shows its owner exactly what will be shared, and signs an answer with one of the one-time keys. It then deletes that credential.</p>
 <h3>3. Checking</h3>
