@@ -28,9 +28,11 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
   <a href="https://magna-nz.github.io/bareproof/how-it-works.mp4"><img src="docs/how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="820" /></a>
 </div>
 
-1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI.
+1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client, called the **wallet**, over OpenID4VCI.
 2. A **verifier**, such as a website or a mobile app, asks a yes/no question over OpenID4VP.
-3. The client, called the **wallet**, asks its owner, then sends a signed "yes" straight to the verifier.
+3. The **wallet** asks its owner, then sends a signed "yes" straight to the verifier.
+
+**The wallet doesn't have to be a separate wallet app.** An issuer can build it into an app its customers already have, such as a bank's app. It can also be a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Either kind can use an open-source library such as [Multipaz](https://github.com/openwallet-foundation/multipaz). See [the wallet guide](https://magna-nz.github.io/bareproof/add-to-apps.html#wallet).
 
 ## Specification
 

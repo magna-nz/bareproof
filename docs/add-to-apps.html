@@ -235,7 +235,7 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <div class="row">
 <div class="prose">
 <h2>Client (wallet) <a class="anchor" href="#wallet" aria-label="Link to this section">#</a></h2>
-<p>The wallet is an app on the user's phone. It holds the credentials, asks its owner before sharing, and signs the answer. Bareproof doesn't include one. <strong>If you build only an issuer or a verifier, you have nothing to add here.</strong></p>
+<p>The wallet is the part of a phone app that holds the credentials, asks its owner before sharing, and signs the answer. It can be built into the issuer's own app, or be a separate wallet app. Bareproof doesn't include one. <strong>If you build only an issuer or a verifier, you have nothing to add here.</strong></p>
 <div class="note"><p><strong>Wallets must follow the specification.</strong> See the <a href="specification.html#wallet-requirements">wallet requirements</a>. They must use each credential once, ask their owner before sharing, and never report where a credential was used.</p></div>
 <p>A wallet must support OpenID4VCI, OpenID4VP and ISO mdoc credentials signed with ML-DSA-65. Apple Wallet and Google Wallet don't support this yet.</p>
 <h3>In the issuer's own app</h3>
@@ -244,7 +244,8 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <li><strong>Privacy.</strong> A wallet sees which verifiers ask. An issuer's app must not send that to the issuer, in requests, logs or analytics. Otherwise the issuer learns where its customers go.</li>
 <li><strong>Several wallets.</strong> If two apps on a phone open <code>openid4vp://</code> links, the wrong one may open. Bareproof doesn't handle this yet.</li>
 </ul>
-<h3>Building a wallet app</h3>
+<h3>Adding the wallet to an app</h3>
+<p>The steps are the same for an issuer's own app and a separate wallet app.</p>
 <p>We recommend <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>, and test with it. It is an open-source library, under the Apache 2.0 licence, that you add to an Android or iPhone app. It has not reached version 1.0, so expect changes. It is not required: any library that supports the <a href="standards.html">same standards</a> will do. An app built on it must:</p>
 <ol>
 <li>Allow ML-DSA-65 signatures.</li>
