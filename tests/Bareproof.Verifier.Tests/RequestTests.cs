@@ -82,17 +82,18 @@ public class RequestTests
               "use":"enc","alg":"ECDH-ES","kid":"{{key.Value.GetProperty("kid").GetString()}}"}]},
             "encrypted_response_enc_values_supported":["A256GCM"],
             """ : "";
+        // The random values never contain "<", so no placeholder can match a part of one.
         var expected = """
-            {"client_id":"x509_san_dns:shop.example","response_type":"vp_token","response_mode":"direct_postMODE",
-             "response_uri":"https://shop.example/bareproof/response/ANSWER","aud":"https://self-issued.me/v2",
-             "nonce":"NONCE","state":"STATE","iat":IAT,"exp":EXP,
+            {"client_id":"x509_san_dns:shop.example","response_type":"vp_token","response_mode":"direct_post<MODE>",
+             "response_uri":"https://shop.example/bareproof/response/<ANSWER>","aud":"https://self-issued.me/v2",
+             "nonce":"<NONCE>","state":"<STATE>","iat":<IAT>,"exp":<EXP>,
              "dcql_query":{"credentials":[{"id":"proof","format":"mso_mdoc",
                "meta":{"doctype_value":"eu.europa.ec.av.1"},
                "claims":[{"path":["eu.europa.ec.av.1","age_over_18"],"intent_to_retain":false}]}]},
-             "client_metadata":{ENCRYPTION
+             "client_metadata":{<ENCRYPTION>
                "vp_formats_supported":{"mso_mdoc":{"issuerauth_alg_values":[-49],"deviceauth_alg_values":[-49]}}}}
-            """.Replace("MODE", encrypt ? ".jwt" : "").Replace("ANSWER", asked.AnswerId).Replace("NONCE", asked.Text("nonce")).Replace("STATE", asked.Text("state"))
-            .Replace("IAT", $"{iat}").Replace("EXP", $"{iat + 120}").Replace("ENCRYPTION", encryption);
+            """.Replace("<MODE>", encrypt ? ".jwt" : "").Replace("<ANSWER>", asked.AnswerId).Replace("<NONCE>", asked.Text("nonce")).Replace("<STATE>", asked.Text("state"))
+            .Replace("<IAT>", $"{iat}").Replace("<EXP>", $"{iat + 120}").Replace("<ENCRYPTION>", encryption);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse(expected), asked.Jwt.Claims), asked.Jwt.Claims.GetRawText());
         Assert.Equal(["x5c", "typ", "alg"], asked.Jwt.Header.EnumerateObject().Select(p => p.Name));
         var certificate = Convert.FromBase64String(Assert.Single(asked.Jwt.Header.GetProperty("x5c").EnumerateArray()).GetString()!);
