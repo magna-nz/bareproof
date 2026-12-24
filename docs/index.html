@@ -100,6 +100,23 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 <p>The verifier shows a request. The wallet checks who is asking, shows its owner exactly what will be shared, and signs an answer with one of the one-time keys. It then deletes that credential.</p>
 <h3>3. Checking</h3>
 <p>The verifier checks that a trusted issuer signed the credential, that it is in date, and that the wallet signed <em>this</em> request. A copied answer is useless anywhere else.</p>
+</div>
+<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the verifier receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
+  &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
+  &quot;element&quot;: &quot;age_over_18&quot;,
+  &quot;value&quot;: true
+}</code></pre></div><p class="rail-note">Simplified. The real message is binary, and also holds the signatures, a one-time key and the week it is valid.</p></div>
+</div>
+<div class="row row-wide">
+<div class="prose">
+<h3 id="step-by-step">Step by step</h3>
+<p>The same three steps, with the main messages between the issuer, the wallet and the verifier. Select the picture to see it full size.</p>
+<figure><a href="protocol-diagram.svg"><img src="protocol-diagram.svg" alt="Issuing: the issuer sends an offer link with a one-time code. The wallet swaps the code for an access token that is tied to its key, makes a new key pair for each credential, and sends the public keys. The issuer checks the rule, signs each credential with ML-DSA-65 and returns them. Presenting: the verifier sends a signed request with a random nonce. The wallet asks its owner, signs the request with a one-time key, deletes that key and sends an encrypted answer. The verifier checks both signatures." style="width:100%;max-width:860px"></a></figure>
+<p>The <a href="specification.html#overview">specification</a> defines each message. The science page shows <a href="science.html#collecting">collecting</a> and <a href="science.html#proving">proving</a> in more detail.</p>
+</div>
+</div>
+<div class="row">
+<div class="prose">
 <h3>What keeps people anonymous</h3>
 <ul>
 <li><strong>Each credential is used once</strong>, so two visits have nothing in common.</li>
@@ -109,11 +126,6 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 </ul>
 <p><a href="science.html">The science</a> covers the cryptography, the security assumptions and a <a href="science.html#zero-knowledge">comparison with zero-knowledge proofs</a>.</p>
 </div>
-<div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the verifier receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
-  &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
-  &quot;element&quot;: &quot;age_over_18&quot;,
-  &quot;value&quot;: true
-}</code></pre></div><p class="rail-note">Simplified. The real message is binary, and also holds the signatures, a one-time key and the week it is valid.</p></div>
 </div>
 </section>
 <nav class="pager" aria-label="Previous and next page"><a class="next" href="specification-summary.html"><span>Next</span>Specification summary</a></nav>
