@@ -2,9 +2,9 @@
 
 
 
-Network Working Group                              The Bareproof Project
-Internet-Draft                                          24 December 2026
-Intended status: Informational                                          
+Network Working Group                                        D. Anderson
+Internet-Draft                                     The Bareproof Project
+Intended status: Informational                          24 December 2026
 Expires: 27 June 2027
 
 
@@ -53,7 +53,7 @@ Copyright Notice
 
 
 
-                          Expires 27 June 2027                  [Page 1]
+Anderson                  Expires 27 June 2027                  [Page 1]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -109,7 +109,7 @@ Table of Contents
 
 
 
-                          Expires 27 June 2027                  [Page 2]
+Anderson                  Expires 27 June 2027                  [Page 2]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -165,7 +165,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 3]
+Anderson                  Expires 27 June 2027                  [Page 3]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -221,7 +221,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 4]
+Anderson                  Expires 27 June 2027                  [Page 4]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -277,7 +277,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 5]
+Anderson                  Expires 27 June 2027                  [Page 5]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -333,7 +333,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 6]
+Anderson                  Expires 27 June 2027                  [Page 6]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -389,7 +389,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 7]
+Anderson                  Expires 27 June 2027                  [Page 7]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -445,7 +445,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 8]
+Anderson                  Expires 27 June 2027                  [Page 8]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -501,7 +501,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                  [Page 9]
+Anderson                  Expires 27 June 2027                  [Page 9]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -557,7 +557,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 10]
+Anderson                  Expires 27 June 2027                 [Page 10]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -613,7 +613,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 11]
+Anderson                  Expires 27 June 2027                 [Page 11]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -669,7 +669,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 12]
+Anderson                  Expires 27 June 2027                 [Page 12]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -725,7 +725,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 13]
+Anderson                  Expires 27 June 2027                 [Page 13]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -781,7 +781,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 14]
+Anderson                  Expires 27 June 2027                 [Page 14]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -837,7 +837,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 15]
+Anderson                  Expires 27 June 2027                 [Page 15]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -893,7 +893,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 16]
+Anderson                  Expires 27 June 2027                 [Page 16]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -949,7 +949,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 17]
+Anderson                  Expires 27 June 2027                 [Page 17]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1005,7 +1005,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 18]
+Anderson                  Expires 27 June 2027                 [Page 18]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1061,7 +1061,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 19]
+Anderson                  Expires 27 June 2027                 [Page 19]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1117,7 +1117,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 20]
+Anderson                  Expires 27 June 2027                 [Page 20]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1173,7 +1173,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 21]
+Anderson                  Expires 27 June 2027                 [Page 21]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1229,7 +1229,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 22]
+Anderson                  Expires 27 June 2027                 [Page 22]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1285,7 +1285,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 23]
+Anderson                  Expires 27 June 2027                 [Page 23]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1341,7 +1341,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 24]
+Anderson                  Expires 27 June 2027                 [Page 24]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1397,7 +1397,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 25]
+Anderson                  Expires 27 June 2027                 [Page 25]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1453,7 +1453,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 26]
+Anderson                  Expires 27 June 2027                 [Page 26]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1509,7 +1509,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 27]
+Anderson                  Expires 27 June 2027                 [Page 27]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1565,7 +1565,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 28]
+Anderson                  Expires 27 June 2027                 [Page 28]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1621,7 +1621,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 29]
+Anderson                  Expires 27 June 2027                 [Page 29]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1677,7 +1677,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 30]
+Anderson                  Expires 27 June 2027                 [Page 30]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1733,7 +1733,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-                          Expires 27 June 2027                 [Page 31]
+Anderson                  Expires 27 June 2027                 [Page 31]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1789,7 +1789,7 @@ Appendix A.  Rule Format
 
 
 
-                          Expires 27 June 2027                 [Page 32]
+Anderson                  Expires 27 June 2027                 [Page 32]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -1829,7 +1829,7 @@ Appendix B.  Implementation Status
 
    There is one implementation: the Bareproof .NET libraries
    (https://github.com/magna-nz/bareproof) for issuers and verifiers, by
-   the authors of this document.  They are open source under the MIT
+   the author of this document.  They are open source under the MIT
    licence, and are ready for low-risk pilots.  They have been tested
    with the published Multipaz wallet library, version 0.103.0, on
    desktop Java.  They have not been tested on phones.
@@ -1840,16 +1840,20 @@ Appendix B.  Implementation Status
 
 Author's Address
 
-   The Bareproof Project
-   Email: magna.1989@protonmail.com
 
 
 
-                          Expires 27 June 2027                 [Page 33]
+
+
+Anderson                  Expires 27 June 2027                 [Page 33]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
 
+   Daniel Anderson
+   The Bareproof Project
+   Australia
+   Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
 
 
@@ -1897,8 +1901,4 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-
-
-
-
-                          Expires 27 June 2027                 [Page 34]
+Anderson                  Expires 27 June 2027                 [Page 34]
