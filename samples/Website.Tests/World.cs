@@ -38,8 +38,13 @@ internal sealed class World : IAsyncDisposable
         return world;
     }
 
-    /// <summary>Keeps cookies, and shows redirects instead of following them.</summary>
-    public HttpClient Browser(string address) => new(Handler(_apps)) { BaseAddress = new Uri(address) };
+    /// <summary>Shows redirects instead of following them. Keeps cookies, unless it is to act as many visitors.</summary>
+    public HttpClient Browser(string address, bool keepCookies = true)
+    {
+        var handler = Handler(_apps);
+        handler.UseCookies = keepCookies;
+        return new HttpClient(handler) { BaseAddress = new Uri(address) };
+    }
 
     /// <summary>What the user sees after signing in to the bank and pressing the button. No link if the bank cannot say yes.</summary>
     public async Task<(string? Link, string Code)> OfferAsync(string user, string fact = "age_over_18")

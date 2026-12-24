@@ -10,6 +10,7 @@
     <ProjectReference Include="../Issuer/Issuer.csproj" />
     <ProjectReference Include="../Website/Website.csproj" />
     <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
+    <None Include="../Website/Program.cs;../Issuer/Program.cs;../Over18/Program.cs" CopyToOutputDirectory="PreserveNewest" Link="Samples/$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)')))).txt" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

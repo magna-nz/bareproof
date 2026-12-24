@@ -11,6 +11,7 @@ using Bareproof.Testing;
 using Bareproof.Verifier.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Over18;
 
@@ -40,8 +41,10 @@ builder.Services.AddBareproofVerifier("https://shop.example", shop =>
 builder.Services.AddRateLimiter(limits =>
 {
     limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    limits.AddPolicy("visitors", http => RateLimitPartition.GetFixedWindowLimiter(Network(http),
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+    // Marks which addresses have the two limits below.
+    limits.AddPolicy("visitors", _ => RateLimitPartition.GetNoLimiter(""));
+    // A customer can have thousands of IPv6 /64 networks inside one /48. The smaller limit is first, so that one visitor cannot use up the shared one.
+    limits.GlobalLimiter = PartitionedRateLimiter.CreateChained(PerMinute(60, bits: 64), PerMinute(600, bits: 48));
 });
 
 var app = builder.Build();
@@ -81,17 +84,22 @@ for (var visit = 1; visit <= 2; visit++)
 Console.WriteLine($"   Each proof used up one credential. {wallet.CredentialsLeft(over18.Claim)} left. Nothing in the two proofs shows they came from the same person.");
 await app.StopAsync();
 
-// The network a visitor is in. One home or phone has a whole IPv6 /64 network, so its addresses share a limit.
-static string Network(HttpContext http)
+// The network a visitor is in. One home or phone has at least a whole IPv6 /64, so its addresses must share a limit.
+static string Network(HttpContext http, int bits)
 {
     var address = http.Connection.RemoteIpAddress ?? IPAddress.None;
     if (address.IsIPv4MappedToIPv6)
     {
         address = address.MapToIPv4();
     }
-    // All of an IPv4 address, or the first half of an IPv6 one.
-    return Convert.ToHexString(address.GetAddressBytes().Take(8).ToArray());
+    // All of an IPv4 address, or the start of an IPv6 one.
+    return Convert.ToHexString(address.GetAddressBytes().Take(bits / 8).ToArray());
 }
+
+static PartitionedRateLimiter<HttpContext> PerMinute(int calls, int bits) => PartitionedRateLimiter.Create<HttpContext, string>(http =>
+    http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>() is null
+        ? RateLimitPartition.GetNoLimiter("")
+        : RateLimitPartition.GetFixedWindowLimiter(Network(http, bits), _ => new FixedWindowRateLimiterOptions { PermitLimit = calls, Window = TimeSpan.FromMinutes(1) }));
 
 /// <summary>The issuer's own user records. Never sent anywhere.</summary>
 internal sealed class CityRecords : IAttributeSource
