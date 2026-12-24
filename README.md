@@ -32,10 +32,6 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 2. A **verifier**, such as a website or a mobile app, asks a yes/no question over OpenID4VP.
 3. The client, called the **wallet**, asks its owner, then sends a signed "yes" straight to the verifier.
 
-<div align="center">
-  <img src="docs/overview-diagram.svg" alt="The issuer signs a batch of credentials and gives them to the wallet. The verifier sends a signed request. The wallet answers with a signed yes. The issuer is never told where a proof is used." width="820" />
-</div>
-
 ## Specification
 
 Issuers, wallets and verifiers must all follow the [Bareproof Protocol Specification](https://magna-nz.github.io/bareproof/specification.html), so that they work together and keep people private. It can be implemented in any language. These .NET libraries are one implementation.
