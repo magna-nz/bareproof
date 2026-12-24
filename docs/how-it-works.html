@@ -61,6 +61,10 @@
 <p class="lede">What happens in each of the 12 steps, and the signatures, hashes and encryption used.</p>
 <p>The example is a person who proves to a wine shop that they are over 18. Their bank is the <strong>issuer</strong>, the shop is the <strong>verifier</strong>, and the <strong>wallet</strong> is part of <a href="add-to-apps.html#wallet">the bank's own app or a separate wallet app</a>.</p>
 <div style="max-width:760px"><figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="overview-diagram.svg"><img src="how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="960" height="540" style="width:100%;height:auto"></picture><figcaption><a href="how-it-works.mp4">Watch the video</a> to pause it or see it full screen.</figcaption></figure></div>
+<h3>What a credential is</h3>
+<p>A <strong>credential</strong> is a small statement, signed by the issuer, that one fact is true, such as "over 18". It holds the fact, a public key made for that credential alone, the dates it is valid, and the issuer's signature and certificate. It has no name or date of birth.</p>
+<p>The wallet keeps the matching private key, so a copied credential is useless to anyone else. Each credential is used once and then deleted, so two visits can't be linked by it. That is why the issuer signs a batch, 20 at most by default. The specification has the <a href="specification.html#terminology">exact definition</a>.</p>
+<h3>Protection in every step</h3>
 <p>Every signature is <strong>ML-DSA-65</strong> (<a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>), which is designed to resist quantum computers. Every message between the wallet and a server uses HTTPS.</p>
 </div>
 </div>

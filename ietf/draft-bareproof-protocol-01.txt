@@ -211,13 +211,13 @@ Internet-Draft             Bareproof Protocol              December 2026
    rule  The condition an issuer evaluates to decide a fact.
 
    credential  An mdoc, signed by an issuer, that states one fact and
-      holds one device key.
+      holds the public key of one device key.
 
    device key  An ML-DSA-65 key pair that the wallet makes for one
-      credential.
+      credential.  Its private key stays in the wallet.  A device key
+      that is sent, or held by an issuer or a verifier, is only the
+      public key.
 
-   proof  A credential together with a signature made by its device key
-      over one request.
 
 
 
@@ -225,6 +225,9 @@ Anderson                  Expires 27 June 2027                  [Page 4]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   proof  A credential together with a signature made by its device key
+      over one request.
 
    issuer  The party that decides facts about people it knows, and signs
       credentials.
@@ -269,9 +272,6 @@ Internet-Draft             Bareproof Protocol              December 2026
      |<-- 9. batch of credentials -------------------------|
 
                              Figure 1: Issuing
-
-
-
 
 
 
@@ -1979,6 +1979,9 @@ Appendix C.  Changes since Version 00
    *  More dates that software stores by default count as "not known" in
       a rule.
 
+   *  The definitions say that a credential holds only the public key of
+      its device key.
+
 Author's Address
 
    Daniel Anderson
@@ -1986,9 +1989,6 @@ Author's Address
    Australia
    Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
-
-
-
 
 
 
