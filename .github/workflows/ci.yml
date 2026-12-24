@@ -67,6 +67,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Start a cluster of one node, which holds every slot
         run: |
+          # Docker Hub sometimes refuses a download. If every try fails, the next command fails the job.
+          for wait in 5 15 30; do docker pull --quiet redis:8.2-alpine && break; sleep $wait; done
           docker run -d --name cluster --network host redis:8.2-alpine redis-server --cluster-enabled yes --cluster-announce-ip 127.0.0.1
           timeout 30 sh -c 'until docker exec cluster redis-cli ping; do sleep 1; done'
           docker exec cluster redis-cli cluster addslotsrange 0 16383
