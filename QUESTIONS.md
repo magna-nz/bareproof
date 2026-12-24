@@ -1,0 +1,57 @@
+# Open questions
+
+Questions to settle before version 01 of the [Internet-Draft](ietf/draft-bareproof-protocol-01.xml) is posted. The plan is to post it by late January 2027. The IETF takes no uploads from 22 February to 6 March 2027.
+
+When a question is answered, fill in its **Answer** with the date and the reason, change its status here, and update the specification to match.
+
+| # | Question | Status |
+|---|---|---|
+| [1](#1-is-one-day-short-enough) | Is one day short enough? | Open |
+| [2](#2-will-wallets-refill-every-day) | Will wallets refill every day? | Open |
+| [3](#3-is-the-privacy-cost-of-daily-dates-acceptable) | Is the privacy cost of daily dates acceptable? | Open |
+| [4](#4-does-the-new-iso-edition-change-the-credential-format) | Does the new ISO edition change the credential format? | Waiting for Multipaz |
+
+## 1. Is one day short enough?
+
+The shortest lifetime in draft 2 is one day, so a credential can outlast its fact by up to 2 days. Some facts may need less, such as a licence that has just been suspended.
+
+**Options**
+- Keep one day as the shortest, and tell issuers not to offer facts where 2 days would do harm.
+- Allow lifetimes in hours. Wallets would refill more often, and the dates would show more closely when a credential was collected.
+- Add a published list of withdrawn credentials. It acts sooner, but puts a number in every credential, and verifiers have to keep fetching the list.
+
+**Leaning towards:** keep one day.
+
+**Answer:** none yet.
+
+## 2. Will wallets refill every day?
+
+With a one-day lifetime, a wallet that has been offline for about two days has nothing valid to show. Phone systems also limit how often an app can run in the background. This has not been tested on a phone.
+
+**To find out**
+- How reliably Android and iPhone wallets can refill in the background.
+- What the owner sees when every credential has expired, and whether refilling at that moment is acceptable. It would tell the issuer roughly when the fact is being used.
+
+**Leaning towards:** test on real phones before recommending lifetimes under a week.
+
+**Answer:** none yet.
+
+## 3. Is the privacy cost of daily dates acceptable?
+
+A person is hidden among everyone with the same fact, issuer and dates. Daily dates make that group smaller than weekly ones, which matters most for small issuers.
+
+**Options**
+- Leave the choice to issuers, with the warning in section 13.
+- Set a smallest group size, below which an issuer should use weekly dates.
+
+**Leaning towards:** leave it to issuers, and consider suggesting a group size.
+
+**Answer:** none yet.
+
+## 4. Does the new ISO edition change the credential format?
+
+The second edition of ISO/IEC 18013-5 may require an `x5t` header in the issuer's signature. Our format refuses headers that it does not list, so this would change the specification and the libraries. We [asked the Multipaz community](https://github.com/openwallet-foundation/multipaz/discussions/2394) on 2026-12-24.
+
+**Leaning towards:** wait for their reply. If the header is required, add it in version 01.
+
+**Answer:** none yet.
