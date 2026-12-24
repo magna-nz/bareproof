@@ -9,6 +9,7 @@ using Bareproof.Issuer.AspNetCore;
 using Bareproof.Issuer.OpenId;
 using Bareproof.Redis;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.RateLimiting;
 using StackExchange.Redis;
 
 Bank.Build(args).Run();
@@ -41,8 +42,10 @@ public static class Bank
         builder.Services.AddRateLimiter(limits =>
         {
             limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            limits.AddPolicy("wallets", http => RateLimitPartition.GetFixedWindowLimiter(Network(http),
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+            // Marks which addresses have the two limits below.
+            limits.AddPolicy("wallets", _ => RateLimitPartition.GetNoLimiter(""));
+            // A customer can have thousands of IPv6 /64 networks inside one /48. The smaller limit is first, so that one visitor cannot use up the shared one.
+            limits.GlobalLimiter = PartitionedRateLimiter.CreateChained(PerMinute(60, bits: 64), PerMinute(600, bits: 48));
         });
 
         // Use your own sign-in here.
@@ -93,17 +96,22 @@ public static class Bank
         return app;
     }
 
-    /// <summary>The network a visitor is in. One home or phone has a whole IPv6 /64 network, so its addresses share a limit.</summary>
-    private static string Network(HttpContext http)
+    /// <summary>The network a visitor is in. One home or phone has at least a whole IPv6 /64, so its addresses must share a limit.</summary>
+    private static string Network(HttpContext http, int bits)
     {
         var address = http.Connection.RemoteIpAddress ?? IPAddress.None;
         if (address.IsIPv4MappedToIPv6)
         {
             address = address.MapToIPv4();
         }
-        // All of an IPv4 address, or the first half of an IPv6 one.
-        return Convert.ToHexString(address.GetAddressBytes().Take(8).ToArray());
+        // All of an IPv4 address, or the start of an IPv6 one.
+        return Convert.ToHexString(address.GetAddressBytes().Take(bits / 8).ToArray());
     }
+
+    private static PartitionedRateLimiter<HttpContext> PerMinute(int calls, int bits) => PartitionedRateLimiter.Create<HttpContext, string>(http =>
+        http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>() is null
+            ? RateLimitPartition.GetNoLimiter("")
+            : RateLimitPartition.GetFixedWindowLimiter(Network(http, bits), _ => new FixedWindowRateLimiterOptions { PermitLimit = calls, Window = TimeSpan.FromMinutes(1) }));
 
     private static IResult Page(string body) => Results.Content($"<!doctype html><html lang=\"en\"><title>Example Bank</title><h1>Example Bank</h1>{body}</html>", "text/html; charset=utf-8");
 }
