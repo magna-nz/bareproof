@@ -78,7 +78,7 @@
 <tr><td><strong>4. The wallet makes keys</strong></td><td>It makes one new key pair for each credential.</td><td>ML-DSA-65 key pairs.</td></tr>
 <tr><td><strong>5. The public keys are sent</strong></td><td>The wallet asks for its credentials. The private keys stay in the wallet.</td><td>Each new private key signs a proof that the wallet holds it. Each proof includes a nonce, a random value that works once, from the issuer. It expires within 5 minutes. The key from step 3 signs this request too.</td></tr>
 <tr><td><strong>6. The issuer signs</strong></td><td>It checks the proofs, checks its rule again, then makes one credential for each key.</td><td><strong>The issuer's signature</strong>, one for each credential. It covers a SHA-256 hash of the fact with 32 random bytes, that credential's public key, and the dates.</td></tr>
-<tr><td><strong>7. The credentials arrive</strong></td><td>The wallet checks them and stores them.</td><td>The wallet checks the issuer's signature, the hash, the dates and the certificate.</td></tr>
+<tr><td><strong>7. The credentials arrive</strong></td><td>The issuer sends them to the wallet, which checks and stores them.</td><td>The wallet checks the issuer's signature, the hash, the dates and the certificate.</td></tr>
 </tbody></table></div>
 </div>
 </div>
@@ -90,7 +90,7 @@
 <h2>Proving <a class="anchor" href="#proving" aria-label="Link to this section">#</a></h2>
 <p class="lede">The wallet and the verifier, over OpenID4VP.</p>
 <div class="table-wrap"><table><thead><tr><th>Step</th><th>What happens</th><th>Cryptography</th></tr></thead><tbody>
-<tr><td><strong>8. The verifier asks</strong></td><td>A request arrives for one fact, such as "over 18".</td><td>The verifier signs its request, which includes a new nonce. The wallet checks the signature against the verifier's certificate.</td></tr>
+<tr><td><strong>8. The verifier asks</strong></td><td>The verifier sends the wallet a request for one fact, such as "over 18".</td><td>The verifier signs its request, which includes a new nonce. The wallet checks the signature against the verifier's certificate.</td></tr>
 <tr><td><strong>9. The owner agrees</strong></td><td>The wallet shows who is asking and what will be shared.</td><td>None. Nothing is sent until the owner agrees.</td></tr>
 <tr><td><strong>10. The answer is sent</strong></td><td>One credential goes to the verifier. The wallet deletes that credential and its key.</td><td><strong>The wallet's signature</strong>, made with that credential's private key. It covers the verifier's identity, nonce, address for replies and encryption key. The answer is then <a href="#encryption">encrypted</a>.</td></tr>
 <tr><td><strong>11. The verifier checks it</strong></td><td>It decrypts the answer. If any check fails, the proof is refused.</td><td>It checks both signatures, the hash and the dates, that the answer was made for this request, and that it trusts the issuer.</td></tr>
