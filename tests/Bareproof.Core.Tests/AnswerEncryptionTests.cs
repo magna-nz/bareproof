@@ -28,6 +28,9 @@ public class AnswerEncryptionTests
         Assert.Null(error.InnerException);
     }
 
+    [Fact]
+    public void The_check_for_health_pages_passes_when_encryption_works() => AnswerEncryption.CheckWorks();
+
     /// <summary>Encrypts by hand with any header, so that only the header can be the reason for a refusal.</summary>
     private static string Seal(Action<JsonObject> change, string? encryptedKey = null, int nonceSize = 12, int tagSize = 16)
     {

@@ -61,8 +61,8 @@
 <p class="lede">.NET libraries for age and attribute verification with minimal data disclosure, built on ISO and OpenID standards.</p>
 <p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives one-time credentials to the client, called the <strong>wallet</strong>, over OpenID4VCI. A <strong>verifier</strong> asks a yes/no question over OpenID4VP. The wallet asks its owner, then sends a signed "yes" straight to the verifier.</p>
 <p><strong>The wallet doesn't have to be a separate wallet app.</strong> An issuer can <a href="add-to-apps.html#wallet">build it into its own app</a>, such as a bank's app. It can also be a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Either kind can use an open-source library such as <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>.</p>
-<p>The verifier doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
-<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="overview-diagram.svg"><img src="how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="960" height="540" style="width:100%;height:auto"></picture><figcaption>Proving you are over 18, in 12 steps. <a href="how-it-works.mp4">Watch the video</a> to pause it or see it full screen, or <a href="how-it-works.html">read what happens in each step</a>.</figcaption></figure>
+<p>The proof shows the fact, who issued it and its dates. It holds no name, birthday or account number, and nothing a verifier could use to recognise the same person next time. Logins, cookies and IP addresses are separate, and can still identify someone. The issuer isn't told where a proof was used.</p>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="overview-diagram.svg"><img src="how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes and which bank signed it." width="960" height="540" style="width:100%;height:auto"></picture><figcaption>Proving you are over 18, in 12 steps. <a href="how-it-works.mp4">Watch the video</a> to pause it or see it full screen, or <a href="how-it-works.html">read what happens in each step</a>.</figcaption></figure>
 <h3>The specification</h3>
 <p>Issuers, wallets and verifiers can come from different suppliers, so each must follow the same rules. The <a href="specification.html"><strong>Bareproof Protocol Specification</strong></a> sets them out. It can be implemented in any language, and these .NET libraries are one implementation. The <a href="specification-summary.html">summary</a> covers the main rules in one page.</p>
 <div class="table-wrap"><table><thead><tr><th>If you build</th><th>You must follow</th></tr></thead><tbody>
@@ -80,7 +80,7 @@
 </tbody></table></div>
 <p>There is no Bareproof wallet app. Any app that supports these standards, including ML-DSA-65 signatures, can be the wallet. <a href="standards.html">See every standard, and what is supported.</a></p>
 <h3>Compared with uploading an ID</h3>
-<p>An ID scan gives a site everything on the card, and that copy can leak. A Bareproof proof contains no personal details for the site to store or lose.</p>
+<p>An ID scan gives a site everything on the card, and that copy can leak. A Bareproof proof holds one yes/no fact and none of the details on the card.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Install</span><span class="cb-lang">bash</span></div><pre><code class="language-bash"># For an issuer
 dotnet add package Bareproof.Issuer.AspNetCore
@@ -105,7 +105,7 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 <p>The verifier checks that a trusted issuer signed the credential, that it is in date, and that the wallet signed <em>this</em> request. A copied answer is useless anywhere else.</p>
 <h3>What keeps people anonymous</h3>
 <ul>
-<li><strong>Each credential is used once</strong>, so two visits have nothing in common.</li>
+<li><strong>Each credential is used once</strong>, so two proofs share only what everyone in the same group shares: the fact, the issuer and the dates.</li>
 <li><strong>Everyone gets the same dates.</strong> They are rounded to the week, so they don't show when someone signed up.</li>
 <li><strong>Unknown fields are refused.</strong> An issuer can't slip a hidden tag into a credential.</li>
 <li><strong>Only a yes is ever issued.</strong> A "no" is never put in a credential.</li>

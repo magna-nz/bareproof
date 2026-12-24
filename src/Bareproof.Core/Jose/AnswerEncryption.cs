@@ -97,6 +97,17 @@ public static class AnswerEncryption
         }
     }
 
+    /// <summary>For health checks. Encrypts a fixed text to a new key and decrypts it again.</summary>
+    /// <remarks>Unlike <see cref="Decrypt"/> it throws the real reason, because no sender has any part in it.</remarks>
+    internal static void CheckWorks()
+    {
+        var text = "Bareproof health check."u8;
+        var key = CreateKey();
+        using var jwk = JsonDocument.Parse(key.PublicJwk.ToJsonString());
+        var decrypted = DecryptCore(key.PrivateKeyPkcs8, key.PublicJwk["kid"]!.GetValue<string>(), Encrypt(jwk.RootElement, text), 1024);
+        if (!text.SequenceEqual(decrypted)) throw new CryptographicException("Encryption does not give back the same text.");
+    }
+
     private static byte[] DecryptCore(byte[] privateKeyPkcs8, string expectedKeyId, string compactJwe, int maxChars)
     {
         Require(compactJwe.Length <= maxChars);

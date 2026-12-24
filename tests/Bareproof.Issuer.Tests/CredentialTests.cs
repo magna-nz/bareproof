@@ -117,12 +117,12 @@ public class CredentialTests
         { "[]", "invalid_credential_request" },
         { "{", "invalid_credential_request" },
         { "{}", "invalid_credential_request" },
-        { """{"proofs":PROOFS}""", "invalid_credential_request" },
-        { """{"credential_configuration_id":"age_over_18","credential_identifier":"age_over_18","proofs":PROOFS}""", "invalid_credential_request" },
-        { """{"credential_configuration_id":"age_over_18","credential_configuration_id":"age_over_18","proofs":PROOFS}""", "invalid_credential_request" },
-        { """{"credential_configuration_id":"member_v1","proofs":PROOFS}""", "unknown_credential_configuration" },
-        { """{"credential_configuration_id":1,"proofs":PROOFS}""", "unknown_credential_configuration" },
-        { """{"credential_identifier":"member_v1","proofs":PROOFS}""", "unknown_credential_identifier" },
+        { """{"proofs":<PROOFS>}""", "invalid_credential_request" },
+        { """{"credential_configuration_id":"age_over_18","credential_identifier":"age_over_18","proofs":<PROOFS>}""", "invalid_credential_request" },
+        { """{"credential_configuration_id":"age_over_18","credential_configuration_id":"age_over_18","proofs":<PROOFS>}""", "invalid_credential_request" },
+        { """{"credential_configuration_id":"member_v1","proofs":<PROOFS>}""", "unknown_credential_configuration" },
+        { """{"credential_configuration_id":1,"proofs":<PROOFS>}""", "unknown_credential_configuration" },
+        { """{"credential_identifier":"member_v1","proofs":<PROOFS>}""", "unknown_credential_identifier" },
         { """{"credential_identifier":"age_over_18"}""", "invalid_proof" },
         { """{"credential_identifier":"age_over_18","proof":{"proof_type":"jwt"}}""", "invalid_proof" },
         { """{"credential_identifier":"age_over_18","proofs":[]}""", "invalid_proof" },
@@ -131,11 +131,11 @@ public class CredentialTests
         { """{"credential_identifier":"age_over_18","proofs":{"jwt":[1]}}""", "invalid_proof" },
         { """{"credential_identifier":"age_over_18","proofs":{"jwt":"x"}}""", "invalid_proof" },
         { """{"credential_identifier":"age_over_18","proofs":{"jwt":["x"],"attestation":["x"]}}""", "invalid_proof" },
-        { """{"credential_identifier":"age_over_18","proofs":{"attestation":["x"],"jwt":JWTS}}""", "invalid_proof" },
-        { """{"credential_identifier":"age_over_18","proofs":{"jwt":JWTS}}""", "" },
+        { """{"credential_identifier":"age_over_18","proofs":{"attestation":["x"],"jwt":<JWTS>}}""", "invalid_proof" },
+        { """{"credential_identifier":"age_over_18","proofs":{"jwt":<JWTS>}}""", "" },
         { """{"credential_identifier":"age_over_18","proofs":{"attestation":["x"]}}""", "invalid_proof" },
-        { """{"credential_identifier":"age_over_18","proofs":PROOFS,"unknown":{"is":"ignored"}}""", "" },
-        { """{"credential_configuration_id":"age_over_18","proofs":PROOFS}""", "" },
+        { """{"credential_identifier":"age_over_18","proofs":<PROOFS>,"unknown":{"is":"ignored"}}""", "" },
+        { """{"credential_configuration_id":"age_over_18","proofs":<PROOFS>}""", "" },
     };
 
     [Theory, MemberData(nameof(Bodies))]
@@ -143,7 +143,7 @@ public class CredentialTests
     {
         var wallet = await Wallet.ReadyAsync(_world);
         var proofs = (await wallet.BodyAsync())["proofs"]!;
-        body = body.Replace("PROOFS", proofs.ToJsonString()).Replace("JWTS", proofs["jwt"]!.ToJsonString());
+        body = body.Replace("<PROOFS>", proofs.ToJsonString()).Replace("<JWTS>", proofs["jwt"]!.ToJsonString());
         var reply = await _world.Issuer.CredentialAsync("application/json", Encoding.UTF8.GetBytes(body),
             [$"DPoP {wallet.AccessToken}"], [await wallet.CredentialDpop().SignAsync(wallet.DpopKey)]);
         if (error == "") { reply.AssertOk(); return; }

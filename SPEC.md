@@ -320,11 +320,13 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 The result never includes the device key, certificate, dates or any other identifier.
 
 ### The wallet must check before asking the user
-The JWT signature against its `x5c` certificate; `client_id` in the link, JWT and certificate; `response_uri` is HTTPS with the same host as `client_id`; `request_uri` is HTTPS; `aud`; `exp`; exactly one claim in each entry; and no entry or fact twice in one group, which would use up extra credentials. It refuses a request with `transaction_data`. It follows no redirects.
+The JWT signature against its `x5c` certificate; `client_id` in the link, JWT and certificate; `response_uri` is HTTPS with the same host as `client_id`; `request_uri` is HTTPS; `aud`; `exp`, against the time **after** the request was fetched; exactly one claim in each entry; and no entry or fact twice in one group, which would use up extra credentials. It refuses a request with `transaction_data`. It follows no redirects.
+
+After the user agrees, and before it uses up a credential, it checks again that neither the request nor a chosen credential has expired. If one has, it stops, sends nothing and uses up nothing.
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
@@ -421,7 +423,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
   - All keys share one hash tag, so a cluster keeps them on one node.
   - Stored values include user IDs and the private keys of answers still on their way. Use TLS and a password.
 - Codes and tokens are stored only as SHA-256 hashes. Session IDs too.
-- **Never logged:** codes, tokens, attributes, device keys, credentials, session IDs or full messages.
+- **Never logged:** codes, tokens, attributes, device keys, credentials, hashes of any of these, session IDs or full messages.
 
 ## 11. Signed trust lists
 
@@ -1142,7 +1144,7 @@ namespace Bareproof.Redis
 - A wrong option or a missing service stops the app from starting. In-memory storage outside development logs a warning.
 - The cookie holds 32 random bytes. It is `Secure`, `HttpOnly` and `SameSite=Lax`, and its `__Host-` prefix stops subdomains from setting it. The library **must** match cookie names exactly. ASP.NET Core ignores case, and a browser may protect only the exact prefix.
 - Health replies name only the exception's type. The log also has a `SigningKeyException`'s message. Failures of the issuer's own are logged as warnings, and bad requests as information.
-- A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
+- A health check signs the fixed text `Bareproof health check. This is not a credential.` with the current key, at most once a minute, or every 3 seconds while it fails. Each issuer and each verifier on a server does this for itself. So a key that can be read but not used is noticed within about a minute. A verifier that asks for encrypted answers also encrypts and decrypts a fixed text with a new key at each check, because a server that cannot decrypt would refuse every wallet with the same 400 as a bad answer. An issuer is ready only if its certificate outlasts a credential issued now. They do not notice a store that is full, so watch its memory too.
 - The app **must** add a rate limit to its own page that starts a proof, as well as to the wallet endpoints. Anyone can open that page, and each start stores three entries for the request's lifetime plus 2 minutes: 4 minutes by default. The limit **must** count an IPv6 /64 network as one visitor, because one connection has at least that many addresses. A home often has 256 of those networks and a company 65,536, so each /48 **must** have a limit of its own too, larger than for one visitor. Check the smaller limit first, so that one visitor cannot use up the shared one. A limit on everyone together is not a substitute: one attacker could use it up and shut everyone else out.
 - An issuer and a verifier run by the same organisation **should** have separate stores, so that filling one cannot stop the other. Entries expire by the store's clock, so keep it in step with the servers' clocks.
 - From the moment it uses up a wallet's answer, the verifier finishes even if the wallet disconnects.

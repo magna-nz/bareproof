@@ -111,7 +111,7 @@
 <li>Choose a lifetime for each fact, and keep it short if the fact can stop being true without warning.</li>
 <li>Give everyone the same dates for a fact. They are rounded to the week, or to the day if the lifetime is under a week.</li>
 <li>Issue only if your records show that the fact will stay true until the credential expires.</li>
-<li>Never store or log the wallet's keys or the credentials.</li>
+<li>Never store or log the wallet's keys or the credentials, or hashes of them.</li>
 <li>Publish a new certificate before you start using it.</li>
 </ul>
 <p><a href="specification.html#issuer-requirements">All issuer requirements</a> · <a href="specification.html#issuing">Issuing messages</a> · <a href="publish.html">What issuers publish</a> · <a href="issuer.html">Do it in .NET</a></p>
@@ -132,11 +132,12 @@
 <li>Check each one: the signature, the certificate, the dates, and that there is nothing extra in it.</li>
 <li>When a verifier asks, check its signature and that its address matches its certificate.</li>
 <li>Show the owner who is asking and what will be shared, and wait for them to agree.</li>
-<li>Sign the answer with an unused credential's key. Delete that credential and key, then send the answer.</li>
+<li>Check again that the request and the credential have not expired.</li>
+<li>Sign the answer with an unused credential's key. Permanently delete that credential and key, then send the answer.</li>
 </ol>
 <h3>What to be careful of</h3>
 <ul>
-<li>Never use a credential twice, even if sending fails.</li>
+<li>Never use a credential twice, even if sending fails or a backup is restored. If no unused one is left, stop.</li>
 <li>Never tell the issuer, or anyone else, where a credential was used.</li>
 <li>Collect more at a random time, not straight after using one.</li>
 </ul>
@@ -190,7 +191,7 @@
 <li>It shows that a phone holds a credential, not who is holding the phone.</li>
 <li>A credential can't be recalled. If a fact stops being true, refills stop, and credentials already in the wallet work until they expire.</li>
 </ul>
-<p>The full specification covers <a href="specification.html#security-considerations">security</a> and <a href="specification.html#privacy">privacy</a> in detail. It is a draft, and nobody outside the project has reviewed it. This page describes draft 2. The Bareproof libraries <a href="specification.html#sotd">don't have separate lifetimes for each fact yet</a>.</p>
+<p>The full specification covers <a href="specification.html#security-considerations">security</a> and <a href="specification.html#privacy">privacy</a> in detail. It is a draft, and no outside security expert has reviewed it. This page describes draft 2. The Bareproof libraries <a href="specification.html#sotd">don't have separate lifetimes for each fact yet</a>.</p>
 </div>
 <div class="rail"></div>
 </div>

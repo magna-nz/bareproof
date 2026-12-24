@@ -6,18 +6,18 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 
 | Piece | State | Evidence |
 |---|---|---|
-| [Protocol specification](https://magna-nz.github.io/bareproof/specification.html) | Draft 1 | Written from SPEC.md and the code. Nobody outside has reviewed or implemented it |
+| [Protocol specification](https://magna-nz.github.io/bareproof/specification.html) | Draft 1 | Written from SPEC.md and the code. No outside security expert has reviewed it, and nobody outside has implemented it |
 | [Internet-Draft](https://datatracker.ietf.org/doc/draft-bareproof-protocol/) of the specification | Version 00 posted on 2026-12-24. It has no formal standing in the IETF. It expires on 2027-06-27 unless it is updated | [Feedback was requested](https://github.com/openwallet-foundation/multipaz/discussions/2394) on 2026-12-24. Same text in the IETF's format. The IETF's own tool, xml2rfc 3.35.0, gives no errors or warnings. The posted file is identical to [ours](ietf/draft-bareproof-protocol-00.xml) |
 | Draft 2 of the specification: a lifetime for each fact | Text drafted, not posted to the IETF. Not built | In the [specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) and [ietf/draft-bareproof-protocol-01.xml](ietf/draft-bareproof-protocol-01.xml). [SPEC.md](SPEC.md) lists the code that must change, and [QUESTIONS.md](QUESTIONS.md) the questions to settle first |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 104 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers |
-| Core: credentials, signatures, certificates, JSON | Done | 1,016 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 1,017 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 240 tests, 20,000 random rules compared with a separate simple model |
-| Answer encryption, trust lists, secret sources | Done | 262 new tests. Encryption checked against Node and RFC 7518 |
+| Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 276 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 161 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
-| Test wallet | Done | 139 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Verifier (OpenID4VP) | Done | 163 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
+| Test wallet | Done | 146 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 103 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -40,9 +40,9 @@ Each case counts once, including each row of a test that runs on several inputs.
 
 | Kind | Tests | Where |
 |---|---|---|
-| Unit | 1,512 | Core 1,016, issuer 276, verifier 161, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 315 | Issuer, wallet and site together 139, web hosting 103, Redis 35, attacks 19, samples 19 |
-| **Total in .NET** | **1,827** | |
+| Unit | 1,515 | Core 1,017, issuer 276, verifier 163, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 322 | Issuer, wallet and site together 146, web hosting 103, Redis 35, attacks 19, samples 19 |
+| **Total in .NET** | **1,837** | |
 | Multipaz wallet, in Java | 104 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -84,3 +84,5 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-24:** The README, docs and animation now say plainly that the wallet doesn't have to be a separate wallet app. An issuer can build it into its own app, for example with Multipaz.
 - **2026-12-24:** Added a docs page, How it works, with the 12 steps from the animation and the signatures, hashes and encryption used in each. The README links to it.
 - **2026-12-24:** The specification's definitions, and version 01 of the Internet-Draft, now say that a credential holds only the public key of its device key. This is a clearer wording, not a change to the format.
+- **2026-12-25:** An external review of the project found no way to forge a proof, and one fault in the code, in the test wallet. It was not a formal security audit. If a request or credential expired while the user was deciding, the wallet used up a credential on an answer the verifier then refused. It now checks the time after fetching a request, and again after the user agrees. A verifier's health check now also tests answer encryption.
+- **2026-12-25:** The same review led to clearer privacy wording in the docs, which now say what a proof does show: the fact, the issuer and the dates. Draft 2 of the specification now covers expiry while the user decides, permanent deletion of used credentials, and fingerprints of proofs. The wallet guide now warns that Multipaz 0.103.0 keeps used credentials, and presents one again when it runs out.
