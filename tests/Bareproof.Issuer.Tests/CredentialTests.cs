@@ -163,6 +163,50 @@ public class CredentialTests
         (await wallet.SendCredentialAsync(body)).AssertOk();
     }
 
+    /// <summary>A host asks this before it reads a large body, so it must agree with the full check.</summary>
+    [Theory]
+    [InlineData("no token")]
+    [InlineData("two tokens")]
+    [InlineData("bearer")]
+    [InlineData("unknown token")]
+    [InlineData("used token")]
+    [InlineData("expired token")]
+    [InlineData("another key")]
+    [InlineData("no proof")]
+    [InlineData("proof for another address")]
+    public async Task Without_a_working_token_nothing_need_be_read(string problem)
+    {
+        var wallet = await Wallet.ReadyAsync(_world);
+        if (problem == "used token") (await wallet.SendCredentialAsync()).AssertOk();
+        if (problem == "expired token") _world.Clock.Now += TimeSpan.FromMinutes(10);
+        if (problem == "unknown token") wallet.AccessToken = "x";
+        string[] authorization = problem switch
+        {
+            "no token" => [],
+            "two tokens" => [$"DPoP {wallet.AccessToken}", $"DPoP {wallet.AccessToken}"],
+            "bearer" => [$"Bearer {wallet.AccessToken}"],
+            _ => [$"DPoP {wallet.AccessToken}"],
+        };
+        var proof = problem == "proof for another address" ? wallet.TokenDpop() : wallet.CredentialDpop();
+        string[] dpop = problem == "no proof" ? [] : [await proof.SignAsync(problem == "another key" ? Wallet.NewKey() : wallet.DpopKey)];
+        var body = Encoding.UTF8.GetBytes((await wallet.BodyAsync()).ToJsonString());
+
+        var early = await _world.Issuer.RefuseWithoutTokenAsync(authorization, dpop);
+        Assert.Equal(401, early!.Status);
+        Assert.Equal(await _world.Issuer.CredentialAsync("application/json", body, authorization, dpop), early);
+    }
+
+    [Fact]
+    public async Task Checking_the_token_early_uses_nothing_up()
+    {
+        var wallet = await Wallet.ReadyAsync(_world);
+        string[] authorization = [$"DPoP {wallet.AccessToken}"], dpop = [await wallet.CredentialDpop().SignAsync(wallet.DpopKey)];
+        var marks = _world.Store.Marks;
+        for (var i = 0; i < 50; i++) Assert.Null(await _world.Issuer.RefuseWithoutTokenAsync(authorization, dpop));
+        Assert.Equal(marks, _world.Store.Marks);
+        (await _world.Issuer.CredentialAsync("application/json", Encoding.UTF8.GetBytes((await wallet.BodyAsync()).ToJsonString()), authorization, dpop)).AssertOk();
+    }
+
     [Fact]
     public async Task Someone_who_turns_18_before_the_credential_expires_must_wait()
     {

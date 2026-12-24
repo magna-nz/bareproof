@@ -116,7 +116,7 @@ public sealed class OpenIdVerifier
         }
     }
 
-    /// <summary>For <c>POST {ResponseUriBase}/{answerId}</c>. Do not read more than 256 KiB of the body.</summary>
+    /// <summary>For <c>POST {ResponseUriBase}/{answerId}</c>. Do not read more than 256 KiB of the body, or wait long for it.</summary>
     /// <param name="contentType">The header as sent. Join repeated ones with a comma.</param>
     public async Task<ProtocolReply> ReceiveAnswerAsync(string answerId, string? contentType, ReadOnlyMemory<byte> body, CancellationToken ct = default)
     {

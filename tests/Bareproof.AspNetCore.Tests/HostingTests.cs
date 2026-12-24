@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.RateLimiting;
 using Bareproof.AspNetCore.Tests.Support;
@@ -6,10 +9,12 @@ using Bareproof.Core;
 using Bareproof.Core.Keys;
 using Bareproof.Issuer.AspNetCore;
 using Bareproof.Issuer.OpenId;
+using Bareproof.Testing;
 using Bareproof.Verifier.AspNetCore;
 using Bareproof.Verifier.OpenId;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -75,8 +80,7 @@ public class HostingTests
     }
 
     [Theory]
-    [InlineData("https://id.example/token", 1024 * 1024)]
-    [InlineData("https://id.example/credential", 1024 * 1024)]
+    [InlineData("https://id.example/token", 16 * 1024)]
     [InlineData("https://shop.example/bareproof/response/x", 256 * 1024)]
     public async Task Large_bodies_are_refused_with_or_without_a_stated_length(string url, int limit)
     {
@@ -94,6 +98,62 @@ public class HostingTests
                 if (isTooLarge) Assert.Equal("""{"error":"invalid_request"}""", await reply.Content.ReadAsStringAsync());
             }
         }
+    }
+
+    [Fact]
+    public async Task A_batch_request_may_be_1_MiB_and_no_more()
+    {
+        await using var app = await LiveApp.StartAsync();
+        foreach (var isChunked in new[] { false, true })
+        {
+            var size = 1024 * 1024 + 1;
+            var credentials = new ChangedCredentialRequests(app.Handler(), body => new ByteArrayContent([.. body, .. Enumerable.Repeat((byte)' ', size - body.Length)]), isChunked);
+            var wallet = new TestWallet(credentials, app.Trust);
+            var offer = (await app.OfferAsync())!;
+            await Assert.ThrowsAnyAsync<Exception>(() => wallet.CollectAsync(offer.Link, offer.TransactionCode, 1));
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, credentials.Status);
+
+            size--;
+            offer = (await app.OfferAsync())!;
+            Assert.Equal(1, await wallet.CollectAsync(offer.Link, offer.TransactionCode, 1));
+        }
+    }
+
+    /// <summary>Otherwise anyone could fill the memory by starting many large requests and finishing none.</summary>
+    [Theory]
+    [InlineData("/credential", 1024 * 1024, "401")]
+    [InlineData("/token", 16 * 1024 + 1, "413")]
+    public async Task A_stranger_is_refused_before_a_large_body_is_read(string path, int size, string status)
+    {
+        await using var app = await LiveApp.StartAsync();
+        await using var connection = await StartRequestAsync(app, $"POST {path} HTTP/1.1\r\nHost: id.example\r\nContent-Type: application/json\r\nContent-Length: {size}\r\n\r\n");
+        Assert.StartsWith($"HTTP/1.1 {status} ", await ReadStartAsync(connection));
+    }
+
+    /// <summary>Nothing more is sent after the first few bytes. The clock runs 100 times too fast.</summary>
+    [Theory]
+    [InlineData("id.example", "/token")]
+    [InlineData("shop.example", "/bareproof/response/x")]
+    public async Task An_unfinished_body_is_given_up_after_30_seconds(string host, string path)
+    {
+        var clock = new FastClock();
+        await using var app = await LiveApp.StartAsync(b => UseOnlyOurTimeLimit(b, clock));
+        await using var connection = await StartRequestAsync(app, $"POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 1000\r\n\r\ngrant_type=");
+        Assert.StartsWith("HTTP/1.1 408 ", await ReadStartAsync(connection));
+        Assert.Contains(TimeSpan.FromSeconds(30), clock.Timers);
+    }
+
+    [Fact]
+    public async Task An_unfinished_batch_request_is_given_up_too_and_the_token_still_works()
+    {
+        await using var app = await LiveApp.StartAsync(b => UseOnlyOurTimeLimit(b, new FastClock()));
+        var captured = new CapturedCredentialRequest(app.Handler());
+        var offer = (await app.OfferAsync())!;
+        await Assert.ThrowsAnyAsync<Exception>(() => new TestWallet(captured, app.Trust).CollectAsync(offer.Link, offer.TransactionCode, 1));
+        var half = captured.Body.Length / 2;
+
+        await using (var slow = await StartRequestAsync(app, captured.Head + captured.Body[..half])) Assert.StartsWith("HTTP/1.1 408 ", await ReadStartAsync(slow));
+        await using (var whole = await StartRequestAsync(app, captured.Head + captured.Body)) Assert.StartsWith("HTTP/1.1 200 ", await ReadStartAsync(whole));
     }
 
     [Theory]
@@ -119,12 +179,8 @@ public class HostingTests
     public async Task The_content_type_may_come_on_two_lines(string second, string error)
     {
         await using var app = await LiveApp.StartAsync();
-        using var socket = new System.Net.Sockets.TcpClient();
-        await socket.ConnectAsync(IPAddress.Loopback, app.Port);
-        await using var tls = new System.Net.Security.SslStream(socket.GetStream(), false, (_, _, _, _) => true);
-        await tls.AuthenticateAsClientAsync("id.example");
-        await tls.WriteAsync(Encoding.ASCII.GetBytes("POST /token HTTP/1.1\r\nHost: id.example\r\nConnection: close\r\nContent-Length: 12\r\n"
-            + $"Content-Type: application/x-www-form-urlencoded\r\nContent-Type: {second}\r\n\r\ngrant_type=x"));
+        await using var tls = await StartRequestAsync(app, "POST /token HTTP/1.1\r\nHost: id.example\r\nConnection: close\r\nContent-Length: 12\r\n"
+            + $"Content-Type: application/x-www-form-urlencoded\r\nContent-Type: {second}\r\n\r\ngrant_type=x");
         Assert.Contains($$"""{"error":"{{error}}"}""", await new StreamReader(tls).ReadToEndAsync());
     }
 
@@ -293,6 +349,77 @@ public class HostingTests
     {
         Assert.Equal(["IssuerHosting", "IssuerSetup"], typeof(IssuerHosting).Assembly.GetExportedTypes().Select(t => t.Name));
         Assert.Equal(["BrowserProofs", "SiteSetup", "VerifierHosting"], typeof(VerifierHosting).Assembly.GetExportedTypes().Select(t => t.Name).Order());
+    }
+
+    /// <summary>Sends exactly this text, which HttpClient would not.</summary>
+    private static async Task<SslStream> StartRequestAsync(LiveApp app, string text)
+    {
+        var socket = new TcpClient();
+        await socket.ConnectAsync(IPAddress.Loopback, app.Port);
+        var tls = new SslStream(socket.GetStream(), false, (_, _, _, _) => true);
+        await tls.AuthenticateAsClientAsync("id.example");
+        await tls.WriteAsync(Encoding.ASCII.GetBytes(text));
+        return tls;
+    }
+
+    private static async Task<string> ReadStartAsync(SslStream connection)
+    {
+        var buffer = new byte[64];
+        var length = await connection.ReadAtLeastAsync(buffer, 13).AsTask().WaitAsync(TimeSpan.FromSeconds(20));
+        return Encoding.ASCII.GetString(buffer, 0, length);
+    }
+
+    /// <summary>The web server's own limit is off. It gives up only on a sender who averages under 240 bytes a second, so 1 MiB sent at once would buy over an hour.</summary>
+    private static void UseOnlyOurTimeLimit(WebApplicationBuilder builder, FastClock clock)
+    {
+        builder.Services.AddSingleton<TimeProvider>(clock);
+        builder.WebHost.ConfigureKestrel(k => k.Limits.MinRequestBodyDataRate = null);
+    }
+
+    /// <summary>Its timers go off 100 times too early, and are remembered.</summary>
+    private sealed class FastClock : TimeProvider
+    {
+        public ConcurrentQueue<TimeSpan> Timers { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Timers.Enqueue(dueTime);
+            return base.CreateTimer(callback, state, dueTime > TimeSpan.Zero ? dueTime / 100 : dueTime, period);
+        }
+    }
+
+    /// <summary>Changes the body of each request for credentials on its way, and remembers the last status.</summary>
+    private sealed class ChangedCredentialRequests(HttpMessageHandler inner, Func<byte[], HttpContent> change, bool isChunked) : DelegatingHandler(inner)
+    {
+        public HttpStatusCode Status { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.AbsolutePath != "/credential") return await base.SendAsync(request, ct);
+            var type = request.Content!.Headers.ContentType;
+            request.Content = change(await request.Content.ReadAsByteArrayAsync(ct));
+            request.Content.Headers.ContentType = type;
+            if (isChunked) request.Headers.TransferEncodingChunked = true;
+            var reply = await base.SendAsync(request, ct);
+            Status = reply.StatusCode;
+            return reply;
+        }
+    }
+
+    /// <summary>Keeps the request for credentials instead of sending it.</summary>
+    private sealed class CapturedCredentialRequest(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        public string Head { get; private set; } = "";
+        public string Body { get; private set; } = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.AbsolutePath != "/credential") return await base.SendAsync(request, ct);
+            Body = await request.Content!.ReadAsStringAsync(ct);
+            var headers = request.Headers.Concat(request.Content.Headers).Where(h => h.Key != "Content-Length").Select(h => $"{h.Key}: {h.Value.Single()}\r\n");
+            Head = $"POST /credential HTTP/1.1\r\nHost: id.example\r\nContent-Length: {Body.Length}\r\n{string.Concat(headers)}\r\n";
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
     }
 
     private sealed class SocketsHttpHandlerWithoutCookies : DelegatingHandler
