@@ -252,6 +252,9 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <li>Allow ML-DSA-65 signatures.</li>
 <li>Collect credentials when the user opens an issuer's link.</li>
 <li>Answer when the user opens a verifier's link.</li>
+<li>Before each answer, check that an unused credential is left and still in date. If not, stop and collect more. <strong>Multipaz 0.103.0 doesn't do this:</strong> when it runs out, it presents a used credential again, which lets verifiers link visits.</li>
+<li>After the user agrees, check that the request hasn't expired in the meantime.</li>
+<li>Keep credentials and their keys out of backups, so that a used one can't come back.</li>
 </ol>
 <p>The code here is from our test program, which runs on desktop Java. It has not been tried on a phone. A real app must also show the user who is asking and what will be shared, and collect new credentials before the old ones run out. See <a href="wallets.html">Wallets</a>.</p>
 </div>

@@ -15,7 +15,7 @@
   <g text-anchor="middle" fill="#5b6b7f" font-size="12">
     <text x="120" y="126">Knows the birthday</text><text x="120" y="144">Checks its rule</text><text x="120" y="162">Signs each "yes"</text>
     <text x="380" y="126">Part of a phone app</text><text x="380" y="144">Asks before sharing</text><text x="380" y="162">Signs each answer</text>
-    <text x="640" y="126">Asks "over 18?"</text><text x="640" y="144">Checks both signatures</text><text x="640" y="162">Receives only a "yes"</text>
+    <text x="640" y="126">Asks "over 18?"</text><text x="640" y="144">Checks both signatures</text><text x="640" y="162">Learns "yes" and the issuer</text>
   </g>
   <g fill="none" stroke-width="1.8">
     <line x1="212" y1="125" x2="286" y2="125" stroke="#3e5470" marker-end="url(#a)"/>

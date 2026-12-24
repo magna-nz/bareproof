@@ -32,7 +32,14 @@ With a one-day lifetime, a wallet that has been offline for about two days has n
 - How reliably Android and iPhone wallets can refill in the background.
 - What the owner sees when every credential has expired, and whether refilling at that moment is acceptable. It would tell the issuer roughly when the fact is being used.
 
-**Leaning towards:** test on real phones before recommending lifetimes under a week.
+**Options when nothing valid and unused is left**
+- Never collect at that moment. The owner has to wait for the next refill at a random time.
+- Collect only when the owner chooses to, after a warning that the issuer could tell roughly when they are using the fact. It would not learn where.
+- Collect automatically. This is the easiest for the owner, but every such refill shows the issuer when the fact was used.
+
+Whichever is chosen, the wallet never presents a used credential again. The rule about random times would then need to say that it covers automatic refills, not the first collection or one that the owner starts.
+
+**Leaning towards:** collect only when the owner chooses to, and test on real phones before recommending lifetimes under a week.
 
 **Answer:** none yet.
 

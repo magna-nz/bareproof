@@ -326,7 +326,7 @@ After the user agrees, and before it uses up a credential, it checks again that 
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
@@ -423,7 +423,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
   - All keys share one hash tag, so a cluster keeps them on one node.
   - Stored values include user IDs and the private keys of answers still on their way. Use TLS and a password.
 - Codes and tokens are stored only as SHA-256 hashes. Session IDs too.
-- **Never logged:** codes, tokens, attributes, device keys, credentials, session IDs or full messages.
+- **Never logged:** codes, tokens, attributes, device keys, credentials, hashes of any of these, session IDs or full messages.
 
 ## 11. Signed trust lists
 

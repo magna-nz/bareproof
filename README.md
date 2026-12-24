@@ -25,7 +25,7 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 ## How it works
 
 <div align="center">
-  <a href="https://magna-nz.github.io/bareproof/how-it-works.mp4"><img src="docs/how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="820" /></a>
+  <a href="https://magna-nz.github.io/bareproof/how-it-works.mp4"><img src="docs/how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes and which bank signed it." width="820" /></a>
   <p><a href="https://magna-nz.github.io/bareproof/how-it-works.html">What happens in each step, and the algorithms used</a></p>
 </div>
 
