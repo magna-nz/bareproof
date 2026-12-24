@@ -101,7 +101,9 @@ Unknown fields are kept and reported in `UnknownFields`, so credentials from oth
 | `WrongFixedValue` | `digestID` is not 0, `random` is not 32 bytes, or the version, hash or algorithm differs |
 | `ValueNotTrue` | `elementValue` is not `true` |
 | `DatesNotWeekly` | The rules in section 2 fail |
-| `WrongEncoding` | `24(IssuerSignedItem)` or `24(MSO)` is not byte for byte what a writer following this section makes, such as map keys in another order. So how a credential is written says nothing about its owner |
+| `WrongEncoding` | `24(IssuerSignedItem)` or `24(MSO)` is not byte for byte what a writer following this section makes, such as map keys in another order. So how the signed parts are written says nothing about their owner |
+
+No signature covers the order of `nameSpaces` and `issuerAuth`, or anything beside them, so an issuer could use those to mark a user. When it answers a site, a wallet **must** write exactly these two fields, always in the same order, whatever the issuer sent. `DeviceResponse.CreateAsync` does this. Verifiers accept either order, because Multipaz writes `issuerAuth` first for everyone.
 
 ## 4. Certificates and trust
 
