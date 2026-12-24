@@ -83,3 +83,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-24:** Drafted version 2 of the specification. Each fact can have its own lifetime, as short as one day, for facts such as "current student" that can stop being true without warning. It is open for comment, has not been posted to the IETF, and is not in the libraries yet.
 - **2026-12-24:** The README, docs and animation now say plainly that the wallet doesn't have to be a separate wallet app. An issuer can build it into its own app, for example with Multipaz.
 - **2026-12-24:** Added a docs page, How it works, with the 12 steps from the animation and the signatures, hashes and encryption used in each. The README links to it.
+- **2026-12-24:** The specification's definitions, and version 01 of the Internet-Draft, now say that a credential holds only the public key of its device key. This is a clearer wording, not a change to the format.
