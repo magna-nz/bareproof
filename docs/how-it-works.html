@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works - Bareproof</title>
+<meta name="description" content="The 12 steps of collecting and proving a fact with Bareproof, with the signatures, hashes and encryption used in each.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#steps">Skip to content</a>
+<header class="topbar">
+<img src="mark.svg" alt="">
+<a class="title" href="index.html">Bareproof</a>
+<span class="sub">Documentation</span>
+<span class="spacer"></span>
+<a class="toplink" href="specification.html">Specification</a>
+<a class="toplink" href="https://www.nuget.org/packages?q=bareproof">NuGet</a>
+<a class="toplink" href="https://github.com/magna-nz/bareproof">GitHub</a>
+</header>
+<div class="layout">
+<nav class="sidebar" aria-label="Pages">
+<div class="nav-group"><ul>
+<li><a href="index.html">Introduction</a></li>
+<li><a href="how-it-works.html" aria-current="page">How it works</a><ul class="sub-nav"><li><a href="#steps">Overview</a></li><li><a href="#collecting">Collecting</a></li><li><a href="#proving">Proving</a></li><li><a href="#encryption">Encryption</a></li><li><a href="#algorithms">Algorithms</a></li></ul></li>
+<li><a href="specification-summary.html">Specification summary</a></li>
+<li><a href="specification.html">Specification</a></li>
+<li><a href="standards.html">Open standards</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Getting Started</p><ul>
+<li><a href="install.html">Installing Bareproof</a></li>
+<li><a href="add-to-apps.html">Adding it to your apps</a></li>
+<li><a href="first-rule.html">Creating your first rule</a></li>
+<li><a href="testing.html">Testing without a phone</a></li>
+<li><a href="going-live.html">Going live</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Guides</p><ul>
+<li><a href="rules.html">Your own rules</a></li>
+<li><a href="issuer.html">Issuer</a></li>
+<li><a href="publish.html">What issuers publish</a></li>
+<li><a href="verifier.html">Verifier</a></li>
+<li><a href="production.html">Keys and storage</a></li>
+</ul></div>
+<div class="nav-group"><p class="nav-label">Reference</p><ul>
+<li><a href="science.html">The science</a></li>
+<li><a href="security.html">Security and limits</a></li>
+<li><a href="wallets.html">Wallets</a></li>
+<li><a href="status.html">Status</a></li>
+</ul></div>
+</nav>
+<main class="main">
+<section class="section" id="steps">
+<div class="row">
+<div class="prose" style="grid-column:1/-1;max-width:none">
+<div class="eyebrow">Overview</div>
+<h1>How it works <a class="anchor" href="#steps" aria-label="Link to this section">#</a></h1>
+<p class="lede">What happens in each of the 12 steps, and the signatures, hashes and encryption used.</p>
+<p>The example is a person who proves to a wine shop that they are over 18. Their bank is the <strong>issuer</strong>, the shop is the <strong>verifier</strong>, and the <strong>wallet</strong> is part of <a href="add-to-apps.html#wallet">the bank's own app or a separate wallet app</a>.</p>
+<div style="max-width:760px"><figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="overview-diagram.svg"><img src="how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="960" height="540" style="width:100%;height:auto"></picture><figcaption><a href="how-it-works.mp4">Watch the video</a> to pause it or see it full screen.</figcaption></figure></div>
+<p>Every signature is <strong>ML-DSA-65</strong> (<a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>), which is designed to resist quantum computers. Every message between the wallet and a server uses HTTPS.</p>
+</div>
+</div>
+</section>
+<section class="section" id="collecting">
+<div class="row">
+<div class="prose" style="grid-column:1/-1;max-width:none">
+<div class="eyebrow">Steps 1 to 7</div>
+<h2>Collecting <a class="anchor" href="#collecting" aria-label="Link to this section">#</a></h2>
+<p class="lede">The issuer and the wallet, over OpenID4VCI.</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>What happens</th><th>Cryptography</th></tr></thead><tbody>
+<tr><td><strong>1. The person asks</strong></td><td>The issuer checks its rule against what it already knows, such as a birthday.</td><td>None. This is ordinary code on the issuer's server.</td></tr>
+<tr><td><strong>2. The issuer sends an offer</strong></td><td>A link or QR code carries a one-time code to the wallet.</td><td>No signature. The issuer library stores only a SHA-256 hash of the code. By default the person must also enter a separate transaction code.</td></tr>
+<tr><td><strong>3. The code is swapped for a token</strong></td><td>The wallet sends the code and receives an access token.</td><td>The wallet signs the request with a key it uses for nothing else (<a href="https://www.rfc-editor.org/rfc/rfc9449">DPoP</a>). The token works only with that key.</td></tr>
+<tr><td><strong>4. The wallet makes keys</strong></td><td>It makes one new key pair for each credential.</td><td>ML-DSA-65 key pairs.</td></tr>
+<tr><td><strong>5. The public keys are sent</strong></td><td>The wallet asks for its credentials. The private keys stay in the wallet.</td><td>Each new private key signs a proof that the wallet holds it. Each proof includes a nonce, a random value that works once, from the issuer. It expires within 5 minutes. The key from step 3 signs this request too.</td></tr>
+<tr><td><strong>6. The issuer signs</strong></td><td>It checks the proofs, checks its rule again, then makes one credential for each key.</td><td><strong>The issuer's signature</strong>, one for each credential. It covers a SHA-256 hash of the fact with 32 random bytes, that credential's public key, and the dates.</td></tr>
+<tr><td><strong>7. The credentials arrive</strong></td><td>The issuer sends them to the wallet, which checks and stores them.</td><td>The wallet checks the issuer's signature, the hash, the dates and the certificate.</td></tr>
+</tbody></table></div>
+</div>
+</div>
+</section>
+<section class="section" id="proving">
+<div class="row">
+<div class="prose" style="grid-column:1/-1;max-width:none">
+<div class="eyebrow">Steps 8 to 12</div>
+<h2>Proving <a class="anchor" href="#proving" aria-label="Link to this section">#</a></h2>
+<p class="lede">The wallet and the verifier, over OpenID4VP.</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>What happens</th><th>Cryptography</th></tr></thead><tbody>
+<tr><td><strong>8. The verifier asks</strong></td><td>The verifier sends the wallet a request for one fact, such as "over 18".</td><td>The verifier signs its request, which includes a new nonce. The wallet checks the signature against the verifier's certificate.</td></tr>
+<tr><td><strong>9. The owner agrees</strong></td><td>The wallet shows who is asking and what will be shared.</td><td>None. Nothing is sent until the owner agrees.</td></tr>
+<tr><td><strong>10. The answer is sent</strong></td><td>One credential goes to the verifier. The wallet deletes that credential and its key.</td><td><strong>The wallet's signature</strong>, made with that credential's private key. It covers the verifier's identity, nonce, address for replies and encryption key. The answer is then <a href="#encryption">encrypted</a>.</td></tr>
+<tr><td><strong>11. The verifier checks it</strong></td><td>It decrypts the answer. If any check fails, the proof is refused.</td><td>It checks both signatures, the hash and the dates, that the answer was made for this request, and that it trusts the issuer.</td></tr>
+<tr><td><strong>12. The verifier has its answer</strong></td><td>It learns that the fact is true, and which issuer signed it.</td><td>None. The issuer is not contacted.</td></tr>
+</tbody></table></div>
+<h3>The two signatures in a proof</h3>
+<ul>
+<li><strong>The issuer's signature</strong> (step 6) shows that the fact is genuine.</li>
+<li><strong>The wallet's signature</strong> (step 10) shows that the holder of that key made the answer for this request. A copied answer does not work for another verifier, or a second time.</li>
+</ul>
+<p>If the issuer and the verifier compared records, they could match a key or a signature and identify the person. The specification bans issuers from storing those values. Only <a href="science.html#zero-knowledge">zero-knowledge proofs</a> would rule it out mathematically.</p>
+</div>
+</div>
+</section>
+<section class="section" id="encryption">
+<div class="row">
+<div class="prose" style="grid-column:1/-1;max-width:none">
+<div class="eyebrow">Step 10</div>
+<h2>How the answer is encrypted <a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h2>
+<p class="lede">Signatures prove who made a message. Encryption hides what it says.</p>
+<p>The answer in step 10 is encrypted inside HTTPS, by default. HTTPS often ends at a load balancer or a proxy, before the verifier's own code. This second layer means those systems and their logs can't read the answer.</p>
+<ol>
+<li>The verifier makes a new P-256 key pair for each request, and puts the public key in its signed request.</li>
+<li>The wallet makes its own temporary P-256 key pair. It combines its private key with the verifier's public key to get a shared secret (ECDH-ES).</li>
+<li>Both sides turn that secret into a 256-bit key with SHA-256 (Concat KDF).</li>
+<li>The wallet encrypts the answer with AES-256-GCM, which also detects any change to it.</li>
+<li>The wallet sends the encrypted answer with its temporary public key, so the verifier can work out the same key and decrypt it.</li>
+</ol>
+</div>
+</div>
+</section>
+<section class="section" id="algorithms">
+<div class="row">
+<div class="prose" style="grid-column:1/-1;max-width:none">
+<div class="eyebrow">Reference</div>
+<h2>Algorithms <a class="anchor" href="#algorithms" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Used for</th><th>Resists quantum computers</th></tr></thead><tbody>
+<tr><td>ML-DSA-65</td><td>Every signature</td><td>Designed to</td></tr>
+<tr><td>SHA-256</td><td>Hashes of facts, codes and tokens</td><td>Yes, as far as is known</td></tr>
+<tr><td>AES-256-GCM</td><td>Encrypting the answer</td><td>Yes, as far as is known</td></tr>
+<tr><td>ECDH-ES on P-256</td><td>Agreeing the key that encrypts the answer</td><td>No</td></tr>
+</tbody></table></div>
+<p>P-256 is used only for encryption, because the wallet standards have no quantum-resistant option for it yet. If it were broken, nobody could forge a proof, and the answer would still be inside HTTPS. The answer holds the fact and shows which issuer signed it, but has no name or date of birth.</p>
+<p>The <a href="specification.html">specification</a> gives the exact rules and <a href="specification.html#overview">a diagram of every message</a>. <a href="science.html">The science</a> explains why the signatures can be trusted.</p>
+</div>
+</div>
+</section>
+<nav class="pager" aria-label="Previous and next page"><a href="index.html"><span>Previous</span>Introduction</a><a class="next" href="specification-summary.html"><span>Next</span>Specification summary</a></nav>
+<footer class="site-foot">
+<p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

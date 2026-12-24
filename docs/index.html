@@ -25,7 +25,8 @@
 <div class="layout">
 <nav class="sidebar" aria-label="Pages">
 <div class="nav-group"><ul>
-<li><a href="index.html" aria-current="page">Introduction</a><ul class="sub-nav"><li><a href="#introduction">Overview</a></li><li><a href="#how-it-works">How it works</a></li></ul></li>
+<li><a href="index.html" aria-current="page">Introduction</a><ul class="sub-nav"><li><a href="#introduction">Overview</a></li><li><a href="#how-it-works">In brief</a></li></ul></li>
+<li><a href="how-it-works.html">How it works</a></li>
 <li><a href="specification-summary.html">Specification summary</a></li>
 <li><a href="specification.html">Specification</a></li>
 <li><a href="standards.html">Open standards</a></li>
@@ -61,7 +62,7 @@
 <p>Bareproof is a set of .NET libraries. An <strong>issuer</strong> that already knows a person, such as a bank, gives one-time credentials to the client, called the <strong>wallet</strong>, over OpenID4VCI. A <strong>verifier</strong> asks a yes/no question over OpenID4VP. The wallet asks its owner, then sends a signed "yes" straight to the verifier.</p>
 <p><strong>The wallet doesn't have to be a separate wallet app.</strong> An issuer can <a href="add-to-apps.html#wallet">build it into its own app</a>, such as a bank's app. It can also be a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Either kind can use an open-source library such as <a href="https://github.com/openwallet-foundation/multipaz">Multipaz</a>.</p>
 <p>The verifier doesn't see a name, a birthday, an account number or anything it could use to recognise the same person next time. The issuer isn't told where a proof was used.</p>
-<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="overview-diagram.svg"><img src="how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="960" height="540" style="width:100%;height:auto"></picture><figcaption>Proving you are over 18, in 12 steps. <a href="how-it-works.mp4">Watch the video</a> to pause it or see it full screen.</figcaption></figure>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="overview-diagram.svg"><img src="how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="960" height="540" style="width:100%;height:auto"></picture><figcaption>Proving you are over 18, in 12 steps. <a href="how-it-works.mp4">Watch the video</a> to pause it or see it full screen, or <a href="how-it-works.html">read what happens in each step</a>.</figcaption></figure>
 <h3>The specification</h3>
 <p>Issuers, wallets and verifiers can come from different suppliers, so each must follow the same rules. The <a href="specification.html"><strong>Bareproof Protocol Specification</strong></a> sets them out. It can be implemented in any language, and these .NET libraries are one implementation. The <a href="specification-summary.html">summary</a> covers the main rules in one page.</p>
 <div class="table-wrap"><table><thead><tr><th>If you build</th><th>You must follow</th></tr></thead><tbody>
@@ -92,7 +93,7 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 <div class="row">
 <div class="prose">
 <div class="eyebrow">Concepts</div>
-<h2>How it works <a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<h2>In brief <a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
 <p class="lede">Three parties, two short conversations, and one-time credentials.</p>
 <figure><img src="overview-diagram.svg" alt="The issuer gives the wallet a batch of credentials. The verifier asks, and the wallet answers yes. The issuer is never told where a proof is used." style="width:100%"></figure>
 <h3>1. Collecting</h3>
@@ -109,8 +110,7 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 <li><strong>Unknown fields are refused.</strong> An issuer can't slip a hidden tag into a credential.</li>
 <li><strong>Only a yes is ever issued.</strong> A "no" is never put in a credential.</li>
 </ul>
-<p>For every step in one picture, see the <a href="specification.html#overview">diagram in the specification</a>.</p>
-<p><a href="science.html">The science</a> covers the cryptography, the security assumptions and a <a href="science.html#zero-knowledge">comparison with zero-knowledge proofs</a>.</p>
+<p><a href="how-it-works.html">How it works</a> goes through all 12 steps, with the signatures and encryption used in each. <a href="science.html">The science</a> covers the cryptography, the security assumptions and a <a href="science.html#zero-knowledge">comparison with zero-knowledge proofs</a>.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">What the verifier receives</span><span class="cb-lang">json</span></div><pre><code class="language-json">{
   &quot;docType&quot;: &quot;eu.europa.ec.av.1&quot;,
@@ -119,7 +119,7 @@ dotnet add package Bareproof.Verifier.AspNetCore</code></pre></div><p class="rai
 }</code></pre></div><p class="rail-note">Simplified. The real message is binary, and also holds the signatures, a one-time key and the week it is valid.</p></div>
 </div>
 </section>
-<nav class="pager" aria-label="Previous and next page"><a class="next" href="specification-summary.html"><span>Next</span>Specification summary</a></nav>
+<nav class="pager" aria-label="Previous and next page"><a class="next" href="how-it-works.html"><span>Next</span>How it works</a></nav>
 <footer class="site-foot">
 <p>Read the <a href="specification.html">specification</a>. Source and issues are at <a href="https://github.com/magna-nz/bareproof">github.com/magna-nz/bareproof</a>. Free to use under the <a href="https://github.com/magna-nz/bareproof/blob/main/LICENSE">MIT licence</a>.</p>
 </footer>
