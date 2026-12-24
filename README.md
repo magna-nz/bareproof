@@ -25,7 +25,7 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 ## How it works
 
 <div align="center">
-  <img src="docs/overview-diagram.svg" alt="The issuer signs a batch of credentials and gives them to the wallet. The verifier sends a signed request. The wallet answers with a signed yes. The issuer is never told where a proof is used." width="820" />
+  <a href="https://magna-nz.github.io/bareproof/how-it-works.mp4"><img src="docs/how-it-works.gif" alt="Animation of 12 steps. A bank checks its rule and sends an offer to a phone. The wallet makes keys and sends only the public ones. The bank signs a credential for each. Later a wine shop asks if the person is over 18. The owner agrees, one credential is sent and deleted, and the shop learns only that the answer is yes." width="820" /></a>
 </div>
 
 1. An **issuer** that already knows the person, such as a bank, gives one-time credentials to the client. This is either the issuer's own app, or a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Both collect them over OpenID4VCI.
