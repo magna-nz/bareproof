@@ -80,6 +80,18 @@ public class RuleAnswerTests
     [InlineData("", Truth.Unknown)]
     [InlineData(" ", Truth.Unknown)]
     [InlineData("\t\r\n\u00a0\u3000", Truth.Unknown)]
+    [InlineData("\u200b", Truth.Unknown)] // Zero width space.
+    [InlineData("\ufeff", Truth.Unknown)] // Byte order mark.
+    [InlineData("\u00ad \u200d", Truth.Unknown)] // Soft hyphen and joiner.
+    [InlineData("\0\u0001", Truth.Unknown)]
+    [InlineData("\u2800", Truth.Unknown)] // Blank braille.
+    [InlineData("\u3164\u115f\u1160\uffa0", Truth.Unknown)] // Hangul fillers.
+    [InlineData("\ufe0f\u034f\u20dd", Truth.Unknown)] // Marks with nothing to mark.
+    [InlineData("\U000e0041\U000e0fff", Truth.Unknown)] // A tag and an unassigned character, beyond 16 bits.
+    [InlineData("\u200b-", Truth.False)]
+    [InlineData("\u6771\u4eac", Truth.False)]
+    [InlineData("\u2764\ufe0f", Truth.False)] // An emoji with a mark.
+    [InlineData("\U0001f600", Truth.False)]
     public void Text_must_match_exactly(string value, Truth expected)
     {
         Assert.Equal(expected, Rule.Equal("a", "Wellington").Now3Weeks(Text(value)));

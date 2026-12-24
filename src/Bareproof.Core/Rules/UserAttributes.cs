@@ -15,7 +15,7 @@ public sealed class UserAttributes
 
     private UserAttributes(ImmutableDictionary<string, object> values) => this.values = values;
 
-    /// <summary>Blank text, or text longer than a rule can hold, counts as unknown.</summary>
+    /// <summary>Text that looks blank, or is longer than a rule can hold, counts as unknown. Leave out stand-ins such as "N/A": they are real text.</summary>
     /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, string value)
     {
@@ -31,7 +31,10 @@ public sealed class UserAttributes
     /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, bool value) => With(name, value);
 
-    /// <summary>1 January of year 1, which is <c>default(DateOnly)</c>, counts as unknown.</summary>
+    /// <summary>
+    /// Leave out a date you do not know. Common stand-ins count as unknown: <c>default(DateOnly)</c> and 1900-01-01 are two. But 1970-01-01 is a real birthday
+    /// too, so it counts as one.
+    /// </summary>
     /// <exception cref="ArgumentException">The name is not allowed, or is already set.</exception>
     public UserAttributes Set(string name, DateOnly value) => With(name, value);
 

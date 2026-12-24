@@ -17,11 +17,11 @@ internal abstract class AttributeRule<T> : Rule
     internal sealed override Truth Evaluate(UserAttributes attributes, Period period) =>
         attributes.TryGet(Attribute, out T value) && !IsBlank(value) ? Check(value, period) : Truth.Unknown;
 
-    // Apps often hold "not filled in" as blank text or as default(DateOnly). Neither may become a yes, even inside Not.
+    // Apps often hold "not filled in" as blank text or as a date that nobody chose. Neither may become a yes, even inside Not.
     private static bool IsBlank(T value) => value switch
     {
-        DateOnly date => date == DateOnly.MinValue,
-        string text => string.IsNullOrWhiteSpace(text),
+        DateOnly date => RuleLimits.IsPlaceholder(date),
+        string text => !RuleLimits.HasVisibleCharacter(text),
         _ => false,
     };
 

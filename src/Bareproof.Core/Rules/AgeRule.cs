@@ -26,10 +26,10 @@ internal sealed class AgeRule : Rule
         return under ? NotRule.Negate(reached) : reached;
     }
 
-    /// <summary>Born on a date that has begun nowhere yet, or that is more than 130 years ago everywhere, at any moment of the period.</summary>
+    /// <summary>Born on a date that has begun nowhere yet, or that is more than 125 years ago everywhere, at any moment of the period.</summary>
     private static bool IsImpossible(DateOnly born, Period period) =>
         period.From < Earth.DayBeginsAnywhere(born.DayNumber)
-        || period.Until > Earth.DayBeginsEverywhere(Birthday(born, RuleLimits.MaxYears, leapDayInMarch: true) + 1);
+        || period.Until > Earth.DayBeginsEverywhere(Birthday(born, RuleLimits.MaxAge, leapDayInMarch: true) + 1);
 
     private static int Birthday(DateOnly born, int years, bool leapDayInMarch)
     {

@@ -27,7 +27,7 @@ public abstract class Rule
 
     /// <summary>
     /// True once the birthday has begun everywhere on Earth. 1 to 130 years. A 29 February birthday falls on 1 March in common years.
-    /// Unknown while places on Earth disagree, or if the date of birth is in the future or more than 130 years ago.
+    /// Unknown while places on Earth disagree, or if the date of birth is in the future or more than 125 years ago. So 126 years or more is never true.
     /// <code>{"rule":"age_at_least","attribute":"birth_date","years":18}</code>
     /// </summary>
     public static Rule AgeAtLeast(string attribute, int years) => new AgeRule(attribute, years, under: false);

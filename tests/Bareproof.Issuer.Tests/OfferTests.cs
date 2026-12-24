@@ -55,15 +55,19 @@ public class OfferTests
         Assert.Empty(_world.Store.Written);
     }
 
-    [Fact]
-    public async Task Nothing_is_offered_for_a_value_that_was_never_filled_in()
+    [Theory]
+    [InlineData("0001-01-01", " ")]
+    [InlineData("1753-01-01", "\u200B")] // SQL Server's first datetime. A zero width space.
+    [InlineData("1899-12-30", "\uFEFF")] // Access. A byte order mark, which file imports leave behind.
+    [InlineData("1900-01-01", "\u2800\u00AD")] // SQL Server for empty text. Blank braille and a soft hyphen.
+    public async Task Nothing_is_offered_for_a_value_that_was_never_filled_in(string date, string country)
     {
         var joined = Fact.Define("early_member", 1, "example.club.facts.1", "Early member", Rule.OnOrBefore("joined", new DateOnly(2020, 1, 1)));
         var abroad = Fact.Define("abroad", 1, "example.club.facts.1", "Lives abroad", Rule.Not(Rule.Equal("country", "NZ")));
-        _world.Options = new() { IssuerId = World.IssuerId, Facts = [joined, abroad] };
-        _world.Users["blank"] = new UserAttributes().Set("joined", default(DateOnly)).Set("country", " ");
-        _world.Users["filled"] = new UserAttributes().Set("joined", new DateOnly(2019, 1, 1)).Set("country", "AU");
-        foreach (var fact in new[] { joined, abroad })
+        _world.Options = new() { IssuerId = World.IssuerId, Facts = [World.Over18, joined, abroad] };
+        _world.Users["blank"] = new UserAttributes().Set("birth_date", DateOnly.Parse(date)).Set("joined", DateOnly.Parse(date)).Set("country", country);
+        _world.Users["filled"] = new UserAttributes().Set("birth_date", new DateOnly(1902, 12, 31)).Set("joined", new DateOnly(2019, 1, 1)).Set("country", "AU");
+        foreach (var fact in new[] { World.Over18, joined, abroad })
         {
             Assert.Null(await _world.Issuer.CreateOfferAsync("blank", fact.Id));
             Assert.NotNull(await _world.Issuer.CreateOfferAsync("filled", fact.Id));
