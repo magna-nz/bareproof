@@ -53,7 +53,7 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
             ["Authorization"] = $"DPoP {accessToken}",
             ["DPoP"] = await SignDpopAsync(credentialEndpoint, accessToken, ct).ConfigureAwait(false),
         };
-        var reply = await http.PostAsync(credentialEndpoint, content, headers, ct).ConfigureAwait(false);
+        var reply = await http.PostAsync(credentialEndpoint, content, headers, ct, WalletHttp.MaxCredentialReplyBytes).ConfigureAwait(false);
 
         var credentials = Check(reply, keys, claim);
         return (credentials, refreshToken is null ? null : new RefillGrant(IssuerId, configurationId, refreshToken, dpopKey));
