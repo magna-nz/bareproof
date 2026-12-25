@@ -331,7 +331,7 @@ After the user agrees, and before it uses up a credential, it checks again that 
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It reads at most 2 MiB of a credential reply, which fits a batch of 100, and 1 MiB of any other reply. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
@@ -423,6 +423,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
+  - A store of your own **must** keep every live entry removable by `RemoveOwnerAsync`, whatever is added after it, including an entry that has already expired. Such an entry is accepted, is never returned, and counts towards the owner's limit only in the call that adds it. `tests/Bareproof.Core.Tests/StoreContract.cs` checks this.
   - Redis **must** have the `noeviction` policy, or used marks could vanish under memory pressure. The store checks this on first use and every 5 minutes, and refuses to work otherwise. It needs permission to run scripts and `INFO`, but no admin rights. When Redis is full, new entries fail but existing ones can still be used up.
   - A failover to a replica that is a moment behind could forget the last few marks. Turn on persistence, and prefer a service that waits for its replica.
   - All keys share one hash tag, so a cluster keeps them on one node.
