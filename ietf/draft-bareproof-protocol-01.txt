@@ -91,7 +91,7 @@ Table of Contents
      8.2.  Metadata  . . . . . . . . . . . . . . . . . . . . . . . .  13
      8.3.  Token . . . . . . . . . . . . . . . . . . . . . . . . . .  16
      8.4.  Nonce . . . . . . . . . . . . . . . . . . . . . . . . . .  16
-     8.5.  Credentials . . . . . . . . . . . . . . . . . . . . . . .  16
+     8.5.  Credentials . . . . . . . . . . . . . . . . . . . . . . .  17
      8.6.  Refills . . . . . . . . . . . . . . . . . . . . . . . . .  18
      8.7.  Errors  . . . . . . . . . . . . . . . . . . . . . . . . .  18
    9.  Presenting  . . . . . . . . . . . . . . . . . . . . . . . . .  20
@@ -878,18 +878,18 @@ Internet-Draft             Bareproof Protocol              December 2026
    key.  The access token MUST work only with the same DPoP key, and for
    one batch.
 
+   Note: An ML-DSA-65 key and signature make a DPoP proof about 8,200
+   bytes long, and more if the issuer identifier is long.  Some web
+   servers and proxies accept at most 8 KB in one header field by
+   default, and nginx is one of them.  Issuers need a limit above that,
+   such as 16 KB.
+
 8.4.  Nonce
 
    The wallet sends an empty POST to the nonce endpoint and receives
    c_nonce.  A nonce MUST expire within 5 minutes and MUST work for one
    successful request.
 
-8.5.  Credentials
-
-   The wallet makes a new device key for every credential, and sends one
-   key proof for each.  It MUST store device keys so that other apps
-   cannot read or copy them.  The request has the headers Authorization:
-   DPoP <access token> and DPoP.
 
 
 
@@ -897,6 +897,13 @@ Anderson                  Expires 28 June 2027                 [Page 16]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+8.5.  Credentials
+
+   The wallet makes a new device key for every credential, and sends one
+   key proof for each.  It MUST store device keys so that other apps
+   cannot read or copy them.  The request has the headers Authorization:
+   DPoP <access token> and DPoP.
 
    {
      "credential_configuration_id": "age_over_18",
@@ -938,6 +945,15 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    Before it keeps the credentials, the wallet MUST check that each one:
 
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 17]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    1.  follows Section 7, states the fact it asked for, and holds the
        device key it sent in that position
 
@@ -946,13 +962,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    3.  has exactly the dates that Section 5.5 gives for this fact's
        lifetime, worked out for now, 5 minutes ago or 5 minutes ahead
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 17]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    4.  has a random value that no other credential in the batch has
 
@@ -969,15 +978,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    An error reply is {"error":"..."} with status 400, unless another is
    shown.  It MUST NOT explain further.
-
-
-
-
-
-
-
-
-
 
 
 
@@ -2061,11 +2061,11 @@ Appendix C.  Changes since Version 00
 
    *  The security considerations cover stolen issuer keys.
 
+   *  A note says how large a DPoP proof is, because some servers refuse
+      a header of that size by default.
+
 Author's Address
 
-   Daniel Anderson
-   The Bareproof Project
-   Australia
 
 
 
@@ -2074,11 +2074,11 @@ Anderson                  Expires 28 June 2027                 [Page 37]
 Internet-Draft             Bareproof Protocol              December 2026
 
 
+   Daniel Anderson
+   The Bareproof Project
+   Australia
    Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
-
-
-
 
 
 

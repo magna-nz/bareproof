@@ -67,6 +67,7 @@
 <li><strong>Add storage.</strong> Use Redis or Valkey if you have more than one server. See <a href="production.html#storage">Storage</a>.</li>
 <li><strong>Exchange public texts.</strong> Each verifier needs the current text of each issuer it trusts. See <a href="publish.html">What issuers publish</a>.</li>
 <li><strong>Add rate limits and the health check.</strong> See <a href="production.html#health">Health and rate limits</a>.</li>
+<li><strong>Check your reverse proxy.</strong> nginx's default settings stop wallets collecting credentials from an issuer. See <a href="production.html#reverse-proxies">Reverse proxies</a>.</li>
 <li><strong>Plan the key change.</strong> Certificates last a year, and an issuer must replace its own at least 3 weeks before that. See <a href="production.html#changing-keys">Changing keys</a>.</li>
 </ol>
 <p>If something is missing or wrong, the app doesn't start, and the error names the setting.</p>

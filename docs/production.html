@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keys and storage - Bareproof</title>
-<meta name="description" content="Keys, secrets, storage, health checks and rate limits.">
+<meta name="description" content="Keys, secrets, storage, reverse proxies, health checks and rate limits.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -93,6 +93,14 @@
 <p>Use the key's ID or ARN, not an alias. A wrong or blank ID stops signing straight away, so you see the mistake when you make it. An old key that you disable doesn't stop the current one. Take its ID off the list before AWS deletes it, and keep its certificate. Each credential is one signing call, so check that your KMS request limit covers your busiest moment. We have tested this with a stand-in for AWS, not a real account yet.</p>
 <h3 id="health">Health and rate limits</h3>
 <p><code>AddHealthChecks().AddBareproofIssuer()</code>, or <code>AddBareproofVerifier()</code>, reports whether keys, secrets, trust list and storage can be used now. Each issuer or verifier makes a trial signature at most once a minute, so it also notices a key it isn't allowed to sign with. A verifier also checks that it can decrypt an encrypted answer. The page shows only the kind of error, and your log has the key and the reason. Starting a proof can fail with the same <code>SigningKeyException</code>, so don't show its message to visitors. It doesn't notice storage that is full, so watch its memory too. Add a rate limit to the wallet addresses <strong>and to your own page that starts a proof</strong>, because anyone can call them. Without one, someone could fill your storage and stop proofs for everyone. Count IPv6 visitors by their /64 network, not by address, and give each /48 a larger limit too, as the <a href="add-to-apps.html">example</a> does.</p>
+<h3 id="reverse-proxies">Reverse proxies</h3>
+<p>Wallets prove who holds a token with a <code>DPoP</code> header, which contains a post-quantum key and signature. It is about 8,200 bytes, and a little more if the issuer's address is long. <strong>nginx's default settings refuse it</strong>, so wallets can't collect credentials. In front of an issuer, add this setting to nginx's <code>http</code> block:</p>
+<p><code>large_client_header_buffers 4 16k;</code></p>
+<p>Don't put it only in a <code>server</code> block, because nginx may then use the default server's value. Without the setting, the request to <code>/token</code> works and the one to <code>/credential</code> fails. Over HTTP/1.1 the wallet gets a 400. Over HTTP/2 nginx closes the connection. nginx logs the reason only at the <code>info</code> level. Some HTTP/2 wallets compress the header enough to pass, so a test with one wallet may not show the problem.</p>
+<p>nginx's other defaults are large enough for the biggest batch and for answers. A verifier alone doesn't need the setting.</p>
+<p>By default, nginx also writes large requests and replies to temporary files while it passes them on. That can put credentials and answers on its disk for a moment. Two more settings keep them in memory: <code>client_body_buffer_size 1m;</code> and <code>proxy_max_temp_file_size 0;</code>. Use them for a verifier too. nginx may then hold up to 1 MB in memory for each open request, so keep the rate limits on.</p>
+<p>ASP.NET Core's own server allows 32 KB of headers, so it needs no change. We test this with nginx for every change, and have not tested other proxies or load balancers. If you use one, check that it allows at least 16 KB for one header.</p>
+<p>The rate limits also need the visitor's own address, so set up <a href="add-to-apps.html">forwarded headers</a>.</p>
 <h3>Logging</h3>
 <p>The libraries never log codes, tokens, attributes, private keys or credentials. If a signing key fails, the log names it by its AWS KMS address, which includes your AWS account number.</p>
 <h3>Slow requests</h3>
@@ -126,7 +134,10 @@ builder.Services.AddSingleton&lt;ITransactionStore&gt;(
 maxmemory-policy noeviction
 
 # Survive a restart
-appendonly yes</code></pre></div><p class="rail-note">The first setting is required. The second reduces what is lost if Redis stops.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Optional: sign in AWS KMS</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var kms = new AmazonKeyManagementServiceClient();
+appendonly yes</code></pre></div><p class="rail-note">The first setting is required. The second reduces what is lost if Redis stops.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">nginx in front of an issuer</span><span class="cb-lang">bash</span></div><pre><code class="language-bash" data-source="interop/nginx/bareproof-headers.conf"># In nginx's http block, such as a file in conf.d
+large_client_header_buffers 4 16k;</code></pre></div><p class="rail-note">Without this, nginx refuses the wallet's request for credentials.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">nginx without temporary files</span><span class="cb-lang">bash</span></div><pre><code class="language-bash" data-source="interop/nginx/no-temporary-files.conf"># Optional. Keeps credentials and answers in memory, not in nginx's temporary files
+client_body_buffer_size 1m;
+proxy_max_temp_file_size 0;</code></pre></div><p class="rail-note">For an issuer or a verifier. These go in the same place.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Optional: sign in AWS KMS</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var kms = new AmazonKeyManagementServiceClient();
 
 // Once: make the certificate. For a first key,
 // start on this week's Monday. A replacement

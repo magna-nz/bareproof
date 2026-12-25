@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test --solution Bareproof.slnx --minimum-expected-tests 1915
+      - run: dotnet test --solution Bareproof.slnx --minimum-expected-tests 1918
       - name: Sample
         run: dotnet run --project samples/Over18
 
@@ -123,10 +123,27 @@ jobs:
       - name: Multipaz with our issuer and site, over HTTPS
         run: dotnet run --project interop/dotnet -- wallet "$(find interop/multipaz/build/install -path '*/bin/*' ! -name '*.bat' -type f)"
 
+  nginx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Fetch nginx
+        run: |
+          # Docker Hub sometimes refuses a download. If every try fails, the next step fails the job.
+          for wait in 5 15 30; do docker pull --quiet nginx:stable-alpine && break; sleep $wait; done
+      - name: Our issuer and site behind nginx, with its default settings and with ours
+        run: dotnet run --project interop/dotnet -- nginx interop/nginx
+
   # The one check that main requires, so that adding a job above needs no change to the repo's settings.
   passed:
     if: always()
-    needs: [dotnet, redis, redis-cluster, checks, multipaz]
+    needs: [dotnet, redis, redis-cluster, checks, multipaz, nginx]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

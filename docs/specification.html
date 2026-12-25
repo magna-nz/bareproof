@@ -97,6 +97,7 @@
 <li>The abstract no longer says that visits are unlinkable, only that comparing proofs does not link them.</li>
 <li>A verifier accepts a credential only under the certificate that was current when it was signed, and only with the exact dates that the fact's published lifetime gives. Before, it accepted any listed certificate and any allowed lifetime.</li>
 <li>The security considerations cover stolen issuer keys.</li>
+<li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 </ul>
 <div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.3.0, except two that come in the version after it: the new checks of the certificate and dates, and 1904-01-01 counting as not known.</p></div>
 <p>No outside expert has reviewed it. The only implementation is <a href="https://github.com/magna-nz/bareproof">the Bareproof .NET libraries</a>, by the same authors. It is ready for low-risk pilots.</p>
@@ -399,6 +400,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <p>The wallet sends the code to the token endpoint as a form, with <code>tx_code</code> if the offer asks for one. Token and credential requests MUST carry a DPoP proof [<a href="#ref-rfc9449">RFC9449</a>] with <code>typ</code> <code>dpop+jwt</code>, signed by a key that the wallet uses for nothing else.</p>
 <div class="codeblock"><div class="cb-head"><span class="cb-title">Example 5: Token reply</span><span class="cb-lang">json</span></div><pre><code class="language-json">{ &quot;access_token&quot;: &quot;...&quot;, &quot;token_type&quot;: &quot;DPoP&quot;, &quot;expires_in&quot;: 600 }</code></pre></div>
 <p>The issuer MUST check the proof's signature, <code>htm</code>, <code>htu</code>, that <code>iat</code> is within 5 minutes, and that <code>jti</code> has not been used before with that key. The access token MUST work only with the same DPoP key, and for one batch.</p>
+<p>Note: An ML-DSA-65 key and signature make a DPoP proof about 8,200 bytes long, and more if the issuer identifier is long. Some web servers and proxies accept at most 8 KB in one header field by default, and nginx is one of them. Issuers need a limit above that, such as 16 KB.</p>
 <h3 id="nonce">8.4 Nonce <a class="anchor" href="#nonce" aria-label="Link to this section">#</a></h3>
 <p>The wallet sends an empty <code>POST</code> to the nonce endpoint and receives <code>c_nonce</code>. A nonce MUST expire within 5 minutes and MUST work for one successful request.</p>
 <h3 id="credentials">8.5 Credentials <a class="anchor" href="#credentials" aria-label="Link to this section">#</a></h3>

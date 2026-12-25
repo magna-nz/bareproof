@@ -6,6 +6,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/Bareproof.Issuer.AspNetCore/Bareproof.Issuer.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
     <ProjectReference Include="../../src/Bareproof.Verifier.AspNetCore/Bareproof.Verifier.AspNetCore.csproj" />
   </ItemGroup>
 </Project>
