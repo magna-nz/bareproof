@@ -140,6 +140,7 @@ public sealed class TestWallet
             // The user may have taken a while. Nothing is used up yet, so stop if the answer would come too late.
             var now = _clock.GetUtcNow();
             Json.Require(now < request.ExpiresAt, "The request expired before the user agreed. Start again.");
+            Json.Require(chosen.All(c => c.Validity.ValidFrom <= now), "A credential is not valid yet. The clock may have changed. Start again.");
             Json.Require(chosen.All(c => now < c.Validity.ValidUntil), "A credential expired before the user agreed. Start again.");
             _credentials.RemoveAll(chosen.Contains);
         }

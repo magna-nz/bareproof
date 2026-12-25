@@ -109,7 +109,7 @@
 <li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>
 <li>The text says that a reader of trust lists keeps the highest sequence after a restart, and why lists should have a short life.</li>
 </ul>
-<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.4.1. Version 0.4.2 can also keep the highest <code>sequence</code> of a trust list through a restart (<a href="#trust-lists">section 10.3</a>), if the app gives them storage for it.</p></div>
+<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.4.1, with one exception. In versions up to 0.4.2, the test wallet does not check again that a credential has started after its owner agrees, which matters only if the clock goes back in the meantime. Version 0.4.2 can also keep the highest <code>sequence</code> of a trust list through a restart (<a href="#trust-lists">section 10.3</a>), if the app gives them storage for it.</p></div>
 <p>No outside expert has reviewed it. The only implementation is <a href="https://github.com/magna-nz/bareproof">the Bareproof .NET libraries</a>, by the same authors. It is ready for low-risk pilots.</p>
 <p>Comments are welcome as <a href="https://github.com/magna-nz/bareproof/issues">GitHub issues</a>. Please report security problems <a href="https://github.com/magna-nz/bareproof/security/advisories/new">privately</a>.</p>
 </div>
@@ -647,10 +647,10 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <tr id="w1"><td>W1</td><td>Make a new device key for every credential, and protect it from being copied</td><td><a href="#credentials">8.5</a></td></tr>
 <tr id="w2"><td>W2</td><td>Reject credentials with extra fields, unexpected dates, repeated random values or a certificate that is not current</td><td><a href="#reading-a-credential">7.3</a>, <a href="#changing-an-issuer-s-key">10.2</a></td></tr>
 <tr id="w3"><td>W3</td><td>Check who is asking before it asks its owner</td><td><a href="#checks-by-the-wallet">9.2</a></td></tr>
-<tr id="w4"><td>W4</td><td>Show its owner who is asking and what will be shared, wait for them to agree, and then check again that nothing has expired</td><td><a href="#checks-by-the-wallet">9.2</a>, <a href="#answer">9.3</a></td></tr>
+<tr id="w4"><td>W4</td><td>Show its owner who is asking and what will be shared, wait for them to agree, and then check again that the request has not expired and the credentials are valid now</td><td><a href="#checks-by-the-wallet">9.2</a>, <a href="#answer">9.3</a></td></tr>
 <tr id="w5"><td>W5</td><td>Use each credential once, and permanently delete it before answering</td><td><a href="#answer">9.3</a></td></tr>
 <tr id="w6"><td>W6</td><td>Never tell the issuer, or anyone else, where a credential was used</td><td><a href="#privacy">13</a></td></tr>
-<tr id="w7"><td>W7</td><td>Collect more credentials at a random time, not straight after using one, unless none are left and the owner agrees</td><td><a href="#privacy">13</a></td></tr>
+<tr id="w7"><td>W7</td><td>Collect more credentials at a random time, not straight after using one, unless none are left that are valid now and the owner agrees</td><td><a href="#privacy">13</a></td></tr>
 </tbody></table></div>
 <h3 id="verifier-requirements">11.3 Verifiers <a class="anchor" href="#verifier-requirements" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table><thead><tr><th>ID</th><th>A verifier MUST</th><th>Section</th></tr></thead><tbody>

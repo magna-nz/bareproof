@@ -327,7 +327,7 @@ The result never includes the device key, certificate, dates or any other identi
 ### The wallet must check before asking the user
 The JWT signature against its `x5c` certificate; `client_id` in the link, JWT and certificate; `response_uri` is HTTPS with the same host as `client_id`; `request_uri` is HTTPS; `aud`; `exp`, against the time **after** the request was fetched; exactly one claim in each entry; and no entry or fact twice in one group, which would use up extra credentials. It refuses a request with `transaction_data`. It follows no redirects.
 
-After the user agrees, and before it uses up a credential, it checks again that neither the request nor a chosen credential has expired. If one has, it stops, sends nothing and uses up nothing.
+After the user agrees, and before it uses up a credential, it checks again that the request has not expired, and that each chosen credential is valid now: at or after `ValidFrom` and before `ValidUntil`. If not, it stops, sends nothing and uses up nothing.
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 

@@ -1548,20 +1548,20 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 11.2.  Wallets
 
-    +====+=============================================+==============+
-    | ID | A wallet MUST                               | Section      |
-    +====+=============================================+==============+
-    | W1 | Make a new device key for every credential, | Section 8.5  |
-    |    | and protect it from being copied            |              |
-    +----+---------------------------------------------+--------------+
-    | W2 | Reject credentials with extra fields,       | Section 7.3, |
-    |    | unexpected dates, repeated random values or | Section 10.2 |
-    |    | a certificate that is not current           |              |
-    +----+---------------------------------------------+--------------+
-    | W3 | Check who is asking before it asks its      | Section 9.2  |
-    |    | owner                                       |              |
-    +----+---------------------------------------------+--------------+
-    | W4 | Show its owner who is asking and what will  | Section 9.2, |
+    +====+============================================+==============+
+    | ID | A wallet MUST                              | Section      |
+    +====+============================================+==============+
+    | W1 | Make a new device key for every            | Section 8.5  |
+    |    | credential, and protect it from being      |              |
+    |    | copied                                     |              |
+    +----+--------------------------------------------+--------------+
+    | W2 | Reject credentials with extra fields,      | Section 7.3, |
+    |    | unexpected dates, repeated random values   | Section 10.2 |
+    |    | or a certificate that is not current       |              |
+    +----+--------------------------------------------+--------------+
+    | W3 | Check who is asking before it asks its     | Section 9.2  |
+    |    | owner                                      |              |
+    +----+--------------------------------------------+--------------+
 
 
 
@@ -1570,21 +1570,24 @@ Anderson                  Expires 28 June 2027                 [Page 28]
 Internet-Draft             Bareproof Protocol              December 2026
 
 
-    |    | be shared, wait for them to agree, and then | Section 9.3  |
-    |    | check again that nothing has expired        |              |
-    +----+---------------------------------------------+--------------+
-    | W5 | Use each credential once, and permanently   | Section 9.3  |
-    |    | delete it before answering                  |              |
-    +----+---------------------------------------------+--------------+
-    | W6 | Never tell the issuer, or anyone else,      | Section 13   |
-    |    | where a credential was used                 |              |
-    +----+---------------------------------------------+--------------+
-    | W7 | Collect more credentials at a random time,  | Section 13   |
-    |    | not straight after using one, unless none   |              |
-    |    | are left and the owner agrees               |              |
-    +----+---------------------------------------------+--------------+
+    | W4 | Show its owner who is asking and what will | Section 9.2, |
+    |    | be shared, wait for them to agree, and     | Section 9.3  |
+    |    | then check again that the request has not  |              |
+    |    | expired and the credentials are valid now  |              |
+    +----+--------------------------------------------+--------------+
+    | W5 | Use each credential once, and permanently  | Section 9.3  |
+    |    | delete it before answering                 |              |
+    +----+--------------------------------------------+--------------+
+    | W6 | Never tell the issuer, or anyone else,     | Section 13   |
+    |    | where a credential was used                |              |
+    +----+--------------------------------------------+--------------+
+    | W7 | Collect more credentials at a random time, | Section 13   |
+    |    | not straight after using one, unless none  |              |
+    |    | are left that are valid now and the owner  |              |
+    |    | agrees                                     |              |
+    +----+--------------------------------------------+--------------+
 
-                                  Table 5
+                                 Table 5
 
 11.3.  Verifiers
 
@@ -1614,9 +1617,6 @@ Internet-Draft             Bareproof Protocol              December 2026
                                  Table 6
 
 12.  Security Considerations
-
-
-
 
 
 

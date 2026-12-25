@@ -687,10 +687,10 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <tr anchor="w1"><td>W1</td><td>Make a new device key for every credential, and protect it from being copied</td><td><xref target="credentials"/></td></tr>
 <tr anchor="w2"><td>W2</td><td>Reject credentials with extra fields, unexpected dates, repeated random values or a certificate that is not current</td><td><xref target="reading-a-credential"/>, <xref target="changing-an-issuer-s-key"/></td></tr>
 <tr anchor="w3"><td>W3</td><td>Check who is asking before it asks its owner</td><td><xref target="checks-by-the-wallet"/></td></tr>
-<tr anchor="w4"><td>W4</td><td>Show its owner who is asking and what will be shared, wait for them to agree, and then check again that nothing has expired</td><td><xref target="checks-by-the-wallet"/>, <xref target="answer"/></td></tr>
+<tr anchor="w4"><td>W4</td><td>Show its owner who is asking and what will be shared, wait for them to agree, and then check again that the request has not expired and the credentials are valid now</td><td><xref target="checks-by-the-wallet"/>, <xref target="answer"/></td></tr>
 <tr anchor="w5"><td>W5</td><td>Use each credential once, and permanently delete it before answering</td><td><xref target="answer"/></td></tr>
 <tr anchor="w6"><td>W6</td><td>Never tell the issuer, or anyone else, where a credential was used</td><td><xref target="privacy"/></td></tr>
-<tr anchor="w7"><td>W7</td><td>Collect more credentials at a random time, not straight after using one, unless none are left and the owner agrees</td><td><xref target="privacy"/></td></tr>
+<tr anchor="w7"><td>W7</td><td>Collect more credentials at a random time, not straight after using one, unless none are left that are valid now and the owner agrees</td><td><xref target="privacy"/></td></tr>
 </tbody>
 </table>
 </section>

@@ -17,7 +17,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 280 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
 | Verifier (OpenID4VP) | Done | 196 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
-| Test wallet | Done | 186 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Test wallet | Done | 187 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 107 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -42,8 +42,8 @@ Each case counts once, including each row of a test that runs on several inputs.
 | Kind | Tests | Where |
 |---|---|---|
 | Unit | 1,592 | Core 1,057, issuer 280, verifier 196, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 391 | Issuer, wallet and site together 186, web hosting 107, Redis 58, attacks 21, samples 19 |
-| **Total in .NET** | **1,983** | |
+| Integration | 392 | Issuer, wallet and site together 187, web hosting 107, Redis 58, attacks 21, samples 19 |
+| **Total in .NET** | **1,984** | |
 | Multipaz wallet, in Java | 118 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -103,4 +103,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-25:** Codex CLI reviewed selected parts of version 0.4.1. It found no vulnerability, and one place where the code did not follow SPEC.md: a credential under a replaced certificate that also ends too soon was refused with `UntrustedIssuer` instead of `NotValidNow`. It is fixed, with a test. The same proofs are accepted and refused as before. Checking its other points showed gaps in the docs, now filled: Redis needs TLS and a password, a failover or a restored backup can undo `StopUserAsync`, and how long a removed issuer can stay on a trust list. Draft 2 of the specification now says that a reader keeps the highest trust list sequence after a restart.
 - **2026-12-25:** A verifier can now remember the newest signed trust list through a restart. Before, a server that restarted could accept an older list that had not expired, with an issuer that was since removed. Set `History` on `TrustListSource`, for example to the Redis store. Without it, nothing changes. 18 protections broken on purpose: all caught.
 - **2026-12-25:** Version set to 0.4.2. `TrustListSource` has a new optional `History`, which keeps the newest trust list through a restart, and the Redis store can be one. If you use a signed trust list, set it. A credential under a replaced certificate that also ends too soon now fails with `NotValidNow`. Nothing in the public API is removed or changed, so an app that uses 0.4.1 needs no changes.
-- **2026-12-26:** Three of the four [open questions](QUESTIONS.md) for version 01 of the Internet-Draft are answered. The shortest lifetime stays one day. A wallet that has run out may collect straight away only if its owner agrees after a warning. Issuers decide whether daily dates hide people well enough, with more advice. The question about the new ISO edition still waits for Multipaz. A Codex review of the change found nine problems in the text. All are corrected, and one adds a fifth question: how random refill times should be. Only text changed.
+- **2026-12-26:** Three of the four [open questions](QUESTIONS.md) for version 01 of the Internet-Draft are answered. The shortest lifetime stays one day. A wallet that has run out may collect straight away only if its owner agrees after a warning. Issuers decide whether daily dates hide people well enough, with more advice. The question about the new ISO edition still waits for Multipaz. A Codex review of the change found nine problems in the text. All are corrected, and one adds a fifth question: how random refill times should be. The test wallet now also refuses to send a credential that has not started, if the clock goes back while its owner decides.
