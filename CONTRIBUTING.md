@@ -19,7 +19,7 @@ dotnet test --solution Bareproof.slnx
 
 The Redis tests are skipped unless `BAREPROOF_REDIS` holds the address of an empty Redis, such as `localhost:6379`.
 
-The issuer and site libraries are also tested with [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library, over HTTPS. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md). A test behind a real nginx needs Docker: see [interop/nginx](interop/nginx/README.md).
+The issuer and site libraries are also tested with [Multipaz](https://github.com/openwallet-foundation/multipaz), an open-source wallet library, over HTTPS. That needs Java 21 and Gradle 8.14: see [interop/multipaz](interop/multipaz/README.md). The same checks can run on an Android phone: see [interop/multipaz-android](interop/multipaz-android/README.md). A test behind a real nginx needs Docker: see [interop/nginx](interop/nginx/README.md).
 
 ## The Internet-Draft
 
