@@ -181,7 +181,7 @@ public class HostileIssuerTests
         net.Clock.Now = seconds < 0 ? monday : monday.AddSeconds(-1);
         net.Change = (path, reply) => { if (path == "/credential") net.Clock.Now = net.Clock.Now.AddSeconds(seconds < 0 ? seconds : seconds + 1); return reply; };
         if (isAllowed) Assert.Equal(3, await net.CollectAsync());
-        else await AssertRefusedAsync(net, "current certificate");
+        else await AssertRefusedAsync(net, "unexpected dates");
     }
 
     [Fact]

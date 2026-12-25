@@ -206,6 +206,16 @@ public class SetupTests
     }
 
     [Fact]
+    public void A_site_may_have_a_longer_address_than_an_issuer()
+    {
+        var label = new string('a', 63);
+        var address = $"https://{label}.{label}.{label}.{new string('b', 42)}.example:65535";
+        Assert.Equal(256, address.Length);
+        new ServiceCollection().AddBareproofVerifier(address, s => s.UseDevelopmentDefaults());
+        Assert.Throws<ArgumentException>(() => new ServiceCollection().AddBareproofVerifier("https://@shop.example", s => s.UseDevelopmentDefaults()));
+    }
+
+    [Fact]
     public void Missing_storage_or_trust_is_explained()
     {
         var (builder, _) = LiveApp.CreateBuilder("Production");

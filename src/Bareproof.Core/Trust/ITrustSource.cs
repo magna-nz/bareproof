@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Bareproof.Core.Trust;
 
 public sealed class TrustUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
@@ -26,6 +28,10 @@ public sealed class StaticTrustSource : ITrustSource
     public StaticTrustSource(TrustSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        // A copy, so that a later change to the caller's lists cannot get past these checks.
+        snapshot = new TrustSnapshot(
+            Array.AsReadOnly(snapshot.Issuers.Select(i => new TrustedIssuer(i.Issuer with { Certificates = Array.AsReadOnly(i.Issuer.Certificates.ToArray()) }, i.AllowedClaims.ToFrozenSet())).ToArray()),
+            Array.AsReadOnly(snapshot.WalletAttesters.ToArray()));
         // Which certificate is current can only be worked out from all of them together.
         if (snapshot.Issuers.DistinctBy(i => i.Issuer.IssuerId).Count() != snapshot.Issuers.Count)
             throw new ArgumentException("An issuer is listed twice. Put all its certificates and facts in one entry.", nameof(snapshot));

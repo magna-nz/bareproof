@@ -384,6 +384,7 @@ public sealed class OpenIdIssuer
     {
         if (!TrustList.IsIssuerId(options.IssuerId))
             throw new ArgumentException("IssuerId must be an HTTPS address with no path, final slash or final dot, such as https://id.example.", nameof(options));
+        if (options.IssuerId.Length > TrustList.MaxTextLength) throw new ArgumentException($"IssuerId has at most {TrustList.MaxTextLength} characters.", nameof(options));
         ArgumentException.ThrowIfNullOrEmpty(options.NonceSecretName, nameof(options));
         Fact[] facts = [.. options.Facts ?? []];
         if (facts.Length == 0 || facts.Contains(null!)) throw new ArgumentException("Give at least one fact.", nameof(options));

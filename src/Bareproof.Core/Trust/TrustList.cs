@@ -17,7 +17,7 @@ public static class TrustList
 
     private const string Type = "bareproof-trust-list+jwt";
     private const string EuAgeType = "eu.europa.ec.av.1";
-    private const int MaxTextLength = 255;
+    internal const int MaxTextLength = 255;
     private const int MaxLifetimeWeeks = 12;
     private const string Refused = "Trust list refused: ";
     private static readonly TimeSpan ClockAllowance = TimeSpan.FromMinutes(5);
@@ -179,7 +179,7 @@ public static class TrustList
     /// <summary>Section 6, with no path. Only the usual spelling, so that one issuer cannot appear under two names.</summary>
     internal static bool IsIssuerId(string id) =>
         Uri.TryCreate(id, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0
-        && id.All(char.IsAscii) && !uri.Host.EndsWith('.') && id == uri.GetLeftPart(UriPartial.Authority);
+        && id.All(char.IsAscii) && !id.Contains('@') && !uri.Host.EndsWith('.') && id == uri.GetLeftPart(UriPartial.Authority);
 
     /// <summary>age_over_01 to age_over_99.</summary>
     private static bool IsEuAge(string element) =>

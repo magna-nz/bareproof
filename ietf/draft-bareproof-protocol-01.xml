@@ -66,7 +66,7 @@
 <dt anchor="term-verifier">verifier</dt>
 <dd>The party that asks for a fact and checks the proof.</dd>
 <dt anchor="term-issuer-identifier">issuer identifier</dt>
-<dd>An HTTPS address with no path, query or final slash, which names an issuer.</dd>
+<dd>An HTTPS address of at most 255 characters, with no path, query or final slash, which names an issuer.</dd>
 <dt anchor="term-issuer-description">issuer description</dt>
 <dd>The public information that a wallet or verifier needs to trust an issuer, defined in <xref target="issuer-description"/>.</dd>
 <dt anchor="term-current-certificate">current certificate</dt>
@@ -433,7 +433,7 @@ NOTE: '\' line wrapping per RFC 8792
 <t>Before it keeps the credentials, the wallet MUST check that each one:</t>
 <ol>
 <li>follows <xref target="credential-format"/>, states the fact it asked for, and holds the device key it sent in that position</li>
-<li>has a correct signature, made under the issuer's current certificate (<xref target="changing-an-issuer-s-key"/>)</li>
+<li>has a correct signature, made under the issuer's certificate that was current at the credential's <tt>signed</tt> date (<xref target="changing-an-issuer-s-key"/>)</li>
 <li>has exactly the dates that <xref target="weekly-dates"/> gives for this fact's lifetime, worked out for now, 5 minutes ago or 5 minutes ahead</li>
 <li>has a random value that no other credential in the batch has</li>
 </ol>
@@ -566,7 +566,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>the document type and element name are the ones requested</li>
 <li>the certificate is byte for byte one that belongs to a trusted issuer, and that issuer is trusted for this fact</li>
 <li>the issuer's signature and the digest are correct, and the document type is the same in both places</li>
-<li>the time now is at or after <tt>validFrom</tt> and before <tt>validUntil</tt>, and <tt>signed</tt> is within the certificate's validity</li>
+<li>the time now is at or after <tt>validFrom</tt> and before <tt>validUntil</tt>, and the certificate's validity covers the time from <tt>signed</tt> to <tt>validUntil</tt></li>
 <li>the certificate is the one that was current at <tt>signed</tt> (<xref target="changing-an-issuer-s-key"/>), and not only one that the issuer lists</li>
 <li>the dates are exactly those that <xref target="weekly-dates"/> gives for a credential issued at <tt>signed</tt>, with the lifetime that the issuer description gives this fact</li>
 <li>the device signature is correct for the request that the verifier saved, not for values sent by the wallet</li>
@@ -608,14 +608,15 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 }
 ]]></sourcecode></figure>
 <t>An issuer MUST publish a changed lifetime before it uses it, because wallets and verifiers reject any other dates. A verifier with the new description also rejects credentials issued with the old lifetime, so wallets need to collect again.</t>
+<t>Once a wallet has collected new credentials, it SHOULD delete the older ones from that issuer that its new description no longer allows. Otherwise it could use those first, and verifiers would refuse them.</t>
 <t>A verifier MUST choose which facts it accepts from each issuer.</t>
 </section>
 <section anchor="changing-an-issuer-s-key"><name>Changing an Issuer's Key</name>
 <ul>
 <li>The <strong>current</strong> certificate is the one with the latest start date that is not after the start of this week. No two may start at the same time.</li>
-<li>An issuer MUST sign only with the key of its current certificate. A wallet MUST reject new credentials under any other. This stops an issuer from marking people by choosing between certificates.</li>
+<li>An issuer MUST sign only with the key of its current certificate. A wallet MUST reject a new credential under any certificate other than the one that was current at its <tt>signed</tt> date. The 5 minutes that a wallet allows for the dates therefore apply here too, but the certificate of one week cannot go with the dates of another. This stops an issuer from marking people by choosing between certificates.</li>
 <li>A verifier MUST accept a credential only under the certificate that was current at its <tt>signed</tt> date, worked out in the same way for the week that date is in. Credentials from before a change therefore work until they expire, and the old key cannot be used for later dates.</li>
-<li>A certificate MUST cover the whole life of the credentials signed under it.</li>
+<li>A certificate MUST cover the whole life of the credentials signed under it. A verifier MUST reject a credential that outlasts its certificate.</li>
 <li>An issuer MUST publish a new certificate before it starts, and SHOULD do so at least a week ahead. It MUST keep an old one listed until its last credential expires. Neither applies if the old key was stolen (<xref target="stolen-issuer-keys"/>).</li>
 </ul>
 </section>
@@ -1011,6 +1012,9 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>The rule about collecting at a random time covers refills, not a new offer that the owner opens.</li>
 <li>The abstract no longer says that visits are unlinkable, only that comparing proofs does not link them.</li>
 <li>A verifier accepts a credential only under the certificate that was current when it was signed, and only with the exact dates that the fact's published lifetime gives. Before, it accepted any listed certificate and any allowed lifetime.</li>
+<li>A verifier rejects a credential that outlasts its certificate.</li>
+<li>The text says how the 5 minutes that a wallet allows apply to the issuer's certificate.</li>
+<li>A wallet that collects again deletes the credentials that verifiers no longer accept.</li>
 <li>The security considerations cover stolen issuer keys.</li>
 <li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 <li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>

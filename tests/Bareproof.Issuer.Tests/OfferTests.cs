@@ -106,9 +106,11 @@ public class OfferTests
 
 public class OptionsAndMetadataTests
 {
+    private const string TooLong = "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:65535"; // 256 characters.
     private readonly World _world = new();
 
     [Theory]
+    [InlineData(TooLong)]
     [InlineData("http://id.example")]
     [InlineData("https://id.example/")]
     [InlineData("https://id.example/path")]
@@ -117,11 +119,13 @@ public class OptionsAndMetadataTests
     [InlineData("https://id.example#x")]
     [InlineData("https://ID.example")]
     [InlineData("https://user@id.example")]
+    [InlineData("https://@id.example")]
     [InlineData("id.example")]
     [InlineData("")]
-    public void Only_a_plain_https_issuer_id_is_allowed(string id)
+    [InlineData(null)]
+    public void Only_a_plain_https_issuer_id_is_allowed(string? id)
     {
-        _world.Options = _world.Options with { IssuerId = id };
+        _world.Options = _world.Options with { IssuerId = id! };
         Assert.Throws<ArgumentException>(() => _world.NewIssuer());
     }
 

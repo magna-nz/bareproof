@@ -394,9 +394,39 @@ public class TrustListTests
     }
 
     [Fact]
+    public async Task Later_changes_to_the_lists_given_do_not_reach_a_static_source()
+    {
+        var certificates = new List<byte[]> { IssuerCertificate };
+        var claims = new HashSet<MdocClaim> { MdocClaim.AgeOver18 };
+        var issuers = new List<TrustedIssuer> { new(new IssuerDescription("https://a.example", 2, certificates), claims) };
+        var source = new StaticTrustSource(new TrustSnapshot(issuers, []));
+        certificates.Add(TestTrust.OtherCertificate);
+        claims.Add(TestTrust.Member);
+        issuers.Add(new(new IssuerDescription("https://a.example", 4, [TestTrust.OtherCertificate]), claims));
+
+        var issuer = Assert.Single((await source.GetAsync()).Issuers);
+        Assert.Equal(IssuerCertificate, Assert.Single(issuer.Issuer.Certificates));
+        Assert.Equal(MdocClaim.AgeOver18, Assert.Single(issuer.AllowedClaims));
+    }
+
+    [Fact]
+    public void An_issuer_could_have_issued_only_what_its_description_says()
+    {
+        var issuer = new IssuerDescription("https://a.example", 2, [IssuerCertificate]);
+        var dates = Mdoc.ValidityPeriod.For(NotBefore.AddDays(14), 2);
+        Assert.True(issuer.CouldHaveIssued(IssuerCertificate, dates));
+        Assert.False(issuer.CouldHaveIssued(TestTrust.OtherCertificate, dates));
+        Assert.False((issuer with { LifetimeWeeks = 1 }).CouldHaveIssued(IssuerCertificate, dates));
+        Assert.False((issuer with { LifetimeWeeks = 3 }).CouldHaveIssued(IssuerCertificate, dates));
+        Assert.False(issuer.CouldHaveIssued(IssuerCertificate, Mdoc.ValidityPeriod.For(NotBefore.AddDays(-7), 2)));
+        Assert.False(issuer.CouldHaveIssued(IssuerCertificate, Mdoc.ValidityPeriod.For(NotAfter.AddDays(-7), 2)));
+    }
+
+    [Fact]
     public async Task A_static_source_gives_its_list()
     {
-        Assert.Same(TestTrust.Snapshot, await new StaticTrustSource(TestTrust.Snapshot).GetAsync());
+        var given = await new StaticTrustSource(TestTrust.Snapshot).GetAsync();
+        Assert.Equivalent(TestTrust.Snapshot, given, strict: true);
         Assert.Throws<ArgumentNullException>(() => new StaticTrustSource(null!));
     }
 }

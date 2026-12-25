@@ -39,10 +39,10 @@ validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800
 ```
 
 - `lifetimeWeeks` is 1 to 12, default 2. It is published, and the same for everyone.
-- The issuer certificate **must** be valid from `signed` to `validUntil`. Otherwise the issuer throws `InvalidOperationException` before signing. A new certificate therefore has to be dated from the start of its first week.
+- The issuer certificate **must** be valid from `signed` to `validUntil`. Otherwise the issuer signs nothing: it replies that it is unavailable, and `CheckReadyAsync` throws `SigningKeyException`. A verifier **must** refuse a credential that outlasts its certificate. A new certificate therefore has to be dated from the start of its first week.
 - A wallet **must** recompute these dates and reject any others. It accepts the result for now, 5 minutes ago or 5 minutes ahead, to allow for clock differences at the week boundary.
 - A verifier **must** accept only the dates that these formulas give at `signed` with the `lifetimeWeeks` in the issuer's description. Otherwise someone with an old key could sign for up to 13 weeks.
-- If an issuer changes its lifetime, a site with the other value refuses the credentials that do not match. Sites need the new description first, and people must collect again.
+- If an issuer changes its lifetime, a site with the other value refuses the credentials that do not match. Sites need the new description first, and people must collect again. After collecting, a wallet **should** delete the older credentials from that issuer that its new description no longer allows, or it could use those first.
 
 **Not built yet.** [Draft 2 of the specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) gives each fact its own lifetime: 1 to 6 days with dates rounded to the day, or whole weeks as above. These parts will need to change:
 
@@ -122,7 +122,7 @@ No signature covers the order of `nameSpaces` and `issuerAuth`, or anything besi
 - Trust is by **exact certificate bytes** from a list the app supplies. There is no chain building. A certificate that merely has the right name is not trusted.
 - `IssuerDescription` is what an issuer publishes. Old certificates stay listed until their last credential expires, unless the key was stolen.
 - The **current** certificate is the listed one with the latest start date that is not after `weekStart(now)`. Two may not share a start date, even in the future. If the current certificate has ended, there is no fallback to an older one. Issuer and wallets apply the same rule, so everyone switches on the same Monday and an issuer cannot tag users by choosing between certificates.
-- A wallet **must** accept new credentials only under the current certificate, with the same 5-minute allowance as section 2. A verifier **must** accept a credential only under the certificate that was current at its `signed` date, by the same rule and with no allowance, because `signed` is exactly a week start. Credentials from before a change work until they expire, and a stolen old key cannot sign for later dates.
+- A wallet **must** accept a new credential only under the certificate that was current at its `signed` date. The 5-minute allowance of section 2 decides which weeks are allowed, but the certificate of one week cannot go with the dates of another. A verifier **must** accept a credential only under the certificate that was current at its `signed` date, by the same rule and with no allowance, because `signed` is exactly a week start. Credentials from before a change work until they expire, and a stolen old key cannot sign for later dates.
 - The verifier compares with the description it has. An app's own `ITrustSource` **must** list each issuer once, with all its certificates, because the current one can only be worked out from all of them. If an issuer is listed twice, two of its certificates start together, one is not allowed, or the lifetime is not 1 to 12, that issuer's proofs are refused with `TrustUnavailable`. Other issuers are not affected. `StaticTrustSource` refuses a list that has an issuer twice, with `ArgumentException`.
 - A planned replacement **must** start on a future Monday. If it is dated this Monday or earlier, verifiers refuse what the old key has already signed this week.
 - A self-signed site certificate proves nothing about who runs the site. The site's identity comes from the HTTPS `response_uri`, whose host **must** match the certificate.
@@ -137,7 +137,7 @@ No signature covers the order of `nameSpaces` and `issuerAuth`, or anything besi
 
 ## 6. Issuing
 
-The issuer ID is an HTTPS URL with no trailing slash, query or fragment. All URLs below start with it, and use no path for now.
+The issuer ID is an HTTPS URL of at most 255 characters, with no trailing slash, query or fragment. All URLs below start with it, and use no path for now.
 
 | Step | Request |
 |---|---|
@@ -308,7 +308,7 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 3. The document type and claim are the ones this request asked for.
 4. The certificate is on the trust list, and that issuer is allowed to make this claim.
 5. Issuer signature, item digest, and `docType` equal in the document and MSO.
-6. Now is from `validFrom` up to, but not including, `validUntil`, and `signed` falls within the certificate's validity.
+6. Now is from `validFrom` up to, but not including, `validUntil`, and the certificate's validity covers `signed` to `validUntil`.
 7. The certificate is the one that was current at `signed` (section 4). Otherwise `UntrustedIssuer`.
 8. The dates are exactly those the issuer's published lifetime gives for `signed` (section 2). Otherwise `NotValidNow`.
 9. The device signature over the transcript rebuilt from **our saved** request.
@@ -331,7 +331,7 @@ After the user agrees, and before it uses up a credential, it checks again that 
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It reads at most 2 MiB of a credential reply, which fits a batch of 100, and 1 MiB of any other reply. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It reads at most 88 KiB of a credential reply for each credential, rounded up to whole MiB and at least 2 MiB, so any batch fits. It reads at most 1 MiB of any other reply. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
