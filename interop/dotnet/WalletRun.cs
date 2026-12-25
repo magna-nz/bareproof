@@ -1,24 +1,12 @@
 using System.Diagnostics;
-using System.Net;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Bareproof.Core;
-using Bareproof.Core.Crypto;
-using Bareproof.Core.Keys;
-using Bareproof.Core.Mdoc;
 using Bareproof.Core.Rules;
 using Bareproof.Core.Trust;
-using Bareproof.Issuer.AspNetCore;
 using Bareproof.Issuer.OpenId;
-using Bareproof.Verifier.AspNetCore;
 using Bareproof.Verifier.OpenId;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Bareproof.Interop;
 
@@ -33,12 +21,6 @@ internal sealed class WalletRun(string program, string folder)
     private readonly List<(string Name, bool Passed)> _results = [];
     private readonly Dictionary<string, int> _ports = [];
     private readonly string _tls = Path.Combine(folder, "tls.pem");
-
-    private sealed class Users : IAttributeSource
-    {
-        public Task<UserAttributes?> GetAsync(string userId, CancellationToken ct = default) =>
-            Task.FromResult<UserAttributes?>(new UserAttributes().Set("birth_date", new DateOnly(1990, 1, 1)).Set("member", true));
-    }
 
     public static async Task<int> RunAsync(string program)
     {
@@ -55,21 +37,16 @@ internal sealed class WalletRun(string program, string folder)
 
     private async Task<int> RunAsync()
     {
-        var monday = ValidityPeriod.For(DateTimeOffset.UtcNow, 2).ValidFrom;
-        var issuerKey = new SoftwareSigningKey(MlDsa.GenerateSeed());
-        var issuerKeys = new CertifiedKey(issuerKey, await Certificates.CreateIssuerAsync(issuerKey, "Interop issuer", monday, monday.AddYears(1)));
+        var issuerKeys = await WebServers.MakeIssuerKeyAsync();
         var trusted = new TrustSnapshot([new TrustedIssuer(new IssuerDescription($"https://{IssuerHost}", 2, [issuerKeys.CertificateDer]), new HashSet<MdocClaim> { Over18.Claim, Member.Claim })], []);
-        using var tls = MakeTls("id.example", "shop.example", "plain.example", "wary.example");
+        using var tls = WebServers.MakeTls("id.example", "shop.example", "plain.example", "wary.example");
         await File.WriteAllTextAsync(_tls, tls.ExportCertificatePem());
 
-        await using var issuerApp = await StartAsync(IssuerHost, tls, b =>
-        {
-            b.Services.AddSingleton<ISecretSource>(new StaticSecretSource(new Dictionary<string, IReadOnlyList<byte[]>> { ["bareproof-nonce-keys"] = [RandomNumberGenerator.GetBytes(32)] }));
-            b.Services.AddBareproofIssuer<Users>(new() { IssuerId = $"https://{IssuerHost}", Facts = [Over18, Member] }, _ => new StaticKeyRing(issuerKeys));
-        }, app => app.MapBareproofIssuer());
-        await using var shopApp = await StartSiteAsync("shop.example", tls, trusted, encrypt: true);
-        await using var plainApp = await StartSiteAsync("plain.example", tls, trusted, encrypt: false);
-        await using var waryApp = await StartSiteAsync("wary.example", tls, new TrustSnapshot([], []), encrypt: true);
+        await using var issuerApp = await WebServers.StartIssuerAsync(new() { IssuerId = $"https://{IssuerHost}", Facts = [Over18, Member] }, issuerKeys, tls);
+        await using var shopApp = await WebServers.StartSiteAsync("shop.example", tls, trusted, encrypt: true);
+        await using var plainApp = await WebServers.StartSiteAsync("plain.example", tls, trusted, encrypt: false);
+        await using var waryApp = await WebServers.StartSiteAsync("wary.example", tls, new TrustSnapshot([], []), encrypt: true);
+        foreach (var (host, app) in new[] { (IssuerHost, issuerApp), ("shop.example", shopApp), ("plain.example", plainApp), ("wary.example", waryApp) }) _ports[host] = WebServers.Port(app);
         var issuer = issuerApp.Services.GetRequiredService<OpenIdIssuer>();
         OpenIdVerifier Site(WebApplication app) => app.Services.GetRequiredService<OpenIdVerifier>();
         var (shop, plain, wary) = (Site(shopApp), Site(plainApp), Site(waryApp));
@@ -158,47 +135,5 @@ internal sealed class WalletRun(string program, string folder)
             throw new TimeoutException($"Multipaz's '{command}' did not finish.");
         }
         return (await output).Trim() is { Length: > 0 } line ? JsonElement.Parse(line) : throw new InvalidOperationException($"No reply from Multipaz. {await errors}");
-    }
-
-    private async Task<WebApplication> StartSiteAsync(string host, X509Certificate2 tls, TrustSnapshot trust, bool encrypt)
-    {
-        var monday = ValidityPeriod.For(DateTimeOffset.UtcNow, 2).ValidFrom;
-        var key = new SoftwareSigningKey(MlDsa.GenerateSeed());
-        var certified = new CertifiedKey(key, await Certificates.CreateSiteAsync(key, host, monday, monday.AddYears(1)));
-        var options = new OpenIdVerifierOptions
-        {
-            Host = host, RequestUriBase = $"https://{host}/bareproof/request", ResponseUriBase = $"https://{host}/bareproof/response", ReturnUri = $"https://{host}/back", EncryptAnswers = encrypt,
-        };
-        return await StartAsync(host, tls, b =>
-        {
-            b.Services.AddSingleton<ITrustSource>(new StaticTrustSource(trust));
-            b.Services.AddBareproofVerifier(options, _ => new StaticKeyRing(certified));
-        }, app => app.MapBareproofVerifier());
-    }
-
-    private async Task<WebApplication> StartAsync(string host, X509Certificate2 tls, Action<WebApplicationBuilder> add, Action<WebApplication> map)
-    {
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, l => l.UseHttps(tls)));
-        builder.Services.AddSingleton<ITransactionStore>(new InMemoryTransactionStore());
-        add(builder);
-        var app = builder.Build();
-        map(app);
-        await app.StartAsync();
-        _ports[host] = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()).Port;
-        return app;
-    }
-
-    private static X509Certificate2 MakeTls(params string[] hosts)
-    {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=Bareproof interop", key, HashAlgorithmName.SHA256);
-        var names = new SubjectAlternativeNameBuilder();
-        foreach (var host in hosts) names.AddDnsName(host);
-        request.CertificateExtensions.Add(names.Build());
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
-        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pfx), null);
     }
 }

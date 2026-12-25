@@ -60,7 +60,7 @@
 <h1>Adding Bareproof to your apps <a class="anchor" href="#add-to-apps" aria-label="Link to this section">#</a></h1>
 <p class="lede">A complete setup has three parts: an issuer, a verifier and a wallet. You may need to build only one of them.</p>
 <p>First <a href="install.html">install the packages</a>. The code on this page goes in an ASP.NET Core app, and needs the <code>using</code> lines shown here.</p>
-<p>Issuers and verifiers both have addresses that anyone can call, so each needs a rate limit. The policy shown here is for a verifier. For an issuer, name it <code>wallets</code>. Behind a proxy, set up forwarded headers too, or every visitor shares one limit.</p>
+<p>Issuers and verifiers both have addresses that anyone can call, so each needs a rate limit. The policy shown here is for a verifier. For an issuer, name it <code>wallets</code>. Behind a proxy, set up forwarded headers too, or every visitor shares one limit. An issuer behind nginx also needs <a href="production.html#reverse-proxies">one nginx setting</a>.</p>
 </div>
 <div class="rail"><div class="codeblock"><div class="cb-head"><span class="cb-title">Top of Program.cs</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">using System.Net;
 using System.Security.Claims;

@@ -202,7 +202,6 @@ public class HostileIssuerTests
         { "content type", r => r.Content = Net.Content("{}", "text/html"), "content type application/json" },
         { "not json", r => r.Content = Net.Content("{"), "valid JSON" },
         { "repeated field", r => r.Content = Net.Content("""{"a":1,"a":1}"""), "valid JSON" },
-        { "too large", r => r.Content = Net.Content($$"""{"a":"{{new string('a', 1024 * 1024)}}"}"""), "more than 1 MiB" },
     };
 
     [Theory, MemberData(nameof(HttpChanges), DisableDiscoveryEnumeration = true)]

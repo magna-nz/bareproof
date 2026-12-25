@@ -154,7 +154,7 @@ Check
 <p>For each request the verifier generates a random 32-byte <em>nonce</em>. The wallet signs a digest of the session: the verifier's address, the nonce, the destination of the answer, and the fingerprint of the encryption key.</p>
 <p>The verifier reconstructs this digest from its own stored copy of the request. Any difference causes verification to fail.</p>
 <figure><img src="presentation-sequence.svg" alt="Presenting a proof. The browser starts a check. The verifier stores a nonce and a new encryption key, and sends a link. The wallet fetches the signed request, checks it, asks the user, deletes the credential and sends an encrypted answer. The verifier checks it and returns a one-time code, which the browser uses to finish." style="width:100%"><figcaption>A same-device check. The answer travels directly from the wallet to the verifier.</figcaption></figure>
-<div class="table-wrap"><table><thead><tr><th>Attack</th><th>Mitigation</th></tr></thead><tbody><tr><td>Replay of a recorded proof</td><td>Every request has a new nonce, and the first answer uses it up. The probability that two given nonces are equal is 2<sup>−256</sup></td></tr><tr><td>A malicious verifier forwarding a proof to another verifier</td><td>The signature covers the address of the intended verifier</td></tr><tr><td>Altering the fact or dates</td><td>The issuer's signature no longer verifies</td></tr><tr><td>Presenting a stolen credential without its key</td><td>The wallet's signature cannot be produced</td></tr><tr><td>Impersonating an issuer</td><td>Certificates are compared byte for byte with the verifier's trusted list. Names are not relied on</td></tr><tr><td>Completing another visitor's check</td><td>Completion requires a random cookie from the browser that started the check and, on the same device, a one-time code</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Attack</th><th>Mitigation</th></tr></thead><tbody><tr><td>Replay of a recorded proof</td><td>Every request has a new nonce, and the first answer uses it up. The probability that two given nonces are equal is 2<sup>−256</sup></td></tr><tr><td>A malicious verifier forwarding a proof to another verifier</td><td>The signature covers the address of the intended verifier</td></tr><tr><td>Altering the fact or dates</td><td>The issuer's signature no longer verifies</td></tr><tr><td>Presenting a stolen credential without its key</td><td>The wallet's signature cannot be produced</td></tr><tr><td>Impersonating an issuer</td><td>Certificates are compared byte for byte with the verifier's trusted list. Names are not relied on</td></tr><tr><td>Signing with an issuer's old key after its replacement starts</td><td>The certificate must be the one that was current on the date signed, and the dates must match the published lifetime. An earlier date still works until that lifetime ends. See <a href="production.html#changing-keys">Changing keys</a></td></tr><tr><td>Completing another visitor's check</td><td>Completion requires a random cookie from the browser that started the check and, on the same device, a one-time code</td></tr></tbody></table></div>
 <p>Without the issuer's or holder's cooperation, a false proof requires forging an ML-DSA signature, finding a SHA-256 collision or obtaining a private key.</p>
 <h3>Relayed QR codes</h3>
 <p>When a proof is requested on one device and answered on another, an attacker can present their own request to a victim. The signatures cannot detect this. The result reports whether relay protection applied, in <code>RelayProtected</code>.</p>
@@ -173,7 +173,11 @@ Check
 5. The issuer&#x27;s signature and
    the digest are valid
 6. The credential is in date
-7. The wallet&#x27;s signature matches
+7. The certificate was the issuer&#x27;s
+   current one when it signed
+8. The dates match the lifetime
+   that the issuer publishes
+9. The wallet&#x27;s signature matches
    the stored request</code></pre></div></div>
 </div>
 </section>

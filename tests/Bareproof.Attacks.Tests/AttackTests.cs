@@ -123,6 +123,33 @@ public class AttackTests
     }
 
     [Fact]
+    public async Task A_stolen_old_key_is_useless_soon_after_its_replacement_starts()
+    {
+        var week = TimeSpan.FromDays(7);
+        var replacement = TestKeys.NotBefore + (4 * week);
+        var newKey = new SoftwareSigningKey(TestKeys.Seed(91));
+        var next = new CertifiedKey(newKey, await Certificates.CreateIssuerAsync(newKey, "Test issuer", replacement, replacement.AddYears(1)));
+        using var net = new Net(encrypt: false, null, TestKeys.CertifiedIssuer, next);
+        net.Trust = new([new Core.TrustedIssuer(await net.Issuer.GetDescriptionAsync(), new HashSet<MdocClaim> { MdocClaim.AgeOver18 })], []);
+
+        async Task<bool> TryAsync(DateTimeOffset signed, int weeks)
+        {
+            var device = new SoftwareSigningKey(MlDsa.GenerateSeed());
+            var credential = await IssuerSigned.CreateAsync(TestKeys.CertifiedIssuer, MdocClaim.AgeOver18, device.PublicKey, ValidityPeriod.For(signed, weeks));
+            return (await FinishAsync(net.Site, await AnswerAsync(net.Site, await OpenAsync(net.Site, await net.AskAsync()), credential, device))).IsValid;
+        }
+
+        // The thief may choose any date and lifetime. The best they can do is what the issuer itself could have signed before the change.
+        foreach (var weeksLater in new[] { 0, 1, 2, 8 })
+        {
+            net.Clock.Now = replacement + (weeksLater * week);
+            for (var back = 0; back <= weeksLater + 4; back++)
+                for (var weeks = 1; weeks <= 12; weeks++)
+                    Assert.Equal(back > weeksLater && back <= 2 && weeks == 2, await TryAsync(net.Clock.Now - (back * week), weeks));
+        }
+    }
+
+    [Fact]
     public async Task Another_fact_does_not_pass_for_over_18()
     {
         using var net = new Net(encrypt: false);

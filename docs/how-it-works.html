@@ -97,7 +97,7 @@
 <tr><td><strong>8. The verifier asks</strong></td><td>The verifier sends the wallet a request for one fact, such as "over 18".</td><td>The verifier signs its request, which includes a new nonce. The wallet checks the signature against the verifier's certificate.</td></tr>
 <tr><td><strong>9. The owner agrees</strong></td><td>The wallet shows who is asking and what will be shared.</td><td>None. Nothing is sent until the owner agrees.</td></tr>
 <tr><td><strong>10. The answer is sent</strong></td><td>One credential goes to the verifier. The wallet deletes that credential and its key.</td><td><strong>The wallet's signature</strong>, made with that credential's private key. It covers the verifier's identity, nonce, address for replies and encryption key. The answer is then <a href="#encryption">encrypted</a>.</td></tr>
-<tr><td><strong>11. The verifier checks it</strong></td><td>It decrypts the answer. If any check fails, the proof is refused.</td><td>It checks both signatures, the hash and the dates, that the answer was made for this request, and that it trusts the issuer.</td></tr>
+<tr><td><strong>11. The verifier checks it</strong></td><td>It decrypts the answer. If any check fails, the proof is refused.</td><td>It checks both signatures, the hash and the dates, that the answer was made for this request, and that it trusts the issuer. The certificate must be the one the issuer was using on the date it signed.</td></tr>
 <tr><td><strong>12. The verifier has its answer</strong></td><td>It learns that the fact is true, and which issuer signed it.</td><td>None. The issuer is not contacted.</td></tr>
 </tbody></table></div>
 <h3>The two signatures in a proof</h3>
