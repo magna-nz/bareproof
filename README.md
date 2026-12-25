@@ -47,7 +47,7 @@ Each proof has two digital signatures. The issuer's signature shows that the fac
 
 Both use ML-DSA-65, a NIST standard designed to resist quantum computers. Its security rests on lattice problems, which have no known efficient solution on an ordinary or a quantum computer.
 
-Each credential has its own key and is used once, so verifiers can't link two visits by comparing proofs. This is not a zero-knowledge proof: an issuer and a verifier that work together could still identify someone. [Read the science](https://magna-nz.github.io/bareproof/science.html)
+Each credential has its own key, and the wallet uses it once, so verifiers can't link two visits by comparing proofs. A verifier can't detect a dishonest wallet that reuses or shares one: see the [limits](https://magna-nz.github.io/bareproof/security.html#limits). This is not a zero-knowledge proof: an issuer and a verifier that work together could still identify someone. [Read the science](https://magna-nz.github.io/bareproof/science.html)
 
 ## Built on open standards
 

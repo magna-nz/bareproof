@@ -123,16 +123,16 @@ Internet-Draft             Bareproof Protocol              December 2026
      12.4.  Stolen or Copied Credentials . . . . . . . . . . . . . .  29
      12.5.  No Recall  . . . . . . . . . . . . . . . . . . . . . . .  29
      12.6.  Wallets that Break the Rules . . . . . . . . . . . . . .  29
-     12.7.  ML-DSA without a Second Algorithm  . . . . . . . . . . .  29
+     12.7.  ML-DSA without a Second Algorithm  . . . . . . . . . . .  30
    13. Privacy Considerations  . . . . . . . . . . . . . . . . . . .  30
-   14. Testing an Implementation . . . . . . . . . . . . . . . . . .  30
+   14. Testing an Implementation . . . . . . . . . . . . . . . . . .  31
    15. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  31
    16. References  . . . . . . . . . . . . . . . . . . . . . . . . .  31
-     16.1.  Normative References . . . . . . . . . . . . . . . . . .  31
+     16.1.  Normative References . . . . . . . . . . . . . . . . . .  32
      16.2.  Informative References . . . . . . . . . . . . . . . . .  33
    Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  34
-   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  35
-   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  36
+   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  36
+   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  37
    Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  37
 
 1.  Introduction
@@ -1585,7 +1585,8 @@ Internet-Draft             Bareproof Protocol              December 2026
 12.4.  Stolen or Copied Credentials
 
    A credential is useless without its device key.  Wallets SHOULD keep
-   device keys in hardware where the device supports ML-DSA.
+   device keys in hardware where the device supports ML-DSA.  A wallet
+   can also copy its own credentials on purpose: see Section 12.6.
 
 12.5.  No Recall
 
@@ -1603,8 +1604,41 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 12.6.  Wallets that Break the Rules
 
-   An issuer cannot tell whether a wallet follows Section 11.2.  Wallet
-   attestation could address this in a later version.
+   An issuer cannot tell whether a wallet follows Section 11.2.  An
+   honest wallet uses each credential once and deletes it, but nothing
+   in this profile forces a dishonest one to.  It can present one
+   credential many times, each time in answer to a new request.  If it
+   can copy the device key, it can also give the credential and key to
+   other people.  Each of them can then prove the fact until the
+   credential expires: up to 21 days for a lifetime of 14, and up to 13
+   weeks for the longest lifetime.
+
+   A verifier that follows Section 13 cannot notice this, because it
+   keeps no device keys, or fingerprints of them, to compare.  The
+   issuer does not learn where a credential is used.  A limit on how
+   many credentials an issuer gives one person does not prevent sharing
+   either, because one credential is enough.
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 29]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
+   This is not replay.  A recorded answer cannot be used again, because
+   each request has a new nonce that works once.  Sharing also does not
+   let anyone make a false credential, change a fact, or prove a fact
+   that no issuer signed.  The proof still shows that an issuer said the
+   fact is true of somebody.
+
+   Short lifetimes limit how long a shared credential works.  Device
+   keys kept in hardware are much harder to copy, and a check of the
+   owner's fingerprint or face makes it harder to lend the device.  An
+   issuer cannot yet check that a wallet does either.  Wallet
+   attestation, which would let issuers give credentials only to
+   approved wallets, could address this in a later version.  For a high-
+   risk use, a verifier needs another check of the person as well.
 
 12.7.  ML-DSA without a Second Algorithm
 
@@ -1618,13 +1652,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    The cost is that a serious flaw in ML-DSA would let an attacker forge
    proofs until verifiers stopped accepting them.  A later version may
    require combined signatures.
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 29]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
 13.  Privacy Considerations
 
@@ -1647,6 +1674,14 @@ Internet-Draft             Bareproof Protocol              December 2026
       one tells the issuer when it was used.  Wallets MUST choose a
       random time.  This is about refills: when its owner opens an offer
       (Section 8.1), a wallet collects straight away.  If a lifetime is
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 30]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
       short, a wallet SHOULD collect on a regular schedule, whether or
       not it has used any, so that refills do not show how often its
       owner proves the fact.
@@ -1672,16 +1707,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    There is no conformance test suite or certification yet.  These files
    help to check an implementation:
 
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 30]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    *  Example credential, proof and transcript (https://github.com/
       magna-nz/bareproof/tree/main/interop/multipaz/samples), made by
       Multipaz, with the certificate and the values they were made from
@@ -1704,6 +1729,14 @@ Internet-Draft             Bareproof Protocol              December 2026
    This document has no IANA actions.
 
 16.  References
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 31]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
 16.1.  Normative References
 
@@ -1730,14 +1763,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               2025, <https://openid.net/specs/openid-4-verifiable-
               presentations-1_0.html>.
 
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 31]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
               DOI 10.17487/RFC2119, March 1997,
@@ -1761,6 +1786,14 @@ Internet-Draft             Bareproof Protocol              December 2026
               DOI 10.17487/RFC7518, May 2015,
               <https://www.rfc-editor.org/info/rfc7518>.
 
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 32]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [RFC7638]  Jones, M. and N. Sakimura, "JSON Web Key (JWK)
               Thumbprint", RFC 7638, DOI 10.17487/RFC7638, September
               2015, <https://www.rfc-editor.org/info/rfc7638>.
@@ -1783,16 +1816,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               Structures and Process", STD 96, RFC 9052,
               DOI 10.17487/RFC9052, August 2022,
               <https://www.rfc-editor.org/info/rfc9052>.
-
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 32]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [RFC9101]  Sakimura, N., Bradley, J., and M. Jones, "The OAuth 2.0
               Authorization Framework: JWT-Secured Authorization Request
@@ -1818,6 +1841,15 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 16.2.  Informative References
 
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 33]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [COMPOSITE]
               IETF JOSE Working Group, "PQ/T Hybrid Composite Signatures
               for JOSE and COSE", Work in Progress, Internet-Draft,
@@ -1839,17 +1871,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               RFC 7942, DOI 10.17487/RFC7942, July 2016,
               <https://www.rfc-editor.org/info/rfc7942>.
 
-
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 33]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    [RFC8792]  Watsen, K., Auerswald, E., Farrel, A., and Q. Wu,
               "Handling Long Lines in Content of Internet-Drafts and
               RFCs", RFC 8792, DOI 10.17487/RFC8792, June 2020,
@@ -1858,6 +1879,32 @@ Internet-Draft             Bareproof Protocol              December 2026
 Appendix A.  Rule Format
 
    A rule is a JSON object.  Each kind has exactly the fields shown.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 34]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    +===============+===================+==============================+
    | Rule          | Fields after rule | True when                    |
@@ -1892,20 +1939,6 @@ Appendix A.  Rule Format
 
                                  Table 7
 
-
-
-
-
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 34]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    {
      "rule": "all",
      "rules": [
@@ -1919,6 +1952,15 @@ Internet-Draft             Bareproof Protocol              December 2026
    }
 
                               Figure 20: Rule
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 35]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    The canonical form has the fields in the order shown, no spaces,
    values sorted by UTF-16 code unit, and text escaped as JSON.stringify
@@ -1953,15 +1995,6 @@ Appendix B.  Implementation Status
 
    This section follows [RFC7942].
 
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 35]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    There is one implementation: the Bareproof .NET libraries
    (https://github.com/magna-nz/bareproof) for issuers and verifiers, by
    the author of this document.  They are open source under the MIT
@@ -1974,6 +2007,16 @@ Internet-Draft             Bareproof Protocol              December 2026
    No outside expert has reviewed this document or the implementation.
    Comments are welcome as GitHub issues (https://github.com/magna-
    nz/bareproof/issues).
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 36]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
 Appendix C.  Changes since Version 00
 
@@ -2011,12 +2054,9 @@ Appendix C.  Changes since Version 00
    *  The abstract no longer says that visits are unlinkable, only that
       comparing proofs does not link them.
 
-
-
-Anderson                  Expires 28 June 2027                 [Page 36]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
+   *  The security considerations say that a dishonest wallet can use a
+      credential more than once or share it, that a verifier cannot
+      notice, and what lowers the risk.
 
 Author's Address
 
@@ -2025,46 +2065,6 @@ Author's Address
    Australia
    Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

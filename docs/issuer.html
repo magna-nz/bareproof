@@ -71,7 +71,7 @@
 <p>The 8-digit code stops somebody who photographs the QR code from using it. Show it separately from the link.</p>
 <h3>Refills and stopping access</h3>
 <p>Wallets collect new batches without the user signing in again. Your user records are read before every batch, so when a user leaves or a rule stops being true, refills stop. <code>StopUserAsync</code> stops them at once. Change your own user records first, so they can't start again with a new offer.</p>
-<p>Each user can collect 10 batches of a fact a day. <code>MaxBatchesPerDay</code> changes that.</p>
+<p>Each user can collect 10 batches of a fact a day. <code>MaxBatchesPerDay</code> changes that. It limits how many credentials one person can collect, but doesn't stop a dishonest wallet from <a href="security.html#limits">sharing one</a>.</p>
 <h3>When something goes wrong</h3>
 <p>Callers get only a standard error code. Your logs get the reason, without codes, tokens or user data. If your storage, secrets or user records are down, nothing is issued and the wallet can try again.</p>
 </div>
