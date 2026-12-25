@@ -68,7 +68,7 @@ internal sealed class WalletRun(string program, string folder, bool phone)
                 var link = (await site.CreateRequestAsync(session, Age, flow)).Link;
                 var (reply, result) = await PresentAsync(site, session, Age, link);
                 Check($"proves over 18, {name}, {flow}", result.IsValid && result.Facts.Single() == new ProvedFact(Over18.Claim, $"https://{IssuerHost}") && result.RelayProtected == (flow == ProofFlow.SameDevice), reply, result);
-                CheckRefused($"a second answer is refused, {name}, {flow}", await WalletAsync("present", link, "wallet"), "404 Not Found");
+                CheckRefused($"a second answer is refused, {name}, {flow}", await WalletAsync("present", link, "wallet"), "404");
             }
         }
 

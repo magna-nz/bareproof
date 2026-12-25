@@ -46,6 +46,8 @@ def main(arguments):
         reply = read(name)
         if reply:
             adb("shell", f"run-as {APP} rm files/{name}")
+            if os.environ.get("TIMES"):
+                with open(os.environ["TIMES"], "a") as times: times.write(f"{command} {json.loads(reply)['ms']} {json.loads(reply)['ok']}\n")
             print(reply)
             return 0 if json.loads(reply)["ok"] else 1
         if request.get("die") and not adb("shell", f"pidof {APP}", check=False).strip():
