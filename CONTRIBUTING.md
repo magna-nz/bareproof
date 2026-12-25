@@ -48,11 +48,11 @@ For each release:
 2. Tag that commit on `main` with the same version, and push the tag:
 
 ```bash
-git tag v0.4.1 origin/main
+git tag v0.5.0 origin/main
 ```
 
 ```bash
-git push origin v0.4.1
+git push origin v0.5.0
 ```
 
 GitHub then runs all the tests again, publishes every package to NuGet, and creates a GitHub release. It stops if the tag isn't on `main` or doesn't match the version. A version on NuGet can be hidden, but never replaced. If publishing fails part way, run the failed jobs again: packages that are already there are skipped.

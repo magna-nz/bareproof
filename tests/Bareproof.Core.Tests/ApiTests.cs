@@ -16,7 +16,7 @@ public class ApiTests
             "Mdoc.DeviceResponse", "Mdoc.IssuerSigned", "Mdoc.MalformedMdocException", "Mdoc.MdocItem", "Mdoc.ProfileViolation",
             "Mdoc.ProfileViolationException", "Mdoc.SessionTranscript", "Mdoc.ValidityPeriod",
             "Rules.Fact", "Rules.Rule", "Rules.Truth", "Rules.UserAttributes",
-            "Trust.ITrustSource", "Trust.MalformedTrustListException", "Trust.StaticTrustSource", "Trust.TrustList", "Trust.TrustListContent",
+            "Trust.ITrustListHistory", "Trust.ITrustSource", "Trust.MalformedTrustListException", "Trust.SeenTrustList", "Trust.StaticTrustSource", "Trust.TrustList", "Trust.TrustListContent",
             "Trust.TrustListSource", "Trust.TrustSnapshot", "Trust.TrustUnavailableException", "Trust.WalletAttester",
         ];
         var actual = typeof(MdocClaim).Assembly.GetExportedTypes()

@@ -6,6 +6,8 @@ using static Bareproof.Core.Tests.Support.TestKeys;
 
 namespace Bareproof.Core.Tests;
 
+public sealed class MemoryHistoryContract() : TrustListHistoryContract(() => Task.FromResult<ITrustListHistory>(new MemoryHistory()));
+
 public class TrustListSourceTests
 {
     private const int MaxSize = 4 * 1024 * 1024;
@@ -217,6 +219,145 @@ public class TrustListSourceTests
         }
         _server.Give(await List(6, "b"));
         Assert.Equal("b", await InUse());
+    }
+
+    private readonly MemoryHistory _history = new();
+
+    /// <summary>A server that has just started. It remembers nothing itself.</summary>
+    private TrustListSource Restarted(ITrustListHistory? history, byte[]? signer = null, string? url = null) =>
+        new(new HttpClient(_server), url is null ? Url : new Uri(url), TestTrust.ListIssuer, signer ?? TestTrust.Signer.PublicKey, clock: _clock) { History = history };
+
+    private static async Task<Exception> AssertRefused(TrustListSource source) =>
+        (await Assert.ThrowsAsync<TrustUnavailableException>(() => source.GetAsync().AsTask())).InnerException!;
+
+    [Fact]
+    public async Task After_a_restart_an_older_list_is_refused()
+    {
+        var old = await List(4, "removed");
+        _server.Give(await List(5, "a"));
+        Assert.Equal("a", await InUse(Restarted(_history)));
+        _server.Give(old);
+        Assert.Contains("older", Assert.IsType<MalformedTrustListException>(await AssertRefused(Restarted(_history))).Message);
+        Assert.Equal("removed", await InUse(Restarted(null))); // What happens without a history. SPEC.md lists it as a limit.
+        _server.Give(await List(6, "b"));
+        Assert.Equal("b", await InUse(Restarted(_history)));
+    }
+
+    [Fact]
+    public async Task After_a_restart_another_list_with_the_same_sequence_is_refused()
+    {
+        _server.Give(await List(5, "a"));
+        await InUse(Restarted(_history));
+        _server.Give(await List(5, "swapped"));
+        Assert.Contains("same sequence", Assert.IsType<MalformedTrustListException>(await AssertRefused(Restarted(_history))).Message);
+        _server.Give(await List(5, "a")); // Signed again.
+        Assert.Equal("a", await InUse(Restarted(_history)));
+    }
+
+    [Fact]
+    public async Task A_running_server_keeps_its_list_while_the_history_is_down_but_a_new_one_trusts_nobody()
+    {
+        var running = Restarted(_history);
+        _server.Give(await List(5, "a", Now + 3 * Hour));
+        await InUse(running);
+        _history.Failure = new InvalidOperationException("The store is down.");
+        _server.Give(await List(6, "b"));
+        _clock.Now += Hour;
+        Assert.Equal("a", await InUse(running));
+        Assert.Same(_history.Failure, await AssertRefused(Restarted(_history)));
+        _clock.Now = Now + 3 * Hour;
+        await AssertRefused(running);
+
+        _history.Failure = null;
+        _clock.Now += 3 * Second;
+        Assert.Equal("b", await InUse(running));
+    }
+
+    [Fact]
+    public async Task The_history_belongs_to_the_publisher_and_its_key_and_not_to_the_address()
+    {
+        _server.Give(await List(5, "a"));
+        await InUse(Restarted(_history));
+        _server.Give(await List(4, "old"));
+        await AssertRefused(Restarted(_history, url: "https://mirror.example/list.jwt"));
+
+        // A new key starts again, which is also the way out after a sequence that was far too high.
+        _server.Give(await TrustList.CreateAsync(Issuer, TestTrust.ListIssuer, 1, TestTrust.Snapshot, Now, Now.AddDays(7)));
+        await Restarted(_history, signer: Issuer.PublicKey).GetAsync();
+        // Another publisher with the same key.
+        _server.Give(await TrustList.CreateAsync(TestTrust.Signer, "https://other.example", 2, TestTrust.Snapshot, Now, Now.AddDays(7)));
+        await new TrustListSource(new HttpClient(_server), Url, "https://other.example", TestTrust.Signer.PublicKey, clock: _clock) { History = _history }.GetAsync();
+        Assert.Equal([1, 2, 5], _history.Saved.Values.Select(s => s.Sequence).Order());
+        Assert.All(_history.Saved.Keys, id => Assert.Matches("^[0-9A-F]{64}$", id));
+    }
+
+    [Theory]
+    [MemberData(nameof(BadLists))]
+    public async Task A_bad_list_never_reaches_the_history(string kind)
+    {
+        var source = Restarted(_history);
+        _server.Give(await List(5, "good"));
+        await InUse(source);
+        var saved = Assert.Single(_history.Saved);
+        _server.Give(await BadList(kind));
+        _clock.Now += Hour;
+        Assert.Equal("good", await InUse(source));
+        Assert.Equal(saved, Assert.Single(_history.Saved));
+        if (kind is "older" or "same sequence") return; // Only the history knows that these are bad.
+        _history.Saved.Clear();
+        await AssertRefused(Restarted(_history));
+        Assert.Empty(_history.Saved);
+    }
+
+    [Fact]
+    public async Task A_server_also_remembers_by_itself_and_puts_a_lost_history_back()
+    {
+        var running = Restarted(_history);
+        _server.Give(await List(5, "a"));
+        await InUse(running);
+        _history.Saved.Clear(); // Such as storage that was emptied.
+        _server.Give(await List(4, "old"));
+        _clock.Now += Hour;
+        Assert.Equal("a", await InUse(running));
+        Assert.Empty(_history.Saved);
+        _server.Give(await List(5, "a"));
+        _clock.Now += Hour;
+        Assert.Equal("a", await InUse(running));
+        Assert.Equal(5, Assert.Single(_history.Saved).Value.Sequence);
+    }
+
+    [Theory]
+    [InlineData(long.MaxValue, 32)]
+    [InlineData(5, 32)]
+    [InlineData(5, 0)]
+    public async Task A_wrong_answer_from_the_history_is_forgotten_when_it_works_again(long sequence, int hashLength)
+    {
+        var running = Restarted(_history);
+        _server.Give(await List(5, "a"));
+        await InUse(running);
+        var (id, right) = Assert.Single(_history.Saved);
+        _history.Saved[id] = new(sequence, new byte[hashLength]);
+        _clock.Now += Hour;
+        Assert.Equal("a", await InUse(running)); // The list in use stays, but this one was refused.
+        Assert.Equal(sequence, _history.Saved[id].Sequence);
+
+        _history.Saved[id] = right;
+        _server.Give(await List(6, "b"));
+        _clock.Now += Hour;
+        Assert.Equal("b", await InUse(running));
+    }
+
+    private sealed class BrokenHistory(SeenTrustList? answer) : ITrustListHistory
+    {
+        public Task<SeenTrustList> KeepNewestAsync(string listId, SeenTrustList seen, CancellationToken ct = default) => Task.FromResult(answer!);
+    }
+
+    [Fact]
+    public async Task A_history_that_did_not_keep_the_list_is_an_error()
+    {
+        _server.Give(await List(5, "a"));
+        foreach (var answer in new[] { null, new SeenTrustList(4, new byte[32]), new SeenTrustList(5, null!) })
+            Assert.IsType<InvalidOperationException>(await AssertRefused(Restarted(new BrokenHistory(answer))));
     }
 
     [Fact]

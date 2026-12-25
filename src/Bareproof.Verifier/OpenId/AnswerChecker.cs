@@ -108,7 +108,8 @@ internal sealed class AnswerChecker(ITrustSource trust, TimeProvider clock)
 
         var certificate = Certificates.Read(credential.CertificateDer);
         var validity = credential.Validity;
-        if (now < validity.ValidFrom || now >= validity.ValidUntil || validity.Signed < certificate.NotBefore || validity.Signed > certificate.NotAfter)
+        // The issuer never signs for longer than its certificate lasts.
+        if (now < validity.ValidFrom || now >= validity.ValidUntil || validity.Signed < certificate.NotBefore || validity.ValidUntil > certificate.NotAfter)
             throw new FailedException(ProofFailure.NotValidNow);
         RequireAsPublished(issuer.Issuer, credential);
         if (!shown.Response.VerifyDevice(transcript)) throw new FailedException(ProofFailure.InvalidDeviceSignature);
@@ -133,7 +134,6 @@ internal sealed class AnswerChecker(ITrustSource trust, TimeProvider clock)
             throw new FailedException(ProofFailure.TrustUnavailable); // Only from an app's own trust source. A trust list or an issuer's text is refused when read.
         }
         if (!credential.CertificateDer.AsSpan().SequenceEqual(current)) throw new FailedException(ProofFailure.UntrustedIssuer);
-        // The issuer never signs for longer than its certificate lasts.
-        if (credential.Validity != dates || Certificates.Read(credential.CertificateDer).NotAfter < dates.ValidUntil) throw new FailedException(ProofFailure.NotValidNow);
+        if (credential.Validity != dates) throw new FailedException(ProofFailure.NotValidNow);
     }
 }

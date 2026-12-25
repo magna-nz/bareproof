@@ -425,7 +425,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
   - A store of your own **must** keep every live entry removable by `RemoveOwnerAsync`, whatever is added after it, including an entry that has already expired. Such an entry is accepted, is never returned, and counts towards the owner's limit only in the call that adds it. `tests/Bareproof.Core.Tests/StoreContract.cs` checks this.
   - Redis **must** have the `noeviction` policy, or used marks could vanish under memory pressure. The store checks this on first use and every 5 minutes, and refuses to work otherwise. It needs permission to run scripts and `INFO`, but no admin rights. When Redis is full, new entries fail but existing ones can still be used up.
-  - A failover to a replica that is a moment behind could forget the last few marks. Turn on persistence, and prefer a service that waits for its replica.
+  - A failover to a replica that is a moment behind could forget the last few changes. Used codes could then work again, and a user just stopped could collect refills until the refill token expires, 90 days by default. Restoring a backup does the same for everything since it was made. Turn on persistence, and prefer a service that waits for its replica. For an issuer, starting with empty storage is safer than restoring a backup. For a verifier that keeps its trust list history there, it is not: keep or restore that history, even an old copy. The keys are `{prefix}:t:*`.
   - All keys share one hash tag, so a cluster keeps them on one node.
   - Stored values include user IDs and the private keys of answers still on their way. Use TLS and a password.
 - Codes and tokens are stored only as SHA-256 hashes. Session IDs too.
@@ -444,9 +444,12 @@ A JWT with `typ` `bareproof-trust-list+jwt`, signed by a pinned ML-DSA-65 key:
  "wallet_attesters":[{"name":"Example Wallet","jwk":{"kty":"AKP","alg":"ML-DSA-65","pub":"..."}}]}
 ```
 
-- A reader **must** check the signature, `iss`, `exp`, that `iat` is at most 5 minutes ahead, and that `sequence` (from 0) never goes down. Two different lists may not share a sequence.
+- A reader **must** check the signature, `iss`, `exp`, that `iat` is at most 5 minutes ahead, and that `sequence` (from 0) never goes down. Two different lists may not share a sequence. By itself, `TrustListSource` remembers the highest sequence only until the app restarts. Set its `History` to keep it for longer, as the specification requires. `RedisTransactionStore` can do that.
 - It **must** refuse the whole list if any entry is bad: an issuer ID that is not a plain HTTPS address (no path, final slash or final dot), no certificate, no fact, anything repeated, two issuers sharing a key (even in different certificates), or any name under `eu.europa.ec.av` that is not a known EU age fact.
 - Sharing a key matters because no signature covers the certificate in a credential. A holder could swap one issuer's certificate for the other's.
+- An `ITrustListHistory` of your own **must** compare and save in one atomic step, never lower a sequence, and never drop an entry. `tests/Bareproof.Core.Tests/TrustListHistoryContract.cs` checks this.
+  - A list is given to it only after every other check. If it fails, a new list is not accepted.
+  - Each list issuer and signing key has its own history, whatever the address. After a sequence that is far too high, a new signing key starts again.
 - If a new list cannot be fetched, the old one is used until its `exp`, and then **nothing is trusted**.
 - Removing an issuer takes effect at the next refresh, one hour by default.
 - Everyone gets the same list, so an issuer cannot show one user a special certificate without it being public.
@@ -465,7 +468,7 @@ What the design cannot fix yet, and what lowers the risk:
 | **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
 | **A stolen issuer key** works until its replacement starts. After that it can still sign with an earlier date, and the last such credential expires one lifetime after the start | Remove the certificate of every key that may have leaked, including a planned replacement. Sites **and wallets** must get the new description: a wallet with the old one refuses credentials signed by a key it does not list. People must collect again |
 | **IP addresses, cookies and accounts** still identify users | Outside this library |
-| **A restarted server forgets the highest trust list sequence**, so it could accept an older list that has not expired | Keep list lifetimes short, such as a week |
+| **A restarted server forgets the highest trust list sequence**, unless `TrustListSource.History` is set. It could then accept an older list that has not expired. The same can happen if the history's storage is lost, or restored from a backup | Set `History`, and keep list lifetimes short, such as a week |
 | **Any wallet can collect credentials**, including one that breaks the wallet rules | Not solved yet. Trust lists can already name approved wallet makers, but the issuer does not check them |
 
 ## 13. Public C# types
@@ -795,7 +798,19 @@ namespace Bareproof.Core.Trust
     public sealed class TrustListSource : ITrustSource
     {
         public TrustListSource(HttpClient http, Uri url, string listIssuer, byte[] signerPublicKey, TimeSpan? refreshAfter = null, TimeProvider? clock = null);
+        /// <summary>Keeps the highest sequence through a restart. Without it, a server that restarts could accept an older list.</summary>
+        public ITrustListHistory? History { get; init; }
         public ValueTask<TrustSnapshot> GetAsync(CancellationToken ct = default);
+    }
+
+    /// <summary>A trust list that a reader accepted. The hash is SHA-256.</summary>
+    public sealed record SeenTrustList(long Sequence, byte[] ClaimsHash);
+
+    /// <summary>Must outlast every server, and must never drop an entry.</summary>
+    public interface ITrustListHistory
+    {
+        /// <summary>In one atomic step, saves it if nothing is saved or its sequence is higher, and returns what is saved afterwards.</summary>
+        Task<SeenTrustList> KeepNewestAsync(string listId, SeenTrustList seen, CancellationToken ct = default);
     }
 }
 
@@ -1133,7 +1148,7 @@ namespace Bareproof.Redis
         public bool SkipEvictionCheck { get; init; }
     }
 
-    public sealed class RedisTransactionStore : ITransactionStore
+    public sealed class RedisTransactionStore : ITransactionStore, Bareproof.Core.Trust.ITrustListHistory
     {
         public RedisTransactionStore(StackExchange.Redis.IConnectionMultiplexer redis, RedisStoreOptions? options = null);
         public Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default);
@@ -1141,6 +1156,7 @@ namespace Bareproof.Redis
         public Task<byte[]?> GetAsync(byte[] key, CancellationToken ct = default);
         public Task<byte[]?> TakeAsync(byte[] key, CancellationToken ct = default);
         public Task<bool> TryMarkUsedAsync(byte[] key, DateTimeOffset expiresAt, CancellationToken ct = default);
+        public Task<Bareproof.Core.Trust.SeenTrustList> KeepNewestAsync(string listId, Bareproof.Core.Trust.SeenTrustList seen, CancellationToken ct = default);
     }
 }
 ```

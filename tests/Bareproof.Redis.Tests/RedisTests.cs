@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Bareproof.Core;
 using Bareproof.Core.Tests;
+using Bareproof.Core.Trust;
 using StackExchange.Redis;
 
 namespace Bareproof.Redis.Tests;
@@ -53,6 +54,9 @@ public sealed class RedisStoreContract() : StoreContract(async () =>
     protected override TimeSpan Tick => TimeSpan.FromSeconds(1); // A pause longer than this fails the test, so not too short for a busy computer.
     protected override int Rounds => 10;
 }
+
+public sealed class RedisHistoryContract() : TrustListHistoryContract(async () =>
+    new RedisTransactionStore(await Server.GetAsync(), new() { KeyPrefix = Server.NewPrefix() }));
 
 public class RedisTests
 {
@@ -157,6 +161,45 @@ public class RedisTests
         }
     }
 
+    [Fact]
+    public async Task The_history_of_a_trust_list_has_no_end_and_survives_a_new_server()
+    {
+        var (store, database, prefix) = await CreateAsync();
+        await store.KeepNewestAsync("A1", new(5, [5]));
+        Assert.Null(await database.KeyTimeToLiveAsync($"{{{prefix}}}:t:A1"));
+        await using var other = await Server.ConnectAsync();
+        var kept = await new RedisTransactionStore(other, new() { KeyPrefix = prefix }).KeepNewestAsync("A1", new(4, [4]));
+        Assert.Equal(5, kept.Sequence);
+        Assert.Equal([5], kept.ClaimsHash);
+    }
+
+    [Fact]
+    public async Task A_trust_list_without_a_hash_is_refused_before_it_is_saved()
+    {
+        var (store, database, prefix) = await CreateAsync();
+        await Assert.ThrowsAsync<ArgumentException>(() => store.KeepNewestAsync("A1", new(5, [])));
+        Assert.False(await database.KeyExistsAsync($"{{{prefix}}}:t:A1"));
+        Assert.Equal(4, (await store.KeepNewestAsync("A1", new(4, [4]))).Sequence);
+    }
+
+    [Theory]
+    [InlineData("s", "x")]
+    [InlineData("s", null)]
+    [InlineData("s", "")]
+    [InlineData("s", "!")] // Comes before every digit.
+    [InlineData("s", "99999999999999999999")]
+    [InlineData("h", "")]
+    [InlineData("h", null)]
+    public async Task A_damaged_history_is_an_error_and_not_an_answer(string field, string? value)
+    {
+        var (store, database, prefix) = await CreateAsync();
+        await store.KeepNewestAsync("A1", new(5, [5]));
+        if (value is null) await database.HashDeleteAsync($"{{{prefix}}}:t:A1", field);
+        else await database.HashSetAsync($"{{{prefix}}}:t:A1", field, value);
+        foreach (var sequence in new[] { 4, 5, 6 }) // A newer list must not hide it either.
+            Assert.Contains($"{{{prefix}}}:t:A1", (await Assert.ThrowsAsync<InvalidOperationException>(() => store.KeepNewestAsync("A1", new(sequence, [5])))).Message);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("a b")]
@@ -198,14 +241,17 @@ public class RedisTests
             await admin.ConfigSetAsync("maxmemory-policy", "allkeys-lru");
             Assert.False(await store.TryMarkUsedAsync([1], Later)); // Checked a moment ago.
             clock.Now += TimeSpan.FromMinutes(5);
-            foreach (var call in new Func<Task>[] { () => store.TryMarkUsedAsync([2], Later), () => store.GetAsync([2]), () => store.TakeAsync([2]), () => store.RemoveOwnerAsync([2]), () => store.TryAddAsync([1], [2], [3], Later) })
+            foreach (var call in new Func<Task>[] { () => store.TryMarkUsedAsync([2], Later), () => store.GetAsync([2]), () => store.TakeAsync([2]), () => store.RemoveOwnerAsync([2]), () => store.TryAddAsync([1], [2], [3], Later), () => store.KeepNewestAsync("A1", new(1, [1])) })
                 Assert.Contains("noeviction, not allkeys-lru", (await Assert.ThrowsAsync<InvalidOperationException>(call)).Message);
             var trusting = new RedisTransactionStore(redis, new() { KeyPrefix = Server.NewPrefix(), SkipEvictionCheck = true });
             Assert.True(await trusting.TryMarkUsedAsync([2], Later));
 
             await admin.ConfigSetAsync("maxmemory-policy", "noeviction");
             Assert.True(await store.TryAddAsync([1], [2], [3], Later));
+            await store.KeepNewestAsync("A1", new(1, [1]));
             await admin.ConfigSetAsync("maxmemory", "1");
+            await Assert.ThrowsAsync<StoreFullException>(() => store.KeepNewestAsync("A1", new(2, [2])));
+            Assert.Equal(1, (await store.KeepNewestAsync("A1", new(1, [1]))).Sequence); // The list in use still works.
             await Assert.ThrowsAsync<StoreFullException>(() => store.TryAddAsync([1], [5], [3], Later));
             await Assert.ThrowsAsync<StoreFullException>(() => store.TryMarkUsedAsync([5], Later));
             Assert.False(await store.TryAddAsync([1], [2], [3], Later)); // Still there.

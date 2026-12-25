@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Bareproof.Core;
+using Bareproof.Core.Trust;
 using StackExchange.Redis;
 
 namespace Bareproof.Redis;
@@ -18,9 +20,10 @@ public sealed record RedisStoreOptions
 /// Redis must use the <c>noeviction</c> policy. With any other it may drop a mark to make room, and something already used would work again.
 /// The store checks this, and refuses to work otherwise. Turn on persistence for the same reason.
 /// </para>
+/// <para>It can also be the <see cref="TrustListSource.History"/> of a trust list. Only that is kept without an end.</para>
 /// </summary>
 /// <remarks>All keys share one hash tag, so a cluster keeps them on one node. Each change is one script or command, so it is atomic.</remarks>
-public sealed partial class RedisTransactionStore : ITransactionStore
+public sealed partial class RedisTransactionStore : ITransactionStore, ITrustListHistory
 {
     private static readonly TimeSpan PolicyCheckedFor = TimeSpan.FromMinutes(5);
 
@@ -71,6 +74,22 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         return found[1]
         """;
 
+    // Compared as text, because Lua's numbers are not exact above 2^53. A longer one is higher, since none starts with a zero.
+    // A damaged one is left as it is, so that the caller sees it.
+    private const string KeepNewest = """
+        local found, new = redis.call('HMGET', KEYS[1], 's', 'h'), ARGV[1]
+        local saved, hash = found[1], found[2]
+        local isNewer
+        if saved then
+          isNewer = hash and #hash > 0 and saved:match('^%d+$') and (#new > #saved or (#new == #saved and new > saved))
+        else
+          isNewer = redis.call('EXISTS', KEYS[1]) == 0
+        end
+        if not isNewer then return found end
+        redis.call('HSET', KEYS[1], 's', new, 'h', ARGV[2])
+        return {new, ARGV[2]}
+        """;
+
     // In a script, because the client allows INFO itself only on connections with admin rights. The key picks the server in a cluster.
     private const string ReadMemoryInfo = "return redis.call('INFO', 'memory')";
 
@@ -80,6 +99,7 @@ public sealed partial class RedisTransactionStore : ITransactionStore
     private readonly string _entries;
     private readonly string _owners;
     private readonly string _marks;
+    private readonly string _lists;
     private long _policyCheckedAt = long.MinValue;
 
     /// <param name="redis">Use TLS and a password. What is stored includes user IDs, and keys for answers on their way.</param>
@@ -93,7 +113,7 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         if (options.KeyPrefix is null || !AllowedPrefix().IsMatch(options.KeyPrefix)) throw new ArgumentException("The key prefix is not allowed.", nameof(options));
         (_database, _skipEvictionCheck, _clock) = (redis.GetDatabase(), options.SkipEvictionCheck, clock);
         var tag = $"{{{options.KeyPrefix}}}";
-        (_entries, _owners, _marks) = ($"{tag}:e:", $"{tag}:o:", $"{tag}:m:");
+        (_entries, _owners, _marks, _lists) = ($"{tag}:e:", $"{tag}:o:", $"{tag}:m:", $"{tag}:t:");
     }
 
     public async Task<bool> TryAddAsync(byte[] owner, byte[] key, byte[] value, DateTimeOffset expiresAt, int ownerLimit = 5, CancellationToken ct = default)
@@ -124,6 +144,20 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         var expiry = expiresAt.AddTicks(TimeSpan.TicksPerMillisecond - 1).ToUnixTimeMilliseconds();
         var result = await RunAsync(() => _database.ExecuteAsync("SET", [(RedisKey)(_marks + Convert.ToHexString(key)), 1, "NX", "PXAT", expiry], CommandFlags.DemandMaster), ct).ConfigureAwait(false);
         return !result.IsNull;
+    }
+
+    /// <inheritdoc/>
+    public async Task<SeenTrustList> KeepNewestAsync(string listId, SeenTrustList seen, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(listId);
+        ArgumentNullException.ThrowIfNull(seen);
+        ArgumentOutOfRangeException.ThrowIfNegative(seen.Sequence);
+        if (seen.ClaimsHash is not { Length: > 0 }) throw new ArgumentException("The trust list has no hash.", nameof(seen));
+        var saved = (RedisResult[])(await RunAsync(() => _database.ScriptEvaluateAsync(KeepNewest, [_lists + listId],
+            [seen.Sequence.ToString(CultureInfo.InvariantCulture), seen.ClaimsHash], CommandFlags.DemandMaster), ct).ConfigureAwait(false))!;
+        return long.TryParse((string?)saved[0], NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) && (byte[]?)saved[1] is { Length: > 0 } hash
+            ? new SeenTrustList(sequence, hash)
+            : throw new InvalidOperationException($"The saved history of a trust list is damaged. Restore the key {_lists}{listId} from a backup if you can. If you delete it, an older list could be accepted.");
     }
 
     /// <summary>Cancelling stops only the wait: Redis may still do the work.</summary>

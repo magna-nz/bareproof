@@ -12,6 +12,7 @@
     <ProjectReference Include="../../src/Bareproof.Testing/Bareproof.Testing.csproj" />
     <!-- What every store must do. -->
     <Compile Include="../Bareproof.Core.Tests/StoreContract.cs" LinkBase="CoreSupport" />
+    <Compile Include="../Bareproof.Core.Tests/TrustListHistoryContract.cs" LinkBase="CoreSupport" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
