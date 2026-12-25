@@ -66,7 +66,7 @@
 <dt anchor="term-verifier">verifier</dt>
 <dd>The party that asks for a fact and checks the proof.</dd>
 <dt anchor="term-issuer-identifier">issuer identifier</dt>
-<dd>An HTTPS address with no path, query or final slash, which names an issuer.</dd>
+<dd>An HTTPS address of at most 255 characters, with no path, query or final slash, which names an issuer.</dd>
 <dt anchor="term-issuer-description">issuer description</dt>
 <dd>The public information that a wallet or verifier needs to trust an issuer, defined in <xref target="issuer-description"/>.</dd>
 <dt anchor="term-current-certificate">current certificate</dt>
@@ -433,7 +433,7 @@ NOTE: '\' line wrapping per RFC 8792
 <t>Before it keeps the credentials, the wallet MUST check that each one:</t>
 <ol>
 <li>follows <xref target="credential-format"/>, states the fact it asked for, and holds the device key it sent in that position</li>
-<li>has a correct signature, made under the issuer's current certificate (<xref target="changing-an-issuer-s-key"/>)</li>
+<li>has a correct signature, made under the issuer's certificate that was current at the credential's <tt>signed</tt> date (<xref target="changing-an-issuer-s-key"/>)</li>
 <li>has exactly the dates that <xref target="weekly-dates"/> gives for this fact's lifetime, worked out for now, 5 minutes ago or 5 minutes ahead</li>
 <li>has a random value that no other credential in the batch has</li>
 </ol>

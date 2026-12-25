@@ -236,8 +236,8 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    verifier  The party that asks for a fact and checks the proof.
 
-   issuer identifier  An HTTPS address with no path, query or final
-      slash, which names an issuer.
+   issuer identifier  An HTTPS address of at most 255 characters, with
+      no path, query or final slash, which names an issuer.
 
    issuer description  The public information that a wallet or verifier
       needs to trust an issuer, defined in Section 10.1.
@@ -957,8 +957,8 @@ Internet-Draft             Bareproof Protocol              December 2026
    1.  follows Section 7, states the fact it asked for, and holds the
        device key it sent in that position
 
-   2.  has a correct signature, made under the issuer's current
-       certificate (Section 10.2)
+   2.  has a correct signature, made under the issuer's certificate that
+       was current at the credential's signed date (Section 10.2)
 
    3.  has exactly the dates that Section 5.5 gives for this fact's
        lifetime, worked out for now, 5 minutes ago or 5 minutes ahead

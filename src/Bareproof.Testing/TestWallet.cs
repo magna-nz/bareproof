@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,7 +19,7 @@ public sealed class TestWallet
     private const int MaxBatch = 100;
     private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>();
 
-    private readonly SemaphoreSlim _collecting = new(1, 1);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _collecting = []; // By issuer.
     private readonly WalletHttp _http;
     private readonly ITrustSource _trust;
     private readonly TimeProvider _clock;
@@ -82,8 +83,9 @@ public sealed class TestWallet
 
     private async Task<int> CollectAsync(string issuerId, string configurationId, Dictionary<string, string> grant, ISigningKey dpopKey, int count, CancellationToken ct)
     {
-        // One at a time. Otherwise a slow one that began before a key change could delete the credentials of a newer one.
-        await _collecting.WaitAsync(ct).ConfigureAwait(false);
+        // One at a time from each issuer. Otherwise a slow one that began before a key change could delete the credentials of a newer one.
+        var turn = _collecting.GetOrAdd(issuerId, _ => new SemaphoreSlim(1, 1));
+        await turn.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // Checked before anything is sent.
@@ -95,8 +97,12 @@ public sealed class TestWallet
             var (credentials, refill) = await session.CollectAsync(grant, count, ct).ConfigureAwait(false);
             lock (_lock)
             {
-                // Sites refuse these since the issuer removed a key or changed its lifetime. They would be used before the new ones.
-                _credentials.RemoveAll(c => c.IssuerId == issuerId && !trusted.Issuer.CouldHaveIssued(c.CertificateDer, c.Validity));
+                // Sites refuse these: they have expired, or the issuer's key, lifetime or allowed facts changed. They would be used before the new ones.
+                // Worked out first, so that an error in between cannot leave the list half changed.
+                var now = _clock.GetUtcNow();
+                var refused = _credentials.Where(c => c.IssuerId == issuerId && (now >= c.Validity.ValidUntil
+                    || !trusted.AllowedClaims.Contains(c.Claim) || !trusted.Issuer.CouldHaveIssued(c.CertificateDer, c.Validity))).ToHashSet();
+                _credentials.RemoveAll(refused.Contains);
                 _credentials.AddRange(credentials);
                 if (refill is not null) _refills[credentials[0].Claim] = refill;
             }
@@ -104,7 +110,7 @@ public sealed class TestWallet
         }
         finally
         {
-            _collecting.Release();
+            turn.Release();
         }
     }
 

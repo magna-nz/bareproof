@@ -156,11 +156,47 @@ public class KeyChangeTests
         net.Clock.Now = Replacement + TimeSpan.FromMinutes(1);
         net.Trust = Trust(2, New);
         var next = Task.Run(() => net.CollectAsync(3));
-        await Task.WhenAny(next, Task.Delay(500)); // It may finish first, or wait for the slow one.
+        await Task.WhenAny(next, Task.Delay(1000)); // It may finish first, or wait for the slow one.
         release.Set();
         await Task.WhenAll(slow, next);
         Assert.Equal(3, net.Wallet.CredentialsLeft(Net.Over18.Claim));
         for (var i = 0; i < 3; i++) Assert.Equal(ProofFailure.None, await ProveAsync(net));
+    }
+
+    [Fact]
+    public async Task Collecting_again_deletes_facts_that_the_issuer_may_no_longer_state()
+    {
+        using var net = new Net { Trust = Trust(2, TestKeys.CertifiedIssuer) };
+        await net.CollectAsync(3);
+        net.Trust = Net.Trusting(TestKeys.IssuerCertificate, Net.Member.Claim);
+        await net.CollectAsync(3, Net.Member);
+        Assert.Equal((0, 3), (net.Wallet.CredentialsLeft(Net.Over18.Claim), net.Wallet.CredentialsLeft(Net.Member.Claim)));
+    }
+
+    [Fact]
+    public async Task A_stalled_issuer_does_not_hold_up_another()
+    {
+        using var net = new Net { Trust = new([.. Trust(2, TestKeys.CertifiedIssuer).Issuers, new(new IssuerDescription("https://other.example", 2, [New.CertificateDer]), new HashSet<MdocClaim> { Net.Member.Claim })], []) };
+        using var arrived = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        net.Change = (path, reply) =>
+        {
+            if (reply.RequestMessage!.RequestUri!.Host == "id.example") { arrived.Set(); release.Wait(TimeSpan.FromSeconds(30)); }
+            return reply;
+        };
+        var stalled = Task.Run(() => net.CollectAsync(3));
+        try
+        {
+            Assert.True(arrived.Wait(TimeSpan.FromSeconds(30)));
+            var link = (await net.OfferAsync(withCode: false)).Link.Replace("id.example", "other.example");
+            // Nobody is at the other address, so getting that far shows that it did not wait.
+            await Assert.ThrowsAsync<InvalidOperationException>(() => net.Wallet.CollectAsync(link, null, 1).WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            release.Set();
+            await stalled;
+        }
     }
 
     [Fact]

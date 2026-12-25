@@ -137,7 +137,7 @@ No signature covers the order of `nameSpaces` and `issuerAuth`, or anything besi
 
 ## 6. Issuing
 
-The issuer ID is an HTTPS URL with no trailing slash, query or fragment. All URLs below start with it, and use no path for now.
+The issuer ID is an HTTPS URL of at most 255 characters, with no trailing slash, query or fragment. All URLs below start with it, and use no path for now.
 
 | Step | Request |
 |---|---|
@@ -308,7 +308,7 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 3. The document type and claim are the ones this request asked for.
 4. The certificate is on the trust list, and that issuer is allowed to make this claim.
 5. Issuer signature, item digest, and `docType` equal in the document and MSO.
-6. Now is from `validFrom` up to, but not including, `validUntil`, and `signed` falls within the certificate's validity.
+6. Now is from `validFrom` up to, but not including, `validUntil`, and the certificate's validity covers `signed` to `validUntil`.
 7. The certificate is the one that was current at `signed` (section 4). Otherwise `UntrustedIssuer`.
 8. The dates are exactly those the issuer's published lifetime gives for `signed` (section 2). Otherwise `NotValidNow`.
 9. The device signature over the transcript rebuilt from **our saved** request.
@@ -331,7 +331,7 @@ After the user agrees, and before it uses up a credential, it checks again that 
 
 If the user says no, it posts `error=access_denied` with `state` and spends no credential.
 
-It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It reads at most 2 MiB of a credential reply, which fits a batch of 100, and 1 MiB of any other reply. It returns `redirect_uri` only if that is HTTPS.
+It deletes the credential and its key **before** sending the answer, and never falls back to a used one. A wallet that saves credentials to disk **must** also save the deletion first, and keep credentials and keys out of backups, so that a crash or a restored backup cannot bring a used one back. Marking one as used is not enough: Multipaz 0.103.0 only counts the use, and keeps the credential and its key. `interop/multipaz` has an example that deletes them just before the answer is sent. The test wallet keeps everything in memory. It reads at most 88 KiB of a credential reply for each credential, rounded up to whole MiB and at least 2 MiB, so any batch fits. It reads at most 1 MiB of any other reply. It returns `redirect_uri` only if that is HTTPS.
 
 ## 8. Rules: defining your own facts
 
