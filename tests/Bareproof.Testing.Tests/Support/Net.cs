@@ -38,12 +38,15 @@ internal sealed class Net : HttpMessageHandler, IAttributeSource, ITrustSource
     /// <summary>Gets the path and the honest reply, and may return another. </summary>
     public Func<string, HttpResponseMessage, HttpResponseMessage>? Change { get; set; }
     private readonly InMemoryTransactionStore _store;
+    private readonly string _issuerHost;
 
     public Net(bool encrypt = true, OpenIdIssuerOptions? issuerOptions = null, params CertifiedKey[] issuerKeys)
     {
+        var options = issuerOptions ?? new() { IssuerId = IssuerId, Facts = [Over18, Member] };
+        _issuerHost = new Uri(options.IssuerId).Host;
         _store = new InMemoryTransactionStore(Clock);
         var secrets = new StaticSecretSource(new Dictionary<string, IReadOnlyList<byte[]>> { ["bareproof-nonce-keys"] = [new byte[32]] });
-        Issuer = new OpenIdIssuer(issuerOptions ?? new() { IssuerId = IssuerId, Facts = [Over18, Member] }, new StaticKeyRing(issuerKeys is [] ? [TestKeys.CertifiedIssuer] : issuerKeys), secrets, this, _store, Clock, Refusals.Add);
+        Issuer = new OpenIdIssuer(options, new StaticKeyRing(issuerKeys is [] ? [TestKeys.CertifiedIssuer] : issuerKeys), secrets, this, _store, Clock, Refusals.Add);
         Site = MakeSite("shop.example", TestKeys.Site, encrypt);
         Bank = MakeSite("bank.example", new SoftwareSigningKey(TestKeys.Seed(70)), encrypt);
         Wallet = new TestWallet(this, this, Clock);
@@ -75,7 +78,8 @@ internal sealed class Net : HttpMessageHandler, IAttributeSource, ITrustSource
         string[] Header(string name) => headers.TryGetValue(name, out var value) ? [value] : [];
 
         var path = request.RequestUri.AbsolutePath;
-        var reply = (request.Method.Method, request.RequestUri.Host, path) switch
+        var host = request.RequestUri.Host == _issuerHost ? "id.example" : request.RequestUri.Host; // An issuer may have another address.
+        var reply = (request.Method.Method, host, path) switch
         {
             ("GET", "id.example", "/.well-known/openid-credential-issuer") => Issuer.GetIssuerMetadata(),
             ("GET", "id.example", "/.well-known/oauth-authorization-server") => Issuer.GetServerMetadata(),
