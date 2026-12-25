@@ -80,4 +80,28 @@ public class KeyChangeTests
         net.Trust = Trust(issued, TestKeys.CertifiedIssuer);
         Assert.Equal(ProofFailure.None, await ProveAsync(net));
     }
+
+    [Fact]
+    public async Task A_site_that_lists_the_issuer_twice_refuses_until_it_is_listed_once()
+    {
+        using var net = new Net { Trust = Trust(2, TestKeys.CertifiedIssuer) };
+        net.Clock.Now = Replacement + (7 * Week);
+        await net.CollectAsync(); // The old key, long after its replacement started.
+        net.Trust = new([.. Trust(2, TestKeys.CertifiedIssuer).Issuers, .. Trust(2, New).Issuers], []);
+        Assert.Equal(ProofFailure.TrustUnavailable, await ProveAsync(net));
+        net.Trust = Trust(2, TestKeys.CertifiedIssuer, New);
+        Assert.Equal(ProofFailure.UntrustedIssuer, await ProveAsync(net));
+    }
+
+    [Fact]
+    public async Task After_a_stolen_key_is_removed_the_wallet_and_the_site_both_need_the_new_text()
+    {
+        using var net = new Net(true, null, New) { Trust = Trust(2, TestKeys.CertifiedIssuer) };
+        net.Clock.Now = Replacement;
+        var e = await Assert.ThrowsAsync<WalletRefusedException>(() => net.CollectAsync());
+        Assert.Contains("not signed under the issuer's current certificate", e.Message);
+        net.Trust = Trust(2, New);
+        await net.CollectAsync();
+        Assert.Equal(ProofFailure.None, await ProveAsync(net));
+    }
 }

@@ -68,10 +68,17 @@
 <p>Certificates last a year. An issuer's must outlast the credentials it signs, so <strong>replace it at least 3 weeks before it ends</strong>, or earlier if you made credentials last longer than the default. After that, the app won't start. If one app is both issuer and verifier, that stops the verifier too.</p>
 <h3 id="changing-keys">Changing keys</h3>
 <p>Make a replacement, and put it beside the old one in the same settings, separated by a space. It starts on a later Monday, at least two days away. Issuers and wallets all switch at that moment, with no restart. Every wallet follows the same rule, so an issuer can't mark people by giving them different certificates.</p>
-<p>An issuer must also give verifiers its new text before that Monday. A site that still has the old one refuses the new credentials.</p>
+<p><strong>A planned replacement must start on a future Monday.</strong> <code>isReplacement: true</code> does this. If you add one dated this Monday or earlier beside the old key, verifiers refuse the credentials that the old key has already signed this week.</p>
+<p>An issuer must also give verifiers and wallets its new text before that Monday. A verifier that still has the old one refuses the new credentials, and a wallet can't collect them.</p>
 <p>Once the replacement starts, a verifier with the new text refuses anything the old key signs with a later date. Credentials from before then work until they expire, so keep the old certificate in the text until that has happened. By default that is two weeks after the replacement starts.</p>
-<p><strong>If a key was stolen,</strong> don't wait for that. Someone who has it can still sign with an earlier date. Make a new key that starts at once, by leaving out <code>isReplacement</code>. Put it in your settings instead of the old one, which also takes the old certificate out of your text. Then give every verifier the new text. Until a verifier has it, it still accepts the stolen key. Credentials signed by the old key then stop working, and people must collect again.</p>
-<p>If you change how long credentials last, verifiers need your new text first. Each verifier accepts only the length in the text it has. One with the old text refuses new credentials, and one with the new text refuses those already in wallets, so people must collect again.</p>
+<p><strong>If a key was stolen,</strong> don't wait for that. Someone who has it can still sign with an earlier date. An issuer should do this, with steps 1 and 2 as one change:</p>
+<ol>
+<li>Take every key that may have leaked, and its certificate, out of the settings. That includes a planned replacement kept in the same setting as the stolen key. This also takes the certificates out of your text.</li>
+<li>If a replacement that didn't leak has already started, go on to step 3. A new key for the same Monday would clash with it, and the app would refuse both. Otherwise, add a new key that starts at once, made without <code>isReplacement</code>.</li>
+<li>Give every verifier and wallet the new text. Until a verifier has it, it still accepts the stolen key. Until a wallet has it, it refuses credentials signed by a key that its old text doesn't list.</li>
+</ol>
+<p>Credentials signed by the removed keys stop working at each verifier that has the new text, so people must collect again.</p>
+<p>If you change how long credentials last, verifiers and wallets need your new text first. Each accepts only the length in the text it has. A verifier with the old text refuses new credentials, and one with the new text refuses those already in wallets, so people must collect again.</p>
 <p>To stop using a secret, replace it or delete it. Servers notice within about 10 minutes. If the secret store is only unreachable, they keep the last value for up to 24 hours. Turn on your configuration's reload setting, or a change needs a restart.</p>
 <h3 id="storage">Storage</h3>
 <p>One-time use only works if every server sees the same storage. Use <code>RedisTransactionStore</code> if you have more than one server, with Redis 6.2 or later, or Valkey. <code>InMemoryTransactionStore</code> is only for a single server.</p>
@@ -79,7 +86,7 @@
 <p>If you run an issuer and a verifier, give each its own storage, so that filling one can't stop the other. Codes and requests expire by the storage's clock, so keep it in step with your servers' clocks.</p>
 <p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>
 <h3>Your own parts</h3>
-<div class="table-wrap"><table><thead><tr><th>To change</th><th>Provide</th></tr></thead><tbody><tr><td>Where signing happens</td><td><code>Keys</code> in the setup: an <code>IKeyRing</code>. It isn't checked when the app starts, so add the health check. Stop when the <code>CancellationToken</code> asks: after ten calls that never end, it is tried only every 15 minutes</td></tr><tr><td>Where shared state is kept</td><td>An <code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td>An <code>ITrustSource</code>. <code>TrustListSource</code> reads a signed list. Your own must list each issuer once, with all its certificates</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>To change</th><th>Provide</th></tr></thead><tbody><tr><td>Where signing happens</td><td><code>Keys</code> in the setup: an <code>IKeyRing</code>. It isn't checked when the app starts, so add the health check. Stop when the <code>CancellationToken</code> asks: after ten calls that never end, it is tried only every 15 minutes</td></tr><tr><td>Where shared state is kept</td><td>An <code>ITransactionStore</code></td></tr><tr><td>Who to trust</td><td>An <code>ITrustSource</code>. <code>TrustListSource</code> reads a signed list. Your own must list each issuer once, with all its certificates, or that issuer's proofs are refused</td></tr></tbody></table></div>
 <p>With a key in your settings, it is in your server's memory while it runs. A key service that signs without releasing the key is safer.</p>
 <h3>Optional: signing in AWS KMS</h3>
 <p>With the <code>Bareproof.Aws</code> package, the private key never leaves AWS. AWS sees only a digest of each credential, not what it says. Create a key with the spec <code>ML_DSA_65</code>, for signing and verifying. Your server needs only the <code>kms:GetPublicKey</code> and <code>kms:Sign</code> permissions on it.</p>
@@ -121,9 +128,11 @@ maxmemory-policy noeviction
 # Survive a restart
 appendonly yes</code></pre></div><p class="rail-note">The first setting is required. The second reduces what is lost if Redis stops.</p><div class="codeblock"><div class="cb-head"><span class="cb-title">Optional: sign in AWS KMS</span><span class="cb-lang">csharp</span></div><pre><code class="language-csharp">var kms = new AmazonKeyManagementServiceClient();
 
-// Once: make the certificate.
+// Once: make the certificate. For a first key,
+// start on this week's Monday. A replacement
+// must start on a future Monday.
 var start = new DateTimeOffset(
-    2027, 1, 4, 0, 0, 0, TimeSpan.Zero); // a Monday
+    2027, 1, 4, 0, 0, 0, TimeSpan.Zero);
 var key = await KmsSigningKey.LoadAsync(kms, keyId);
 var certificate = await Certificates.CreateIssuerAsync(
     key, &quot;Example Bank&quot;,

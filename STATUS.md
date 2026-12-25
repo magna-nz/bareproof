@@ -11,13 +11,13 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Draft 2 of the specification: a lifetime for each fact | Text drafted, not posted to the IETF. Not built | In the [specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) and [ietf/draft-bareproof-protocol-01.xml](ietf/draft-bareproof-protocol-01.xml). [SPEC.md](SPEC.md) lists the code that must change, and [QUESTIONS.md](QUESTIONS.md) the questions to settle first |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 118 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers. Includes an example that deletes each credential before its answer is sent. 5 parts of it broken on purpose: all caught |
-| Core: credentials, signatures, certificates, JSON | Done | 1,017 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 1,019 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 240 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 276 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 187 tests. 54 protections broken on purpose: 53 caught, and the other is covered by a second check |
-| Test wallet | Done | 153 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Verifier (OpenID4VP) | Done | 189 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
+| Test wallet | Done | 155 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 103 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -40,9 +40,9 @@ Each case counts once, including each row of a test that runs on several inputs.
 
 | Kind | Tests | Where |
 |---|---|---|
-| Unit | 1,539 | Core 1,017, issuer 276, verifier 187, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 330 | Issuer, wallet and site together 153, web hosting 103, Redis 35, attacks 20, samples 19 |
-| **Total in .NET** | **1,869** | |
+| Unit | 1,543 | Core 1,019, issuer 276, verifier 189, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 332 | Issuer, wallet and site together 155, web hosting 103, Redis 35, attacks 20, samples 19 |
+| **Total in .NET** | **1,875** | |
 | Multipaz wallet, in Java | 118 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -89,3 +89,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-25:** Added a tested example of a Multipaz wallet that uses each credential once. It deletes the credential and its key just before the answer is sent, and refills afterwards. Tested on desktop Java, not on a phone. Three older Multipaz tests had never run, because JUnit skips a test that returns a value. They now run and pass, and a new test fails if that happens again.
 - **2026-12-25:** Version set to 0.3.0. It has the test wallet's expiry fix and the wider health check for verifiers. Nothing in the public API changes, so apps on 0.2.0 only need to update the packages.
 - **2026-12-25:** A verifier now accepts a credential only under the certificate that was the issuer's current one when it was signed, and only with the exact dates that the issuer's published lifetime gives. Before, a stolen old key kept working until its certificate ended or was removed, and any lifetime from 1 to 12 weeks was accepted. Credentials from before a key change still work until they expire. If an issuer changes its lifetime, sites need its new text first and people must collect again. Draft 2 of the specification has the same rules.
+- **2026-12-25:** A second check of those rules found that an app which lists one issuer in two entries could still accept its old key. `StaticTrustSource` now refuses such a list, and a verifier refuses that issuer's proofs. Trust lists and the short setup already refused it. The docs on changing keys now cover a leaked replacement, a replacement that has already started, and wallets, which also need the issuer's new text.

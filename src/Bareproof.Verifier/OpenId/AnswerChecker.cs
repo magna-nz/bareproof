@@ -102,6 +102,8 @@ internal sealed class AnswerChecker(ITrustSource trust, TimeProvider clock)
         var credential = shown.Response.IssuerSigned;
         var issuer = trusted.Issuers.FirstOrDefault(i => i.AllowedClaims.Contains(shown.Claim)
             && i.Issuer.Certificates.Any(c => c.AsSpan().SequenceEqual(credential.CertificateDer))) ?? throw new FailedException(ProofFailure.UntrustedIssuer);
+        // An app's own trust source may list it twice. Neither entry then shows which certificate is current.
+        if (trusted.Issuers.Count(i => i.Issuer.IssuerId == issuer.Issuer.IssuerId) > 1) throw new FailedException(ProofFailure.TrustUnavailable);
         if (!credential.VerifyIssuer()) throw new FailedException(ProofFailure.InvalidIssuerSignature);
 
         var certificate = Certificates.Read(credential.CertificateDer);

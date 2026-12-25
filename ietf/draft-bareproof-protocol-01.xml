@@ -730,7 +730,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <t>The cost is that a serious flaw in ML-DSA would let an attacker forge proofs until verifiers stopped accepting them. A later version may require combined signatures.</t>
 </section>
 <section anchor="stolen-issuer-keys"><name>Stolen Issuer Keys</name>
-<t>A stolen issuer key can sign false credentials until verifiers stop accepting it. After its replacement starts, it can only sign with a <tt>signed</tt> date from before that, and only for the fact's published lifetime. The last of these credentials expires one lifetime after the replacement starts, such as 14 days for a lifetime of 14. An issuer that removes the old certificate from its description ends this sooner, for each verifier that has the new description. Genuine credentials under that certificate then stop working too.</t>
+<t>A stolen issuer key can sign false credentials until verifiers stop accepting it. After its replacement starts, it can only sign with a <tt>signed</tt> date from before that, and only for the fact's published lifetime. The last of these credentials expires one lifetime after the replacement starts, such as 14 days for a lifetime of 14. An issuer that removes the old certificate from its description ends this sooner, for each verifier that has the new description. Genuine credentials under that certificate then stop working there too, so wallets need to collect again. Wallets need the new description first, because they reject credentials under a certificate that it does not list. The issuer has to replace every key that may have been stolen, including one whose certificate has not started yet.</t>
 </section>
 </section>
 <section anchor="privacy"><name>Privacy Considerations</name>

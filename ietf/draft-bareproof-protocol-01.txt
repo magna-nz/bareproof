@@ -129,7 +129,7 @@ Internet-Draft             Bareproof Protocol              December 2026
    14. Testing an Implementation . . . . . . . . . . . . . . . . . .  31
    15. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  31
    16. References  . . . . . . . . . . . . . . . . . . . . . . . . .  31
-     16.1.  Normative References . . . . . . . . . . . . . . . . . .  31
+     16.1.  Normative References . . . . . . . . . . . . . . . . . .  32
      16.2.  Informative References . . . . . . . . . . . . . . . . .  33
    Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  34
    Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  36
@@ -1648,7 +1648,11 @@ Internet-Draft             Bareproof Protocol              December 2026
    the replacement starts, such as 14 days for a lifetime of 14.  An
    issuer that removes the old certificate from its description ends
    this sooner, for each verifier that has the new description.  Genuine
-   credentials under that certificate then stop working too.
+   credentials under that certificate then stop working there too, so
+   wallets need to collect again.  Wallets need the new description
+   first, because they reject credentials under a certificate that it
+   does not list.  The issuer has to replace every key that may have
+   been stolen, including one whose certificate has not started yet.
 
 13.  Privacy Considerations
 
@@ -1670,10 +1674,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    *  *Timing.* A wallet that collects credentials straight after using
       one tells the issuer when it was used.  Wallets MUST choose a
       random time.  This is about refills: when its owner opens an offer
-      (Section 8.1), a wallet collects straight away.  If a lifetime is
-      short, a wallet SHOULD collect on a regular schedule, whether or
-      not it has used any, so that refills do not show how often its
-      owner proves the fact.
 
 
 
@@ -1681,6 +1681,11 @@ Anderson                  Expires 28 June 2027                 [Page 30]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+      (Section 8.1), a wallet collects straight away.  If a lifetime is
+      short, a wallet SHOULD collect on a regular schedule, whether or
+      not it has used any, so that refills do not show how often its
+      owner proves the fact.
 
    *  *Rare facts.* A person is hidden only among others with the same
       fact, issuer and dates.  A lifetime shorter than 7 days makes that
@@ -1726,17 +1731,14 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 16.  References
 
-16.1.  Normative References
-
-
-
-
 
 
 Anderson                  Expires 28 June 2027                 [Page 31]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+16.1.  Normative References
 
    [FIPS204]  National Institute of Standards and Technology, "Module-
               Lattice-Based Digital Signature Standard", FIPS 204,
@@ -1783,8 +1785,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    [RFC7518]  Jones, M., "JSON Web Algorithms (JWA)", RFC 7518,
               DOI 10.17487/RFC7518, May 2015,
               <https://www.rfc-editor.org/info/rfc7518>.
-
-
 
 
 

@@ -204,4 +204,35 @@ public class PublishedTermsTests
         }], []);
         Assert.Equal(ProofFailure.TrustUnavailable, await TryAsync(TestKeys.Now, Old, TestKeys.Now));
     }
+
+    [Fact]
+    public async Task An_issuer_in_two_entries_proves_nothing_but_others_still_do()
+    {
+        var other = Make(49, Start);
+        var now = Replacement + (7 * Week);
+        Core.TrustedIssuer Entry(CertifiedKey key, MdocClaim claim) => Issuer(Site.IssuerId, 2, [claim], key.CertificateDer);
+        foreach (var claim in new[] { MdocClaim.AgeOver18, Site.Member }) // The other entry may be for another fact.
+        {
+            foreach (var oldFirst in new[] { true, false })
+            {
+                Core.TrustedIssuer[] split = [Entry(Old, MdocClaim.AgeOver18), Entry(New, claim)];
+                if (!oldFirst) Array.Reverse(split);
+                _site.Trust = new([.. split, Issuer("https://other.example", 2, [MdocClaim.AgeOver18], other.CertificateDer)], []);
+                Assert.Equal(ProofFailure.TrustUnavailable, await TryAsync(now, Old, signed: now));
+                Assert.Equal(ProofFailure.None, await TryAsync(now, other, signed: now));
+            }
+        }
+    }
+
+    /// <summary>So a planned replacement must start on a later Monday.</summary>
+    [Fact]
+    public async Task A_replacement_that_starts_this_Monday_ends_what_the_old_key_signed_this_week()
+    {
+        var now = Replacement + TimeSpan.FromDays(3);
+        _site.Trust = Trust(2, Old);
+        Assert.Equal(ProofFailure.None, await TryAsync(now, Old, signed: now));
+        _site.Trust = Trust(2, Old, New);
+        Assert.Equal(ProofFailure.UntrustedIssuer, await TryAsync(now, Old, signed: now));
+        Assert.Equal(ProofFailure.None, await TryAsync(now, Old, signed: now - Week));
+    }
 }
