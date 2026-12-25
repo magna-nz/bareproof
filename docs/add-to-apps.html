@@ -254,7 +254,7 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <li>Answer when the user opens a verifier's link.</li>
 <li>Before each answer, check that an unused credential is left, and still in date, for every fact asked for. If not, don't answer. <strong>Multipaz 0.103.0 doesn't do this:</strong> when it runs out, it presents a used credential again, which lets verifiers link visits.</li>
 <li>Delete each credential and its key before sending the answer. Multipaz only counts the use, and keeps both. The example here deletes them, so it also prevents the reuse above.</li>
-<li>Collect more at a random time, before the last one is used. Collecting because someone is asking tells the issuer roughly when the fact is being used.</li>
+<li>Collect more at a random time, before the last one is used. Collecting because someone is asking tells the issuer roughly when the fact is being used. If none are left, warn the owner of this and collect only if they choose to.</li>
 <li>Refuse a request with no expiry time, which Multipaz accepts. After the user agrees, check that the request hasn't expired in the meantime.</li>
 <li>Keep credentials and their keys out of backups, so that a used one can't come back.</li>
 </ol>
