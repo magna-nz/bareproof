@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.util.Base64
 import android.widget.ScrollView
 import android.widget.TextView
@@ -70,6 +71,7 @@ open class MainActivity : Activity() {
 /** Runs the commands that the computer sends over the cable. */
 class CommandActivity : MainActivity() {
     override fun handle(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return // Not a new command.
         val encoded = intent.getStringExtra("request") ?: return
         val app = application as TestApp
         app.scope.launch {
@@ -112,7 +114,7 @@ class CommandActivity : MainActivity() {
         return Engine(connect, text("ca")!!).use { engine ->
             when (command) {
                 "collect" -> wallet.collect(text("link")!!, text("code"), engine)
-                "present" -> wallet.present(text("link")!!, engine, if (flag("die")) ({ reply(app, id, failure(IllegalStateException("The app was killed, as asked")).toString()) }) else null)
+                "present" -> wallet.present(text("link")!!, engine, if (flag("die")) ({ reply(app, id, JsonObject(failure(IllegalStateException("The app was killed, as asked")) + ("pid" to JsonPrimitive(Process.myPid()))).toString()) }) else null)
                 "refill" -> wallet.refill(engine)
                 else -> error("Unknown command")
             }

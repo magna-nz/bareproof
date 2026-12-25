@@ -26,7 +26,7 @@ def main(arguments):
     if command == "background-log":
         adb("get-state")  # Fails if no phone is ready, so that no phone never looks like an empty log.
         adb("shell", f"run-as {APP} true")
-        print(adb("exec-out", f"run-as {APP} sh -c 'cat files/background.jsonl'"), end="")
+        print(adb("shell", f"run-as {APP} cat files/background.jsonl"), end="")
         return 0
     request = {"id": secrets.token_hex(8), "command": command, "connect": {}}
     words = []
@@ -55,7 +55,7 @@ def main(arguments):
             adb("shell", f"run-as {APP} rm files/{name}")
             if request.get("die") and "as asked" in reply:
                 for _ in range(50):
-                    if adb("shell", f"pidof {APP} || echo none").strip() == "none": break
+                    if str(json.loads(reply)["pid"]) not in adb("shell", f"pidof {APP} || echo none").split(): break
                     time.sleep(0.1)
                 else: reply = json.dumps({"ok": False, "error": "The app is still running"})
             if os.environ.get("TIMES"):
