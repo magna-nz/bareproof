@@ -418,6 +418,7 @@ A site can require a combination: `ProofPolicy.AllOf(over18, member)`, or `Proof
 - Any store that .NET configuration can load, such as Azure Key Vault or AWS Secrets Manager, works through `TextSecretSource`.
 - **Nonce keys** also rotate: the first signs, all verify.
 - **Shared storage** (`ITransactionStore`) must be atomic across servers. `Bareproof.Redis` supports Redis 6.2 or later and Valkey, on one server or a cluster.
+  - A store of your own **must** keep every live entry removable by `RemoveOwnerAsync`, whatever is added after it, including an entry that has already expired. Such an entry is accepted, is never returned, and counts towards the owner's limit only in the call that adds it. `tests/Bareproof.Core.Tests/StoreContract.cs` checks this.
   - Redis **must** have the `noeviction` policy, or used marks could vanish under memory pressure. The store checks this on first use and every 5 minutes, and refuses to work otherwise. It needs permission to run scripts and `INFO`, but no admin rights. When Redis is full, new entries fail but existing ones can still be used up.
   - A failover to a replica that is a moment behind could forget the last few marks. Turn on persistence, and prefer a service that waits for its replica.
   - All keys share one hash tag, so a cluster keeps them on one node.

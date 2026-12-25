@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test --solution Bareproof.slnx --minimum-expected-tests 1853
+      - run: dotnet test --solution Bareproof.slnx --minimum-expected-tests 1869
       - name: Sample
         run: dotnet run --project samples/Over18
 
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 35 --fail-skips on
+      - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 44 --fail-skips on
         env:
           BAREPROOF_REDIS: localhost:6379
 
@@ -73,7 +73,7 @@ jobs:
           timeout 30 sh -c 'until docker exec cluster redis-cli ping; do sleep 1; done'
           docker exec cluster redis-cli cluster addslotsrange 0 16383
           timeout 30 sh -c 'until docker exec cluster redis-cli cluster info | grep -q cluster_state:ok; do sleep 1; done'
-      - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 35 --fail-skips on
+      - run: dotnet test --project tests/Bareproof.Redis.Tests --minimum-expected-tests 44 --fail-skips on
         env:
           BAREPROOF_REDIS: 127.0.0.1:6379 # As the cluster names itself, or the client counts two servers.
 
