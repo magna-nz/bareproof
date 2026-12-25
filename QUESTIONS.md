@@ -6,10 +6,11 @@ When a question is answered, fill in its **Answer** with the date and the reason
 
 | # | Question | Status |
 |---|---|---|
-| [1](#1-is-one-day-short-enough) | Is one day short enough? | Open |
-| [2](#2-will-wallets-refill-every-day) | Will wallets refill every day? | Open |
-| [3](#3-is-the-privacy-cost-of-daily-dates-acceptable) | Is the privacy cost of daily dates acceptable? | Open |
+| [1](#1-is-one-day-short-enough) | Is one day short enough? | Answered 2026-12-26 |
+| [2](#2-will-wallets-refill-every-day) | Will wallets refill every day? | Answered 2026-12-26 |
+| [3](#3-is-the-privacy-cost-of-daily-dates-acceptable) | Is the privacy cost of daily dates acceptable? | Answered 2026-12-26 |
 | [4](#4-does-the-new-iso-edition-change-the-credential-format) | Does the new ISO edition change the credential format? | Waiting for Multipaz |
+| [5](#5-how-random-should-refill-times-be) | How random should refill times be? | Open |
 
 ## 1. Is one day short enough?
 
@@ -22,7 +23,7 @@ The shortest lifetime in draft 2 is one day, so a credential can outlast its fac
 
 **Leaning towards:** keep one day.
 
-**Answer:** none yet.
+**Answer:** 2026-12-26: keep one day. Phones may let a wallet collect only about once a day in the background, or not at all, so lifetimes in hours would often leave it with nothing valid. Issuers are told not to offer facts where being up to 2 days out of date could do harm. A list of withdrawn credentials stays possible in a later version.
 
 ## 2. Will wallets refill every day?
 
@@ -42,7 +43,7 @@ Whichever is chosen, the wallet never presents a used credential again. The rule
 
 **Leaning towards:** collect only when the owner chooses to, and test on real phones before recommending lifetimes under a week.
 
-**Answer:** none yet.
+**Answer:** 2026-12-26: not reliably, so the wallet asks its owner. Android can limit an app that is rarely used to [about one short session a day](https://developer.android.com/topic/performance/power/power-details), and Apple [does not guarantee](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) when background work runs. When nothing valid and unused is left, a wallet may collect straight away only if its owner chooses to, after a warning. The specification advises issuers to test lifetimes under 7 days with real wallets first. Testing on real phones is still to do. How long the random wait should be is now [question 5](#5-how-random-should-refill-times-be).
 
 ## 3. Is the privacy cost of daily dates acceptable?
 
@@ -54,12 +55,25 @@ A person is hidden among everyone with the same fact, issuer and dates. Daily da
 
 **Leaning towards:** leave it to issuers, and consider suggesting a group size.
 
-**Answer:** none yet.
+**Answer:** 2026-12-26: leave it to issuers, with a worked example. They should estimate the fewest people who will collect the fact on one day, and use 7 days or more if that is small. There is no fixed number, because we have no evidence for one and nobody outside the issuer could check it.
 
 ## 4. Does the new ISO edition change the credential format?
 
 The second edition of ISO/IEC 18013-5 may require an `x5t` header in the issuer's signature. Our format refuses headers that it does not list, so this would change the specification and the libraries. We [asked the Multipaz community](https://github.com/openwallet-foundation/multipaz/discussions/2394) on 2026-12-24.
 
 **Leaning towards:** wait for their reply. If the header is required, add it in version 01.
+
+**Answer:** none yet.
+
+## 5. How random should refill times be?
+
+A wallet refills at a random time, and a request or the use of a credential must not decide when. The specification gives no spread, so two wallets can follow it and differ a lot.
+
+**Options**
+- Leave it to wallets.
+- Give a smallest spread, such as a time picked evenly across a day.
+- Require a regular schedule for every lifetime, and not only advise it for short ones.
+
+**Leaning towards:** advise a regular schedule, with each time picked evenly across a day, after testing on real phones.
 
 **Answer:** none yet.

@@ -69,6 +69,15 @@ public class ExpiryTests
     }
 
     [Fact]
+    public async Task A_credential_that_has_not_started_after_the_clock_goes_back_is_not_sent()
+    {
+        using var net = new Net();
+        await net.CollectAsync();
+        // Before the credentials start. The user agreed to them while the clock was ahead.
+        await AssertRefusedAsync(net, await net.AskAsync(), _ => { net.Clock.Now -= TimeSpan.FromDays(7); return true; }, "A credential is not valid yet");
+    }
+
+    [Fact]
     public async Task Saying_no_to_an_expired_request_uses_up_nothing()
     {
         using var net = new Net();
