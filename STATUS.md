@@ -16,7 +16,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Custom rules | Done | 246 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 280 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 189 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
+| Verifier (OpenID4VP) | Done | 191 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
 | Test wallet | Done | 186 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
