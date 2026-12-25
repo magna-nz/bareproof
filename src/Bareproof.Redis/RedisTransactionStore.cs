@@ -46,9 +46,12 @@ public sealed partial class RedisTransactionStore : ITransactionStore
         end
         local left = redis.call('PTTL', owner)
         redis.call('PEXPIREAT', entry, ARGV[5])
+        local life = redis.call('PTTL', entry)
+        -- Already past by Redis's clock, so the entry is gone and there is nothing to list.
+        if life == -2 then return 1 end
         redis.call('RPUSH', owner, id)
-        redis.call('PEXPIREAT', owner, ARGV[5])
-        if redis.call('PTTL', owner) < left then redis.call('PEXPIRE', owner, left) end
+        -- Only ever later. A time in the past would delete the list, and every entry would be lost from it.
+        if life > left then redis.call('PEXPIREAT', owner, ARGV[5]) end
         return 1
         """;
 
