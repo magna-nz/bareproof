@@ -8,7 +8,7 @@ namespace Bareproof.Core.Trust;
 /// <remarks>
 /// <para>The <see cref="HttpClient"/> must not follow redirects: set <c>AllowAutoRedirect = false</c> on its handler.
 /// As a second check, an answer from any other address is refused.</para>
-/// <para>Keep one instance for the life of the app. It remembers the highest sequence only while it exists.</para>
+/// <para>Keep one instance for the life of the app. By itself it remembers the highest sequence only while it exists, so set <see cref="History"/>.</para>
 /// </remarks>
 public sealed class TrustListSource : ITrustSource
 {
@@ -20,11 +20,18 @@ public sealed class TrustListSource : ITrustSource
     private readonly string _listIssuer;
     private readonly byte[] _signerPublicKey;
     private readonly TimeProvider _clock;
+    private readonly string _listId;
     private readonly RefreshingCache<TrustListContent> _cache;
 
     // Kept even after the list expires. Only the cache's single refresh touches them.
     private long _highestSequence = -1;
     private byte[] _highestClaims = [];
+
+    /// <summary>
+    /// Keeps the highest sequence through a restart, for example in <c>RedisTransactionStore</c>. Without it, a server that restarts could accept an older
+    /// list that has not expired. If it fails, a new list is not accepted, and the one in use stays until it expires.
+    /// </summary>
+    public ITrustListHistory? History { get; init; }
 
     /// <param name="refreshAfter">One hour if not given.</param>
     public TrustListSource(HttpClient http, Uri url, string listIssuer, byte[] signerPublicKey, TimeSpan? refreshAfter = null, TimeProvider? clock = null)
@@ -39,6 +46,8 @@ public sealed class TrustListSource : ITrustSource
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(refresh, TimeSpan.Zero, nameof(refreshAfter));
 
         (_http, _url, _listIssuer, _signerPublicKey, _clock) = (http, url, listIssuer, [.. signerPublicKey], clock ?? TimeProvider.System);
+        // Not the address, which may change. A new key starts a new history, because the old one's sequence may have been far too high.
+        _listId = Convert.ToHexString(StoreKey.Hash("bareproof-trust-list", listIssuer, Convert.ToHexString(signerPublicKey)));
         // Callers wait for a refresh that is due, so that a removed issuer is not trusted even once more.
         _cache = new RefreshingCache<TrustListContent>(FetchAsync, (list, _, now) => now < list.ExpiresAt,
             new RefreshTimes(refresh, WaitAfter: refresh, Timeout), _clock);
@@ -57,12 +66,25 @@ public sealed class TrustListSource : ITrustSource
 
         // The signature is left out: signing the same content again gives another one.
         var claims = SHA256.HashData(Encoding.ASCII.GetBytes(jwt.Split('.')[1]));
-        if (list.Sequence < _highestSequence) throw new MalformedTrustListException("Trust list refused: it is older than one already seen.");
-        if (list.Sequence == _highestSequence && !claims.AsSpan().SequenceEqual(_highestClaims))
-            throw new MalformedTrustListException("Trust list refused: another list had the same sequence.");
+        RequireNewest(list.Sequence, claims, _highestSequence, _highestClaims);
+        if (History is not null)
+        {
+            var newest = await History.KeepNewestAsync(_listId, new SeenTrustList(list.Sequence, claims), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (newest?.ClaimsHash is null || newest.Sequence < list.Sequence) throw new InvalidOperationException("The trust list history did not keep the list.");
+            // Not remembered here. A wrong answer would then stay wrong until a restart.
+            RequireNewest(list.Sequence, claims, newest.Sequence, newest.ClaimsHash);
+        }
         ct.ThrowIfCancellationRequested();
         (_highestSequence, _highestClaims) = (list.Sequence, claims);
         return list;
+    }
+
+    private static void RequireNewest(long sequence, byte[] claims, long highestSequence, byte[] highestClaims)
+    {
+        if (sequence < highestSequence) throw new MalformedTrustListException("Trust list refused: it is older than one already seen.");
+        if (sequence == highestSequence && !claims.AsSpan().SequenceEqual(highestClaims))
+            throw new MalformedTrustListException("Trust list refused: another list had the same sequence.");
     }
 
     private async Task<string> DownloadAsync(CancellationToken ct)

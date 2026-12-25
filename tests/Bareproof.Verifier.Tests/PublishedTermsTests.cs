@@ -126,6 +126,20 @@ public class PublishedTermsTests
         Assert.Equal(ProofFailure.UntrustedIssuer, await TryAsync(now, Old, signed: now));
     }
 
+    /// <summary>Whether the certificate lasts long enough is step 6 of section 7, and whether it was the current one is step 7.</summary>
+    [Theory]
+    [InlineData(2, 3 * 7 * 86400 - 1, ProofFailure.NotValidNow)] // Seconds from the date it was signed to the certificate's end.
+    [InlineData(2, 3 * 7 * 86400, ProofFailure.UntrustedIssuer)]
+    [InlineData(2, 0, ProofFailure.NotValidNow)]
+    [InlineData(3, 4 * 7 * 86400 - 1, ProofFailure.NotValidNow)] // The credential's own end counts here, not the published lifetime.
+    [InlineData(3, 4 * 7 * 86400, ProofFailure.UntrustedIssuer)]
+    public async Task A_replaced_certificate_that_ends_too_soon_fails_for_that_first(int weeks, int end, ProofFailure expected)
+    {
+        var old = Make(50, Start, Replacement.AddSeconds(end));
+        _site.Trust = Trust(2, old, New);
+        Assert.Equal(expected, await TryAsync(Replacement, old, signed: Replacement, weeks));
+    }
+
     [Fact]
     public async Task A_new_certificate_for_the_same_key_is_not_the_old_one()
     {

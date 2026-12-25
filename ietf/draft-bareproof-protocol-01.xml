@@ -651,6 +651,8 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 }
 ]]></sourcecode></figure>
 <t>A reader MUST check the signature with a key it already trusts, <tt>iss</tt> and <tt>exp</tt>, and MUST refuse a list with a lower <tt>sequence</tt> than one it has seen. It MUST refuse the whole list if any entry is invalid, or if two issuers share a key. When a list expires and cannot be replaced, the reader MUST trust nobody on it.</t>
+<t>The rule about <tt>sequence</tt> also applies after a restart, so a reader MUST keep the highest one it has accepted where a restart does not lose it. A reader that has forgotten it accepts any older list that has not expired, and could trust an issuer that has since been removed.</t>
+<t>A reader that cannot fetch a new list MAY use the one it has until <tt>exp</tt>. A removed issuer can stay trusted until then, so a publisher SHOULD give each list a short life, such as a week.</t>
 </section>
 </section>
 <section anchor="requirements"><name>Requirements by Role</name>
@@ -996,7 +998,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 </section>
 <section anchor="implementation-status" removeInRFC="true"><name>Implementation Status</name>
 <t>This section follows <xref target="RFC7942"/>.</t>
-<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>. Versions up to 0.3.0 accept any listed certificate and any lifetime, as in version 00. Version 0.4.0 checks both, but does not reject a credential that outlasts its certificate, and lets an issuer start with an identifier of more than 255 characters. Version 0.4.1 does what this document says on both points.</t>
+<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>. Versions up to 0.3.0 accept any listed certificate and any lifetime, as in version 00. Version 0.4.0 checks both, but does not reject a credential that outlasts its certificate, and lets an issuer start with an identifier of more than 255 characters. Version 0.4.1 does what this document says on both points. Version 0.4.1 does not keep the highest <tt>sequence</tt> of a trust list when the app restarts, as <xref target="trust-lists"/> requires. Version 0.4.2 does, if the app gives it storage for that.</t>
 <t>No outside expert has reviewed this document or the implementation. Comments are welcome as <eref target="https://github.com/magna-nz/bareproof/issues">GitHub issues</eref>.</t>
 </section>
 <section anchor="changes" removeInRFC="true"><name>Changes since Version 00</name>
@@ -1019,6 +1021,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>The security considerations cover stolen issuer keys.</li>
 <li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 <li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>
+<li>The text says that a reader of trust lists keeps the highest sequence after a restart, and why lists should have a short life.</li>
 </ul>
 </section>
 

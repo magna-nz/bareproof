@@ -11,19 +11,19 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Draft 2 of the specification: a lifetime for each fact | Text drafted, not posted to the IETF. Not built | In the [specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) and [ietf/draft-bareproof-protocol-01.xml](ietf/draft-bareproof-protocol-01.xml). [SPEC.md](SPEC.md) lists the code that must change, and [QUESTIONS.md](QUESTIONS.md) the questions to settle first |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 118 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers. Includes an example that deletes each credential before its answer is sent. 5 parts of it broken on purpose: all caught |
-| Core: credentials, signatures, certificates, JSON | Done | 1,034 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 1,057 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 246 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 280 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 191 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
+| Verifier (OpenID4VP) | Done | 196 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
 | Test wallet | Done | 186 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 107 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
 | Short setup: keys from settings, a one-button check, development defaults | Done | Part of the 107 tests above. The return page also worked in a real browser, with a pretend wallet. An AI reviewer found no way to forge a proof, but found 3 medium and 11 low problems, and 19 of its 51 deliberate breaks were not caught. All 14 are fixed, and the breaks that mattered now have tests. A second AI reviewer checked those fixes. It found no way to forge or relay a proof, 1 medium problem that a fix had caused, and 3 low ones. Those are fixed too, but not reviewed separately |
 | Behind nginx | Done | 14 checks with nginx 1.30.9, over HTTP/1.1 and HTTP/2. Its default settings refuse a request for credentials. With the setting in the [docs](https://magna-nz.github.io/bareproof/production.html#reverse-proxies), collecting works, up to the largest batch. A site needs no setting. Two optional settings keep credentials and answers out of nginx's temporary files. No other proxy has been tested, nor HTTP/3 |
-| Redis and Valkey storage | Done | 44 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
+| Redis and Valkey storage | Done | 58 tests, each run on Redis 6.2, 7.4 and 8.2, Valkey 8.1 and a Redis cluster. Includes two issuers and two sites sharing one Redis |
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
 | Signing in AWS KMS, so the key never reaches the server | Done | 59 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. Four separate AI reviews found no way for a bad signature to get out. The first found 8 problems, the second 1 medium and 7 low ones, the third 5 low ones, and the fourth 1 low one. All are fixed with tests, and all 12 breaks made on purpose in the latest fixes are caught. Not run against a real AWS account |
 | Approved-wallet check | Not started | |
@@ -41,9 +41,9 @@ Each case counts once, including each row of a test that runs on several inputs.
 
 | Kind | Tests | Where |
 |---|---|---|
-| Unit | 1,564 | Core 1,034, issuer 280, verifier 191, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 377 | Issuer, wallet and site together 186, web hosting 107, Redis 44, attacks 21, samples 19 |
-| **Total in .NET** | **1,941** | |
+| Unit | 1,592 | Core 1,057, issuer 280, verifier 196, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 391 | Issuer, wallet and site together 186, web hosting 107, Redis 58, attacks 21, samples 19 |
+| **Total in .NET** | **1,983** | |
 | Multipaz wallet, in Java | 118 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -100,3 +100,6 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-25:** Codex CLI, from another AI company, reviewed the changes in version 0.4.0. It found seven problems in the code and two in the documents, and tests confirmed the seven. None lets anyone forge a proof with a key that is in use. A verifier now refuses a credential that outlasts its certificate. The test wallet deletes credentials that sites no longer accept when it collects again, never takes the certificate of one week with the dates of another, refuses an issuer that is listed twice, and allows larger replies for large batches. `StaticTrustSource` copies the lists it gets. An issuer's address may have at most 255 characters, as its text already required. Version 0.4.0 has these problems. Codex then reviewed the fixes. That led to more of them, such as refusing `https://@id.example` as a second name for one issuer. The pull request lists what it found that is not fixed, all of it in very unusual setups.
 - **2026-12-25:** Version 01 of the Internet-Draft now says which of its checks version 0.4.0 lacks, and both lists of changes mention the limit of 255 characters on an issuer identifier. Only text changed.
 - **2026-12-25:** Version set to 0.4.1. It has the fixes from the reviews of 0.4.0. A verifier now refuses a credential that outlasts its issuer's certificate, which our issuer never signs. An issuer's address may have at most 255 characters, and `https://@id.example` is refused. The other fixes are in `StaticTrustSource` and the test wallet. Nothing in the public API changes, so an app that uses 0.4.0 needs no changes.
+- **2026-12-25:** Codex CLI reviewed selected parts of version 0.4.1. It found no vulnerability, and one place where the code did not follow SPEC.md: a credential under a replaced certificate that also ends too soon was refused with `UntrustedIssuer` instead of `NotValidNow`. It is fixed, with a test. The same proofs are accepted and refused as before. Checking its other points showed gaps in the docs, now filled: Redis needs TLS and a password, a failover or a restored backup can undo `StopUserAsync`, and how long a removed issuer can stay on a trust list. Draft 2 of the specification now says that a reader keeps the highest trust list sequence after a restart.
+- **2026-12-25:** A verifier can now remember the newest signed trust list through a restart. Before, a server that restarted could accept an older list that had not expired, with an issuer that was since removed. Set `History` on `TrustListSource`, for example to the Redis store. Without it, nothing changes. 18 protections broken on purpose: all caught.
+- **2026-12-25:** Version set to 0.4.2. `TrustListSource` has a new optional `History`, which keeps the newest trust list through a restart, and the Redis store can be one. If you use a signed trust list, set it. A credential under a replaced certificate that also ends too soon now fails with `NotValidNow`. Nothing in the public API is removed or changed, so an app that uses 0.4.1 needs no changes.

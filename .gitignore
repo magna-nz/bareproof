@@ -3,3 +3,5 @@ bin/
 obj/
 TestResults/
 packages/
+# A private review, not for the public repo
+SECURITY-REVIEW.md
