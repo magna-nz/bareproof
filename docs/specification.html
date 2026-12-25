@@ -99,11 +99,12 @@
 <li>A verifier rejects a credential that outlasts its certificate.</li>
 <li>The text says how the 5 minutes that a wallet allows apply to the issuer's certificate.</li>
 <li>A wallet that collects again deletes the credentials that verifiers no longer accept.</li>
+<li>An issuer identifier has at most 255 characters.</li>
 <li>The security considerations cover stolen issuer keys.</li>
 <li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 <li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>
 </ul>
-<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.4.0, except two that come in the version after it: a verifier rejects a credential that outlasts its certificate, and the test wallet handles the change of an issuer's key or lifetime as described here.</p></div>
+<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.4.0, except three that come in the version after it: a verifier rejects a credential that outlasts its certificate, an issuer refuses to start with an identifier of more than 255 characters, and the test wallet handles the change of an issuer's key or lifetime as described here.</p></div>
 <p>No outside expert has reviewed it. The only implementation is <a href="https://github.com/magna-nz/bareproof">the Bareproof .NET libraries</a>, by the same authors. It is ready for low-risk pilots.</p>
 <p>Comments are welcome as <a href="https://github.com/magna-nz/bareproof/issues">GitHub issues</a>. Please report security problems <a href="https://github.com/magna-nz/bareproof/security/advisories/new">privately</a>.</p>
 </div>

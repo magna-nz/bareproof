@@ -996,7 +996,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 </section>
 <section anchor="implementation-status" removeInRFC="true"><name>Implementation Status</name>
 <t>This section follows <xref target="RFC7942"/>.</t>
-<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>. Versions up to 0.3.0 accept any listed certificate and any lifetime, as in version 00.</t>
+<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>. Versions up to 0.3.0 accept any listed certificate and any lifetime, as in version 00. Version 0.4.0 checks both, but does not reject a credential that outlasts its certificate, and lets an issuer start with an identifier of more than 255 characters. Later versions do what this document says on both points.</t>
 <t>No outside expert has reviewed this document or the implementation. Comments are welcome as <eref target="https://github.com/magna-nz/bareproof/issues">GitHub issues</eref>.</t>
 </section>
 <section anchor="changes" removeInRFC="true"><name>Changes since Version 00</name>
@@ -1015,6 +1015,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>A verifier rejects a credential that outlasts its certificate.</li>
 <li>The text says how the 5 minutes that a wallet allows apply to the issuer's certificate.</li>
 <li>A wallet that collects again deletes the credentials that verifiers no longer accept.</li>
+<li>An issuer identifier has at most 255 characters.</li>
 <li>The security considerations cover stolen issuer keys.</li>
 <li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 <li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>

@@ -2060,11 +2060,11 @@ Appendix B.  Implementation Status
    lifetime of 1 to 12 weeks for every fact from an issuer, as in
    version 00, and not yet the separate lifetimes in Section 5.5.
    Versions up to 0.3.0 accept any listed certificate and any lifetime,
-   as in version 00.
+   as in version 00.  Version 0.4.0 checks both, but does not reject a
+   credential that outlasts its certificate, and lets an issuer start
+   with an identifier of more than 255 characters.  Later versions do
+   what this document says on both points.
 
-   No outside expert has reviewed this document or the implementation.
-   Comments are welcome as GitHub issues (https://github.com/magna-
-   nz/bareproof/issues).
 
 
 
@@ -2073,6 +2073,10 @@ Anderson                  Expires 28 June 2027                 [Page 37]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   No outside expert has reviewed this document or the implementation.
+   Comments are welcome as GitHub issues (https://github.com/magna-
+   nz/bareproof/issues).
 
 Appendix C.  Changes since Version 00
 
@@ -2117,11 +2121,7 @@ Appendix C.  Changes since Version 00
 
    *  A verifier rejects a credential that outlasts its certificate.
 
-   *  The text says how the 5 minutes that a wallet allows apply to the
-      issuer's certificate.
 
-   *  A wallet that collects again deletes the credentials that
-      verifiers no longer accept.
 
 
 
@@ -2129,6 +2129,14 @@ Anderson                  Expires 28 June 2027                 [Page 38]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   *  The text says how the 5 minutes that a wallet allows apply to the
+      issuer's certificate.
+
+   *  A wallet that collects again deletes the credentials that
+      verifiers no longer accept.
+
+   *  An issuer identifier has at most 255 characters.
 
    *  The security considerations cover stolen issuer keys.
 
@@ -2146,14 +2154,6 @@ Author's Address
    Australia
    Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
-
-
-
-
-
-
-
-
 
 
 
