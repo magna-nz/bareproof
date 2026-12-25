@@ -1,10 +1,11 @@
 # nginx in front of our own servers
 
-Runs the test wallet against our issuer and a site behind a real nginx, over HTTPS. It checks three things:
+Runs the test wallet against our issuer and a site behind a real nginx, over HTTPS. It checks four things:
 
 - With nginx's default settings, collecting credentials fails. The docs say so, and this keeps them true.
 - With [bareproof-headers.conf](bareproof-headers.conf), the setting the docs recommend, collecting works, up to the largest batch.
 - A site needs no setting. The proofs go through nginx with its defaults.
+- With [no-temporary-files.conf](no-temporary-files.conf), nginx writes no request or reply to its disk. Without it, it does.
 
 Each check runs over HTTP/1.1 and HTTP/2.
 
@@ -22,6 +23,7 @@ It takes a few seconds. The code is in [interop/dotnet/NginxRun.cs](../dotnet/Ng
 |---|---|
 | `servers.conf` | The two servers, with only the usual proxy settings |
 | `bareproof-headers.conf` | The recommended setting |
+| `no-temporary-files.conf` | Two optional settings, for privacy |
 
 ## What happens with the default settings
 
@@ -40,5 +42,5 @@ The `DPoP` header holds an ML-DSA-65 key and signature. For the issuer `https://
 - **Where the setting goes.** Use the `http` block. nginx's documentation says that a value in a `server` block may be ignored in favour of the default server's. This was seen over plain HTTP/1.1, when the `DPoP` header came before `Host`.
 - **Size of a request.** nginx allows 1 MB. The largest batch, 100 credentials, is about 820 KB, so it passes.
 - **Size of a reply.** nginx's defaults passed on the reply for 100 credentials, about 1.5 MB.
-- **Temporary files.** By default nginx writes a request over 16 KB, and part of a large reply, to a temporary file while it passes them on. That includes credentials and answers.
+- **Temporary files.** By default nginx writes a request over 16 KB to a temporary file while it passes it on. It does the same with part of a large reply if the wallet reads slowly, so the test wallet waits before reading. `client_body_buffer_size 1m` stops the first and `proxy_max_temp_file_size 0` the second. The test looks for nginx's log lines about temporary files, not at the disk itself.
 - **Not tested:** HTTP/3, and any other proxy or load balancer.

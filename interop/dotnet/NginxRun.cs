@@ -70,15 +70,17 @@ internal sealed class NginxRun(string configs, string image, string folder)
 
             var servers = await File.ReadAllTextAsync(Path.Combine(configs, "servers.conf"));
             var setting = await File.ReadAllTextAsync(Path.Combine(configs, "bareproof-headers.conf"));
-            Nginx[] both = [new("default"), new("recommended")];
+            var inMemory = await File.ReadAllTextAsync(Path.Combine(configs, "no-temporary-files.conf"));
+            Nginx[] all = [new("default"), new("recommended"), new("in-memory")];
             try
             {
-                await Task.WhenAll(StartAsync(both[0], LogDetails + servers), StartAsync(both[1], LogDetails + setting + servers));
-                await Task.WhenAll(DefaultFailsAsync(both[0]), RecommendedWorksAsync(both[1], both[0]));
+                await Task.WhenAll(StartAsync(all[0], LogDetails + servers), StartAsync(all[1], LogDetails + setting + servers), StartAsync(all[2], LogDetails + setting + inMemory + servers));
+                await Task.WhenAll(DefaultFailsAsync(all[0]), RecommendedWorksAsync(all[1], all[0]));
+                await TemporaryFilesAsync(all[1], all[2]);
             }
             finally
             {
-                await Task.WhenAll(both.Select(n => DockerAsync("rm", "--force", "--volumes", n.Container)));
+                await Task.WhenAll(all.Select(n => DockerAsync("rm", "--force", "--volumes", n.Container)));
             }
         }
         Console.WriteLine($"{_passed} passed, {_failed} failed");
@@ -126,6 +128,32 @@ internal sealed class NginxRun(string configs, string image, string folder)
         }
     }
 
+    /// <summary>With the optional settings, nginx keeps bodies in memory. Without them it does not, which shows that the check works.</summary>
+    private async Task TemporaryFilesAsync(Nginx recommended, Nginx inMemory)
+    {
+        const string request = "a client request body is buffered to a temporary file", reply = "an upstream response is buffered to a temporary file";
+        foreach (var version in Versions)
+        {
+            await Task.WhenAll(new[] { recommended, inMemory }.Select(async nginx =>
+            {
+                var wallet = Wallet(nginx, nginx, version, out _);
+                var site = _site.Services.GetRequiredService<OpenIdVerifier>();
+                var proved = await TryAsync(async () =>
+                {
+                    await wallet.CollectAsync(await OfferAsync(Guid.NewGuid().ToString()), null, 1);
+                    await wallet.PresentAsync((await site.CreateRequestAsync(nginx.Name, Age, ProofFlow.SameDevice)).Link, _ => true);
+                });
+                // nginx writes a reply to a file only when the wallet reads it more slowly than the issuer sends it.
+                var (large, error) = await CollectAsync(nginx, version, LargestBatch, TimeSpan.FromSeconds(1));
+                Check($"passes on answers and slow replies, {nginx.Name}, HTTP/{version}", proved is null && large[^1] is { Path: "/credential", Status: 200 } last && Count(last.Reply) == LargestBatch, proved, Describe(large), error);
+            }));
+        }
+        Check("nginx uses temporary files for requests and replies by default", await FindAsync(recommended, request) is not null && await FindAsync(recommended, reply) is not null, await recommended.LogsAsync());
+        await Task.Delay(1000); // For any late line.
+        var log = await inMemory.LogsAsync();
+        Check("nginx uses none with the optional settings", log.Contains("POST /credential HTTP/2.0\" 200") && !log.Contains("temporary file"), log);
+    }
+
     /// <summary>The first line of the log with this text. Docker may pass a line on a moment late.</summary>
     private static async Task<string?> FindAsync(Nginx nginx, string text)
     {
@@ -155,9 +183,9 @@ internal sealed class NginxRun(string configs, string image, string folder)
         }
     }
 
-    private async Task<(List<Exchange> Exchanges, string? Error)> CollectAsync(Nginx nginx, Version version, int count)
+    private async Task<(List<Exchange> Exchanges, string? Error)> CollectAsync(Nginx nginx, Version version, int count, TimeSpan pause = default)
     {
-        var wallet = Wallet(nginx, nginx, version, out var exchanges);
+        var wallet = Wallet(nginx, nginx, version, out var exchanges, pause);
         return (exchanges, await TryAsync(async () => await wallet.CollectAsync(await OfferAsync(Guid.NewGuid().ToString()), null, count)));
     }
 
@@ -176,10 +204,10 @@ internal sealed class NginxRun(string configs, string image, string folder)
         if (!passed) foreach (var detail in details.OfType<string>()) Console.WriteLine("      " + detail.ReplaceLineEndings("\n      "));
     }
 
-    private TestWallet Wallet(Nginx issuer, Nginx site, Version version, out List<Exchange> exchanges)
+    private TestWallet Wallet(Nginx issuer, Nginx site, Version version, out List<Exchange> exchanges, TimeSpan pause = default)
     {
         exchanges = [];
-        return new TestWallet(new Recorder(Handler(host => host == IssuerHost ? issuer.Port : site.Port), version, exchanges), _trust);
+        return new TestWallet(new Recorder(Handler(host => host == IssuerHost ? issuer.Port : site.Port), version, exchanges, pause), _trust);
     }
 
     /// <summary>Connects every host name to this computer. Still checks the TLS certificate.</summary>
@@ -199,7 +227,7 @@ internal sealed class NginxRun(string configs, string image, string folder)
         },
     };
 
-    private sealed class Recorder(HttpMessageHandler inner, Version version, List<Exchange> exchanges) : DelegatingHandler(inner)
+    private sealed class Recorder(HttpMessageHandler inner, Version version, List<Exchange> exchanges, TimeSpan pause) : DelegatingHandler(inner)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -215,6 +243,7 @@ internal sealed class NginxRun(string configs, string image, string folder)
                 exchanges.Add(new Exchange(request.RequestUri!.AbsolutePath, version, 0, dpop, body, []));
                 throw;
             }
+            if (request.RequestUri!.AbsolutePath == "/credential") await Task.Delay(pause, ct);
             await reply.Content.LoadIntoBufferAsync(ct);
             exchanges.Add(new Exchange(request.RequestUri!.AbsolutePath, reply.Version, (int)reply.StatusCode, dpop, body, await reply.Content.ReadAsByteArrayAsync(ct)));
             return reply;
