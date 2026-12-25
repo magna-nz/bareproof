@@ -566,6 +566,8 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>the certificate is byte for byte one that belongs to a trusted issuer, and that issuer is trusted for this fact</li>
 <li>the issuer's signature and the digest are correct, and the document type is the same in both places</li>
 <li>the time now is at or after <tt>validFrom</tt> and before <tt>validUntil</tt>, and <tt>signed</tt> is within the certificate's validity</li>
+<li>the certificate is the one that was current at <tt>signed</tt> (<xref target="changing-an-issuer-s-key"/>), and not only one that the issuer lists</li>
+<li>the dates are exactly those that <xref target="weekly-dates"/> gives for a credential issued at <tt>signed</tt>, with the lifetime that the issuer description gives this fact</li>
 <li>the device signature is correct for the request that the verifier saved, not for values sent by the wallet</li>
 </ol>
 <t>If several facts were requested, the answer MUST hold exactly one of the offered groups, and no two proofs may use the same device key. Several facts do not show that they belong to one person.</t>
@@ -604,15 +606,16 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
   "certificates": ["<base64 DER>"]
 }
 ]]></sourcecode></figure>
-<t>An issuer MUST publish a changed lifetime before it uses it, because wallets reject any other dates.</t>
+<t>An issuer MUST publish a changed lifetime before it uses it, because wallets and verifiers reject any other dates. A verifier with the new description also rejects credentials issued with the old lifetime, so wallets need to collect again.</t>
 <t>A verifier MUST choose which facts it accepts from each issuer.</t>
 </section>
 <section anchor="changing-an-issuer-s-key"><name>Changing an Issuer's Key</name>
 <ul>
 <li>The <strong>current</strong> certificate is the one with the latest start date that is not after the start of this week. No two may start at the same time.</li>
 <li>An issuer MUST sign only with the key of its current certificate. A wallet MUST reject new credentials under any other. This stops an issuer from marking people by choosing between certificates.</li>
+<li>A verifier MUST accept a credential only under the certificate that was current at its <tt>signed</tt> date, worked out in the same way for the week that date is in. Credentials from before a change therefore work until they expire, and the old key cannot be used for later dates.</li>
 <li>A certificate MUST cover the whole life of the credentials signed under it.</li>
-<li>An issuer MUST publish a new certificate before it starts, and SHOULD do so at least a week ahead. It MUST keep an old one listed until its last credential expires.</li>
+<li>An issuer MUST publish a new certificate before it starts, and SHOULD do so at least a week ahead. It MUST keep an old one listed until its last credential expires. Neither applies if the old key was stolen (<xref target="stolen-issuer-keys"/>).</li>
 </ul>
 </section>
 <section anchor="trust-lists"><name>Trust Lists</name>
@@ -725,6 +728,9 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <section anchor="ml-dsa-alone"><name>ML-DSA without a Second Algorithm</name>
 <t>Signatures use ML-DSA-65 alone, not combined with an older algorithm such as ECDSA. A combined signature would still protect against forgery if a flaw were found in ML-DSA. This profile does not use one yet, because the format for JOSE and COSE <xref target="COMPOSITE"/> is not final. It would also add a second key and signature to every credential.</t>
 <t>The cost is that a serious flaw in ML-DSA would let an attacker forge proofs until verifiers stopped accepting them. A later version may require combined signatures.</t>
+</section>
+<section anchor="stolen-issuer-keys"><name>Stolen Issuer Keys</name>
+<t>A stolen issuer key can sign false credentials until verifiers stop accepting it. After its replacement starts, it can only sign with a <tt>signed</tt> date from before that, and only for the fact's published lifetime. The last of these credentials expires one lifetime after the replacement starts, such as 14 days for a lifetime of 14. An issuer that removes the old certificate from its description ends this sooner, for each verifier that has the new description. Genuine credentials under that certificate then stop working there too, so wallets need to collect again. Wallets need the new description first, because they reject credentials under a certificate that it does not list. The issuer has to replace every key that may have been stolen, including one whose certificate has not started yet.</t>
 </section>
 </section>
 <section anchor="privacy"><name>Privacy Considerations</name>
@@ -985,7 +991,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 </section>
 <section anchor="implementation-status" removeInRFC="true"><name>Implementation Status</name>
 <t>This section follows <xref target="RFC7942"/>.</t>
-<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>.</t>
+<t>There is one implementation: the <eref target="https://github.com/magna-nz/bareproof">Bareproof .NET libraries</eref> for issuers and verifiers, by the author of this document. They are open source under the MIT licence, and are ready for low-risk pilots. They have been tested with the published Multipaz wallet library, version 0.103.0, on desktop Java. They have not been tested on phones. They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in version 00, and not yet the separate lifetimes in <xref target="weekly-dates"/>. Versions up to 0.3.0 accept any listed certificate and any lifetime, as in version 00.</t>
 <t>No outside expert has reviewed this document or the implementation. Comments are welcome as <eref target="https://github.com/magna-nz/bareproof/issues">GitHub issues</eref>.</t>
 </section>
 <section anchor="changes" removeInRFC="true"><name>Changes since Version 00</name>
@@ -1000,6 +1006,8 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>The rules against keeping proofs and device keys also cover fingerprints of them, logs, backups and companies that handle the data.</li>
 <li>The rule about collecting at a random time covers refills, not a new offer that the owner opens.</li>
 <li>The abstract no longer says that visits are unlinkable, only that comparing proofs does not link them.</li>
+<li>A verifier accepts a credential only under the certificate that was current when it was signed, and only with the exact dates that the fact's published lifetime gives. Before, it accepted any listed certificate and any allowed lifetime.</li>
+<li>The security considerations cover stolen issuer keys.</li>
 </ul>
 </section>
 

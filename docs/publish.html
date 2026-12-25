@@ -79,10 +79,10 @@
 <p>Put everything on one page for developers. For each fact, give its name, document type, element, rule in plain words and how you checked it. Then link to your public details and give a contact. The example shows one layout. The specification doesn't set one.</p>
 <h3 id="when-something-changes">When something changes</h3>
 <div class="table-wrap"><table><thead><tr><th>Change</th><th>What to publish</th></tr></thead><tbody>
-<tr><td>A new signing key</td><td>New public details, before the new certificate starts and preferably at least a week ahead. Tell your verifiers, because the text in their settings doesn't update itself. Keep the old certificate listed until its last credential expires. See <a href="production.html#changing-keys">Changing keys</a></td></tr>
+<tr><td>A new signing key</td><td>New public details, before the new certificate starts and preferably at least a week ahead. Tell your verifiers and the wallets that use your text, because their copy doesn't update itself. Keep the old certificate listed until its last credential expires, unless its key was stolen. See <a href="production.html#changing-keys">Changing keys</a></td></tr>
 <tr><td>A changed rule</td><td>The fact with a new version, such as <code>loyal_customer_v2</code>. Verifiers must choose to accept it</td></tr>
 <tr><td>A new fact</td><td>The fact on your page. Verifiers that want it add it to the facts they trust you for</td></tr>
-<tr><td>A different credential lifetime</td><td>New public details, because they include the lifetime</td></tr>
+<tr><td>A different credential lifetime</td><td>New public details, before you use the new lifetime. Verifiers and wallets accept only the lifetime in the text they have. Verifiers with the new text refuse credentials with the old lifetime, and people must collect again. See <a href="production.html#changing-keys">Changing keys</a></td></tr>
 </tbody></table></div>
 <h3 id="many-issuers">Many issuers</h3>
 <p>There is no public directory of issuers. A group can publish a signed <a href="specification.html#trust-lists">trust list</a> of issuers and the facts each may state. Verifiers that follow the list get changes without editing their settings.</p>

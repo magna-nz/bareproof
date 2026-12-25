@@ -78,10 +78,10 @@ internal sealed class Asked(Site site, string link, string requestId, SignedJwt 
     public byte[] Transcript => SessionTranscript.ForRedirect(Text("client_id"), Text("nonce"), Key is { } k ? AnswerEncryption.Thumbprint(k) : null, Text("response_uri"));
 
     /// <summary>A valid device response for one claim, with its own device key unless given.</summary>
-    public async Task<byte[]> ProveAsync(MdocClaim? claim = null, ISigningKey? device = null, byte[]? transcript = null)
+    public async Task<byte[]> ProveAsync(MdocClaim? claim = null, ISigningKey? device = null, byte[]? transcript = null, CertifiedKey? issuer = null, ValidityPeriod? dates = null)
     {
         device ??= new SoftwareSigningKey(MlDsa.GenerateSeed());
-        var credential = await IssuerSigned.CreateAsync(TestKeys.CertifiedIssuer, claim ?? MdocClaim.AgeOver18, device.PublicKey, ValidityPeriod.For(TestKeys.Now, 2));
+        var credential = await IssuerSigned.CreateAsync(issuer ?? TestKeys.CertifiedIssuer, claim ?? MdocClaim.AgeOver18, device.PublicKey, dates ?? ValidityPeriod.For(TestKeys.Now, 2));
         return await DeviceResponse.CreateAsync(credential, device, transcript ?? Transcript);
     }
 

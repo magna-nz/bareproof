@@ -88,4 +88,15 @@ public class NewKeyTests
         Assert.Throws<FormatException>(() => new IssuerDescription("http://id.example", 2, [TestKeys.IssuerCertificate]).ToText());
         Assert.Throws<ArgumentNullException>(() => IssuerDescription.Parse(null!));
     }
+
+    /// <summary>So after a leak, an issuer whose replacement has just started only removes the old key.</summary>
+    [Fact]
+    public async Task Two_keys_that_start_at_once_in_the_same_week_cannot_be_used_together()
+    {
+        static CertifiedKey Read(NewKey made) => new(new SoftwareSigningKey(Convert.FromBase64String(made.Key)), Convert.FromBase64String(made.Certificate));
+        var clock = new TestClock(TestKeys.Now);
+        var (first, second) = (Read(await NewKey.ForIssuerAsync("A", clock: clock)), Read(await NewKey.ForIssuerAsync("A", clock: clock)));
+        Assert.Contains("start at the same time", Assert.Throws<FormatException>(() => new StaticKeyRing(first, second)).Message);
+        _ = new StaticKeyRing(first, Read(await NewKey.ForIssuerAsync("A", isReplacement: true, clock)));
+    }
 }
