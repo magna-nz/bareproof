@@ -133,9 +133,9 @@ Internet-Draft             Bareproof Protocol              December 2026
      16.1.  Normative References . . . . . . . . . . . . . . . . . .  34
      16.2.  Informative References . . . . . . . . . . . . . . . . .  36
    Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  37
-   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  38
-   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  39
-   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  41
+   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  39
+   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  40
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  42
 
 1.  Introduction
 
@@ -1766,13 +1766,14 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    Cancelling a request does not show anyone the result or who the
    person is.  Someone with a suitable credential of their own could
-   instead answer a request from another device in the person's place,
-   which is a relayed request too (Section 12.1).  Refusing errors that
-   are not encrypted would not prevent cancelling, because the
-   encryption key is in the request too.  Verifiers SHOULD NOT treat an
-   error as evidence that the person said no, and SHOULD let them start
-   again.  The same-device flow makes this less likely, because the link
-   goes straight to the wallet and is not shown on a screen.
+   instead answer a QR code in the person's place, and the verifier
+   would accept it.  The same-device flow prevents that, as it does for
+   relayed requests (Section 12.1).  Refusing errors that are not
+   encrypted would not prevent cancelling, because the encryption key is
+   in the request too.  Verifiers SHOULD NOT treat an error as evidence
+   that the person said no, and SHOULD let them start again.  The same-
+   device flow makes cancelling less likely, because the link goes
+   straight to the wallet and is not shown on a screen.
 
 13.  Privacy Considerations
 
@@ -1782,10 +1783,9 @@ Internet-Draft             Bareproof Protocol              December 2026
       only zero-knowledge proofs would.  The rules against storing these
       values reduce the risk.
 
-   *  *Reused credentials.* Two proofs from one credential can be
-      linked.  This is why a wallet uses each one once.  Proofs from two
-      credentials still show the same fact, issuer and often the same
-      dates, but so do those of everyone else in the group.
+
+
+
 
 
 
@@ -1793,6 +1793,11 @@ Anderson                  Expires 28 June 2027                 [Page 32]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   *  *Reused credentials.* Two proofs from one credential can be
+      linked.  This is why a wallet uses each one once.  Proofs from two
+      credentials still show the same fact, issuer and often the same
+      dates, but so do those of everyone else in the group.
 
    *  *Wallets made by an issuer.* The wallet learns which verifiers
       ask.  It MUST NOT send that to the issuer, including in logs or
@@ -1833,6 +1838,18 @@ Internet-Draft             Bareproof Protocol              December 2026
       it.  Issuers SHOULD NOT offer facts that are true of very few
       people.
 
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 33]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    *  *Stored proofs.* A verifier MUST NOT keep proofs, device keys or
       signatures after the check, or a hash or other fingerprint of
       them.  It needs only the answer, and SHOULD keep that only for as
@@ -1842,13 +1859,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    *  *Other signals.* Network addresses, cookies and accounts can still
       identify a person.  They are outside this profile.
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 33]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
 14.  Testing an Implementation
 
@@ -1885,6 +1895,17 @@ Internet-Draft             Bareproof Protocol              December 2026
               DOI 10.6028/NIST.FIPS.204, August 2024,
               <https://csrc.nist.gov/pubs/fips/204/final>.
 
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 34]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [ISO18013-5]
               ISO/IEC, "Personal identification - ISO-compliant driving
               licence - Part 5: Mobile driving licence (mDL)
@@ -1896,15 +1917,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               "OpenID for Verifiable Credential Issuance 1.0", 16
               September 2025, <https://openid.net/specs/openid-4-
               verifiable-credential-issuance-1_0.html>.
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 34]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [OPENID4VP]
               Terbu, O., Lodderstedt, T., Yasuda, K., Fett, D., and J.
@@ -1943,6 +1955,13 @@ Internet-Draft             Bareproof Protocol              December 2026
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
 
+
+
+Anderson                  Expires 28 June 2027                 [Page 35]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [RFC8414]  Jones, M., Sakimura, N., and J. Bradley, "OAuth 2.0
               Authorization Server Metadata", RFC 8414,
               DOI 10.17487/RFC8414, June 2018,
@@ -1952,15 +1971,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               Representation (CBOR)", STD 94, RFC 8949,
               DOI 10.17487/RFC8949, December 2020,
               <https://www.rfc-editor.org/info/rfc8949>.
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 35]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [RFC9052]  Schaad, J., "CBOR Object Signing and Encryption (COSE):
               Structures and Process", STD 96, RFC 9052,
@@ -1998,16 +2008,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               <https://datatracker.ietf.org/doc/draft-ietf-jose-pq-
               composite-sigs/>.
 
-   [EU-AV]    European Commission, "Age Verification Solution Technical
-              Specification", 2026, <https://github.com/eu-digital-
-              identity-wallet/av-doc-technical-specification>.
-
-   [HAIP]     Yasuda, K., Lodderstedt, T., Bormann, C., and J. Heenan,
-              "OpenID4VC High Assurance Interoperability Profile 1.0",
-              24 December 2025, <https://openid.net/specs/openid4vc-
-              high-assurance-interoperability-profile-1_0.html>.
-
-
 
 
 
@@ -2017,6 +2017,15 @@ Anderson                  Expires 28 June 2027                 [Page 36]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   [EU-AV]    European Commission, "Age Verification Solution Technical
+              Specification", 2026, <https://github.com/eu-digital-
+              identity-wallet/av-doc-technical-specification>.
+
+   [HAIP]     Yasuda, K., Lodderstedt, T., Bormann, C., and J. Heenan,
+              "OpenID4VC High Assurance Interoperability Profile 1.0",
+              24 December 2025, <https://openid.net/specs/openid4vc-
+              high-assurance-interoperability-profile-1_0.html>.
 
    [RFC7942]  Sheffer, Y. and A. Farrel, "Improving Awareness of Running
               Code: The Implementation Status Section", BCP 205,
@@ -2031,6 +2040,39 @@ Internet-Draft             Bareproof Protocol              December 2026
 Appendix A.  Rule Format
 
    A rule is a JSON object.  Each kind has exactly the fields shown.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 37]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    +===============+===================+==============================+
    | Rule          | Fields after rule | True when                    |
@@ -2065,15 +2107,6 @@ Appendix A.  Rule Format
 
                                  Table 7
 
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 37]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    {
      "rule": "all",
      "rules": [
@@ -2087,6 +2120,15 @@ Internet-Draft             Bareproof Protocol              December 2026
    }
 
                               Figure 20: Rule
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 38]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    The canonical form has the fields in the order shown, no spaces,
    values sorted by UTF-16 code unit, and text escaped as JSON.stringify
@@ -2125,7 +2167,21 @@ Appendix B.  Implementation Status
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 38]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 39]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2181,7 +2237,7 @@ Appendix C.  Changes since Version 00
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 39]
+Anderson                  Expires 28 June 2027                 [Page 40]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2237,7 +2293,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 40]
+Anderson                  Expires 28 June 2027                 [Page 41]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2293,4 +2349,4 @@ Author's Address
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 41]
+Anderson                  Expires 28 June 2027                 [Page 42]

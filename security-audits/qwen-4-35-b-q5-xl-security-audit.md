@@ -13,10 +13,10 @@ The findings were checked against the code afterwards, with new tests, timings a
 
 | Where | The review said | What is true |
 |---|---|---|
-| F-01, 1, 5.4 | The victim only has to start again | The attacker needs one short `error` message, which may be unencrypted even when answers are encrypted. The site gets `Declined`, as if the user had said no. If the user was still deciding, and then agrees, their wallet also loses one credential for each fact asked for |
+| F-01, 1, 5.4 | The victim only has to start again | The attacker needs one short `error` message, which may be unencrypted even when answers are encrypted. The site gets `Declined`, as if the user had said no. If the user was still deciding, and then agrees, their wallet also loses one credential for each fact in its answer |
 | F-03 | `/token` and `/credential` are the expensive endpoints for a stranger to call | About 0.1 ms each on an Apple silicon laptop, for a header of 8 KB. Starting a proof, on the site's own public page, took about 0.9 ms. The suggested check of the header's presence and size already exists |
 | F-05 | Pin the SDK in `global.json` | The workflows also install the newest `10.0.x`, so they would have to change too |
-| 1, 5.5, 7.2 | About 340,000 fuzz inputs, and nesting tested to a depth of 200,000 | The table adds up to 300,000. An input 200,000 deep is refused for its size, over 64 KiB, before its depth is looked at. Depths of 17 to 60,000 are refused for their depth |
+| 1, 5.5, 7.2 | About 340,000 fuzz inputs against every public parser, and nesting tested to a depth of 200,000 | The table adds up to 300,000, against seven parser surfaces. Others, such as the reader of rules, were not among them. An input 200,000 deep is refused for its size, over 64 KiB, before its depth is looked at. Depths of 17 to 60,000 are refused for their depth |
 | 5.2 | Refresh tokens are used up when used | They work until they expire, are stopped, or the fact is no longer true, as SPEC.md says. Each is tied to the wallet's DPoP key |
 | 5.5 | Every certificate has one host name; `CborReader` reports a duplicate key with `InvalidOperationException` | Only a site's certificate has one. The exception is `CborContentException`. Both are refused cleanly |
 | 5.7 | A request with no `Sec-Fetch-Site` header gets 403 | It is let through, as SPEC.md says, because old browsers do not send the header. Other sites and subdomains get 403 |
@@ -28,7 +28,7 @@ The fuzz harness of the review was not kept. The new one gave about 7.2 million 
 
 Not checked again: the other hypotheses in section 6, including those on KMS and the supply chain.
 
-**What changed because of it:** F-01 is now a documented limit with a test. For F-02, a verifier logs a warning when it starts outside Development with a trust list that has no `History`.
+**What changed because of it:** F-01 is now a documented limit with a test. For F-02, a verifier logs a warning when it starts outside Development if its registered `ITrustSource` is a trust list that has no `History`.
 
 ---
 
@@ -38,7 +38,7 @@ Not checked again: the other hypotheses in section 6, including those on KMS and
 
 This audit attacked Bareproof as an adversary: every externally reachable surface was mapped, exploit hypotheses were formed, and each was tested against the actual code — including two empirical probes (a crypto-contract probe and a 300,000-input fuzz harness against seven parser surfaces). Nothing broke.
 
-The strongest attacks that *do* work are design limits that are disclosed, tested as known limits, and flagged to deployers (holder binding, QR relay, issuer/trust-operator compromise). One genuinely new observation is **F-01 (Low)**: the OAuth `state` value is readable by anyone who can fetch the request object, which lets a third party who has observed a QR code consume the one-shot answer and kill an in-flight proof. Impact is a single-request denial of service: the victim restarts, and can lose one credential for each fact asked for if they were still deciding.
+The strongest attacks that *do* work are design limits that are disclosed, tested as known limits, and flagged to deployers (holder binding, QR relay, issuer/trust-operator compromise). One genuinely new observation is **F-01 (Low)**: the OAuth `state` value is readable by anyone who can fetch the request object, which lets a third party who has observed a QR code consume the one-shot answer and kill an in-flight proof. Impact is a single-request denial of service: the victim restarts, and can lose one credential for each fact in the answer if they were still deciding.
 
 The system's security is dominated by **deployment trust** — issuer integrity, trust-operator hygiene, Redis hardening, rate limits — not implementation defects. Section 10 lists the deployment checklist that follows from this.
 
@@ -196,7 +196,7 @@ GitHub Actions pinned by commit SHA with `persist-credentials: false`; minimal `
 
 | ID | Severity | Finding | Recommendation |
 |---|---|---|---|
-| F-01 | Low | `state` is readable by anyone who can fetch the request object, so a QR onlooker can consume the one-shot answer and kill an in-flight proof (single-request DoS). The victim can also lose one credential for each fact asked for. See 5.4. | Document alongside the QR-relay limit; no code change warranted. Done. |
+| F-01 | Low | `state` is readable by anyone who can fetch the request object, so a QR onlooker can consume the one-shot answer and kill an in-flight proof (single-request DoS). The victim can also lose one credential for each fact in the answer. See 5.4. | Document alongside the QR-relay limit; no code change warranted. Done. |
 | F-02 | Low | `TrustListSource.History` defaults to `null` — restart-rollback protection is fail-open unless explicitly wired. No regression vs. 0.4.1, and docs now cover it, but the safe default is the unsafe one. | Consider requiring a shared history in multi-instance setups, or warning at startup when `History` is null. The warning is done. |
 | F-03 | Low | Unauthenticated CPU spend: `/token` and `/credential` run an ML-DSA-65 verify before any store lookup (`RefuseWithoutTokenAsync` even does it pre-body). Documented as "add a rate limit", but it matters if forgotten. It is about 0.1 ms for each request with an 8 KB header, so it is not amplification. Starting a proof on the site's own page costs more, about 0.9 ms, because it signs. | Keep the rate-limit requirement prominent, above all for the page that starts a proof. Header presence and size are already checked before the signature. |
 | F-04 | Info | `RefillLifetime` allows up to 366 days for a DPoP-bound refresh token; revocation (`StopUserAsync`) is only as durable as the store (failover/restore can resurrect). | Set `RefillLifetime` to the shortest operationally viable value; treat store durability as a revocation mechanism. |
