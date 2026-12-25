@@ -48,6 +48,35 @@ public class ManyServersTests
     }
 
     [Fact]
+    public async Task Stopping_a_user_still_works_after_a_server_with_a_slow_clock_saved_for_them()
+    {
+        var redis = await Server.GetAsync();
+        var store = new RedisTransactionStore(redis, new() { KeyPrefix = Server.NewPrefix() });
+        var monday = ValidityPeriod.For(DateTimeOffset.UtcNow, 2).ValidFrom;
+        var issuerKey = new SoftwareSigningKey(MlDsa.GenerateSeed());
+        var certificate = await Certificates.CreateIssuerAsync(issuerKey, "Test", monday, monday.AddYears(1));
+        var keys = new StaticKeyRing(new CertifiedKey(issuerKey, certificate));
+        var trust = new StaticTrustSource(new([new Core.TrustedIssuer(new IssuerDescription("https://id.example", 2, [certificate]), new HashSet<MdocClaim> { MdocClaim.AgeOver18 })], []));
+        var secrets = new TextSecretSource(_ => Convert.ToBase64String(new byte[32]));
+        var users = new Farm { Issuers = [], Sites = [] };
+        OpenIdIssuer Issuer(TimeProvider clock) => new(new() { IssuerId = "https://id.example", Facts = [Fact.AgeAtLeast(18)] }, keys, secrets, users, store, clock);
+        var right = Issuer(TimeProvider.System);
+        using var farm = new Farm { Issuers = [right, right], Sites = [] };
+
+        var offer = (await right.CreateOfferAsync("user", "age_over_18"))!;
+        // An hour behind, so what it saves has expired by Redis's clock.
+        Assert.NotNull(await Issuer(new HourBehind()).CreateOfferAsync("user", "age_over_18"));
+        await right.StopUserAsync("user");
+
+        await Assert.ThrowsAsync<WalletRefusedException>(() => new TestWallet(farm, trust).CollectAsync(offer.Link, offer.TransactionCode));
+    }
+
+    private sealed class HourBehind : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow().AddHours(-1);
+    }
+
+    [Fact]
     public async Task Issuing_refilling_proving_and_stopping_work_across_servers()
     {
         var first = await Server.GetAsync();

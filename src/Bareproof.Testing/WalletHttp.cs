@@ -9,6 +9,8 @@ namespace Bareproof.Testing;
 internal sealed class WalletHttp
 {
     private const int MaxReplyBytes = 1024 * 1024;
+    // A batch of 100, the most an issuer may allow, is about 1.6 MB with the longest names a Fact and a certificate allow.
+    public const int MaxCredentialReplyBytes = 2 * 1024 * 1024;
     private readonly HttpClient _client;
 
     public WalletHttp(HttpMessageHandler handler)
@@ -25,17 +27,17 @@ internal sealed class WalletHttp
     public async Task<string> GetTextAsync(string url, string contentType, CancellationToken ct) =>
         System.Text.Encoding.UTF8.GetString(await SendAsync(new HttpRequestMessage(HttpMethod.Get, url), contentType, ct).ConfigureAwait(false));
 
-    public async Task<JsonElement> PostAsync(string url, HttpContent? content, IReadOnlyDictionary<string, string> headers, CancellationToken ct)
+    public async Task<JsonElement> PostAsync(string url, HttpContent? content, IReadOnlyDictionary<string, string> headers, CancellationToken ct, int maxBytes = MaxReplyBytes)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
         foreach (var (name, value) in headers) request.Headers.TryAddWithoutValidation(name, value);
-        return ParseJson(url, await SendAsync(request, HttpText.Json, ct).ConfigureAwait(false));
+        return ParseJson(url, await SendAsync(request, HttpText.Json, ct, maxBytes).ConfigureAwait(false), maxBytes);
     }
 
     public static bool IsHttps(string? url, out Uri uri) =>
         Uri.TryCreate(url, UriKind.Absolute, out uri!) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 && !url!.Contains('#');
 
-    private async Task<byte[]> SendAsync(HttpRequestMessage request, string contentType, CancellationToken ct)
+    private async Task<byte[]> SendAsync(HttpRequestMessage request, string contentType, CancellationToken ct, int maxBytes = MaxReplyBytes)
     {
         var url = request.RequestUri!;
         Json.Require(url.Scheme == Uri.UriSchemeHttps, $"{url} is not HTTPS.");
@@ -43,32 +45,32 @@ internal sealed class WalletHttp
         using (var reply = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
         {
             Json.Require(reply.RequestMessage?.RequestUri is not { } final || final == url, $"{url} redirected, and the handler followed it.");
-            var body = await ReadAsync(reply.Content, url, ct).ConfigureAwait(false);
-            if (reply.StatusCode != HttpStatusCode.OK) throw Json.Refuse($"{url} replied {(int)reply.StatusCode}{ErrorCode(body)}.");
+            var body = await ReadAsync(reply.Content, url, maxBytes, ct).ConfigureAwait(false);
+            if (reply.StatusCode != HttpStatusCode.OK) throw Json.Refuse($"{url} replied {(int)reply.StatusCode}{ErrorCode(body, maxBytes)}.");
             Json.Require(HttpText.IsType(reply.Content.Headers.ContentType?.ToString(), contentType), $"{url} must reply with content type {contentType}.");
             return body;
         }
     }
 
-    private static async Task<byte[]> ReadAsync(HttpContent content, Uri url, CancellationToken ct)
+    private static async Task<byte[]> ReadAsync(HttpContent content, Uri url, int maxBytes, CancellationToken ct)
     {
         using var stream = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var result = new MemoryStream();
         var buffer = new byte[16 * 1024];
         while (await stream.ReadAsync(buffer, ct).ConfigureAwait(false) is > 0 and var count)
         {
-            Json.Require(result.Length + count <= MaxReplyBytes, $"{url} sent more than 1 MiB.");
+            Json.Require(result.Length + count <= maxBytes, $"{url} sent more than {maxBytes / (1024 * 1024)} MiB.");
             result.Write(buffer, 0, count);
         }
         return result.ToArray();
     }
 
     /// <summary>Only a short standard code, because the rest of the body could hold anything.</summary>
-    private static string ErrorCode(byte[] body)
+    private static string ErrorCode(byte[] body, int maxBytes)
     {
         try
         {
-            return StrictJson.Text(StrictJson.ParseObject(body, MaxReplyBytes), "error") is { Length: <= 64 } error
+            return StrictJson.Text(StrictJson.ParseObject(body, maxBytes), "error") is { Length: <= 64 } error
                 && error.All(c => char.IsAsciiLetterLower(c) || c == '_') ? $" with '{error}'" : "";
         }
         catch (MalformedJoseException)
@@ -77,11 +79,11 @@ internal sealed class WalletHttp
         }
     }
 
-    private static JsonElement ParseJson(string url, byte[] body)
+    private static JsonElement ParseJson(string url, byte[] body, int maxBytes = MaxReplyBytes)
     {
         try
         {
-            return StrictJson.ParseObject(body, MaxReplyBytes);
+            return StrictJson.ParseObject(body, maxBytes);
         }
         catch (MalformedJoseException e)
         {

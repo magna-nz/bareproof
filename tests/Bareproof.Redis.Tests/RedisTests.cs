@@ -82,6 +82,24 @@ public class RedisTests
         Assert.False(await database.KeyExistsAsync(keys[3]));
     }
 
+    [Fact]
+    public async Task An_expired_value_leaves_nothing_behind_and_keeps_the_owners_list()
+    {
+        var (store, database, prefix) = await CreateAsync();
+        var admin = await Server.AdminAsync();
+        string[] Keys() => [.. admin.Keys(pattern: $"*{prefix}*").Select(k => k.ToString()).Order()];
+        var past = DateTimeOffset.UtcNow.AddHours(-1);
+
+        await store.TryAddAsync([1], [9], [9], past);
+        Assert.Empty(Keys()); // Not even a list with no expiry.
+
+        await store.TryAddAsync([1], [2], [3], Later);
+        await store.TryAddAsync([1], [8], [8], past);
+        Assert.Equal([$"{{{prefix}}}:e:02", $"{{{prefix}}}:o:01"], Keys());
+        Assert.Equal(["02"], (await database.ListRangeAsync($"{{{prefix}}}:o:01")).Select(v => v.ToString()));
+        Assert.InRange((await database.KeyTimeToLiveAsync($"{{{prefix}}}:o:01"))!.Value, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(6));
+    }
+
     /// <summary>The first owner's list still names the key, but the value is no longer theirs.</summary>
     [Fact]
     public async Task A_key_that_expired_and_has_a_new_owner_is_safe_from_the_old_one()

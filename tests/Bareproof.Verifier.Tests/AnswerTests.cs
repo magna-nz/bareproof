@@ -111,7 +111,7 @@ public class AnswerTests
     }
 
     [Fact]
-    public async Task Any_listed_certificate_is_accepted_not_only_the_current_one()
+    public async Task A_credential_signed_before_a_replacement_started_is_still_accepted()
     {
         var other = await Certificates.CreateIssuerAsync(TestKeys.Site, "Newer", TestKeys.NotBefore.AddDays(7), TestKeys.NotAfter);
         _site.Trust = new([new Core.TrustedIssuer(new IssuerDescription(Site.IssuerId, 2, [other, TestKeys.IssuerCertificate]), new HashSet<MdocClaim> { MdocClaim.AgeOver18 })], []);

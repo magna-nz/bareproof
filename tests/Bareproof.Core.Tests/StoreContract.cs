@@ -90,6 +90,86 @@ public abstract class StoreContract(Func<Task<StoreUnderTest>> create)
         Assert.True(await store.TryAddAsync(B(1), B(2), B(4), later + 10 * Tick)); // The key is free again.
     }
 
+    // A server whose clock is well behind the store's gives times like these.
+    [Fact]
+    public async Task A_value_that_has_already_expired_is_accepted_and_never_seen()
+    {
+        var (store, later, test) = await Create();
+        var i = 0;
+        foreach (var past in new[] { test.Now() - Tick, test.Now(), DateTimeOffset.UnixEpoch, DateTimeOffset.MinValue })
+        {
+            var key = B(++i);
+            Assert.True(await store.TryAddAsync(B(1), key, B(3), past));
+            Assert.Null(await store.GetAsync(key));
+            Assert.Null(await store.TakeAsync(key));
+            Assert.True(await store.TryAddAsync(B(1), key, B(4), later)); // The key is free.
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task An_expired_value_leaves_the_owners_others_removable(int live)
+    {
+        var (store, later, test) = await Create();
+        for (var i = 1; i <= live; i++) await store.TryAddAsync(B(1), B(i), B(i), later);
+        Assert.True(await store.TryAddAsync(B(1), B(9), B(9), test.Now() - Tick));
+        for (var i = 1; i <= live; i++) Assert.NotNull(await store.GetAsync(B(i)));
+
+        await store.RemoveOwnerAsync(B(1));
+        for (var i = 1; i <= live; i++) Assert.Null(await store.GetAsync(B(i)));
+    }
+
+    [Fact]
+    public async Task An_expired_first_value_does_not_hide_later_ones()
+    {
+        var (store, later, test) = await Create();
+        await store.TryAddAsync(B(1), B(9), B(9), test.Now() - Tick);
+        await store.TryAddAsync(B(1), B(2), B(2), later);
+        await store.TryAddAsync(B(1), B(8), B(8), test.Now() - Tick);
+        await store.RemoveOwnerAsync(B(1));
+        Assert.Null(await store.GetAsync(B(2)));
+    }
+
+    [Fact]
+    public async Task An_expired_value_at_the_owner_limit_drops_the_oldest_and_takes_no_place()
+    {
+        var (store, later, test) = await Create();
+        for (var i = 1; i <= 3; i++) await store.TryAddAsync(B(1), B(i), B(i), later, 3);
+        Assert.True(await store.TryAddAsync(B(1), B(9), B(9), test.Now() - Tick, 3));
+        Assert.Null(await store.GetAsync(B(1)));
+        Assert.NotNull(await store.GetAsync(B(2)));
+
+        await store.TryAddAsync(B(1), B(4), B(4), later, 3);
+        for (var i = 2; i <= 4; i++) Assert.NotNull(await store.GetAsync(B(i)));
+        await store.RemoveOwnerAsync(B(1));
+        for (var i = 2; i <= 4; i++) Assert.Null(await store.GetAsync(B(i)));
+    }
+
+    [Fact]
+    public async Task An_expired_value_does_not_replace_a_live_one()
+    {
+        var (store, later, test) = await Create();
+        await store.TryAddAsync(B(1), B(2), B(3), later);
+        Assert.False(await store.TryAddAsync(B(1), B(2), B(4), test.Now() - Tick, 1));
+        Assert.False(await store.TryAddAsync(B(9), B(2), B(4), test.Now() - Tick));
+        Assert.Equal(B(3), await store.GetAsync(B(2)));
+        await store.RemoveOwnerAsync(B(1));
+        Assert.Null(await store.GetAsync(B(2)));
+    }
+
+    [Fact]
+    public async Task A_shorter_lived_value_leaves_the_owners_others_removable()
+    {
+        var (store, later, test) = await Create();
+        await store.TryAddAsync(B(1), B(1), B(1), later);
+        await store.TryAddAsync(B(1), B(2), B(2), test.Now() + 2 * Tick);
+        await test.AdvanceAsync(3 * Tick);
+        Assert.NotNull(await store.GetAsync(B(1)));
+        await store.RemoveOwnerAsync(B(1));
+        Assert.Null(await store.GetAsync(B(1)));
+    }
+
     [Fact]
     public async Task Marks_last_exactly_until_they_expire()
     {
