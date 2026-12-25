@@ -2,7 +2,7 @@
 
 A small app that runs the published [Multipaz](https://github.com/openwallet-foundation/multipaz) 0.103.0 on a
 real phone, against our own issuer and sites. **It is for testing only.** Don't collect a real credential with
-it: any app on the phone can start it, and it answers every site without asking. There is no APK to download,
+it: it answers every site without asking, and may keep its keys unencrypted. There is no APK to download,
 and it is not part of the NuGet packages.
 
 ## What it checks
@@ -35,10 +35,11 @@ Then from the repository root:
 dotnet run --project interop/dotnet -- phone interop/multipaz-android/phone-wallet
 ```
 
-Run `phone-wallet forget` before you run the checks again. It deletes the test wallets.
+Each run uses new wallets. `phone-wallet forget` deletes them all.
 
-`phone-wallet` takes the same commands as the desktop harness and passes them to the app over the cable. The
-app reaches only the test servers, through `adb reverse`, and trusts only their certificate. `phone-wallet about`
+`phone-wallet` takes the same commands as the desktop harness and passes them to the app over the cable. Only
+`adb` can send them, not other apps. The app reaches only the servers named in the command, through `adb reverse`,
+and trusts only the certificate given with it. `phone-wallet about`
 shows the phone's version and what its secure hardware supports.
 
 ## Background log
@@ -53,7 +54,8 @@ interop/multipaz-android/phone-wallet background-log
 
 It asks Android to run it every hour and every day while the phone is online, and records each time, how
 Android ranks the app, and whether the phone is online, charging, idle or saving power. It contacts nobody, and the
-log stays on the phone until you read it. The result depends on the phone, its settings and how often the app is
+log stays on the phone until you read it. It also records when the app is opened. The first runs come at once, while
+the app is on the screen, so leave out every line where `onScreen` is true. The result depends on the phone, its settings and how often the app is
 opened, so don't open it while you measure. `background-stop` ends it.
 
 ## Not covered
@@ -62,4 +64,7 @@ opened, so don't open it while you measure. `background-stop` ends it.
 - Keys in secure hardware, until someone runs it on a phone that supports ML-DSA there.
 - Software keys encrypted with a hardware key. This app keeps them in its private storage, not encrypted.
 - Asking the owner, or opening links from a browser. The commands come over the cable.
+- Two proofs at once, a power cut or a restart of the phone. The app runs one command at a time and asks SQLite to
+  finish writing each change, but no check would notice if it did not.
+- Whether each credential's private key is gone too. `SingleUseTest` checks that on desktop Java, with the same code.
 - CI does not build it.

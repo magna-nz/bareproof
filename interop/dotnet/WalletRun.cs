@@ -68,7 +68,7 @@ internal sealed class WalletRun(string program, string folder, bool phone)
                 var link = (await site.CreateRequestAsync(session, Age, flow)).Link;
                 var (reply, result) = await PresentAsync(site, session, Age, link);
                 Check($"proves over 18, {name}, {flow}", result.IsValid && result.Facts.Single() == new ProvedFact(Over18.Claim, $"https://{IssuerHost}") && result.RelayProtected == (flow == ProofFlow.SameDevice), reply, result);
-                CheckRefused($"a second answer is refused, {name}, {flow}", await WalletAsync("present", link, "wallet"), "404");
+                CheckRefused($"a second answer is refused, {name}, {flow}", await WalletAsync("present", link, "wallet"), "HTTP response 404");
             }
         }
 
@@ -102,7 +102,7 @@ internal sealed class WalletRun(string program, string folder, bool phone)
     /// <summary>The app dies after it deletes the credential and before the answer leaves. The credential must stay gone.</summary>
     private async Task KillBeforeSendingAsync(OpenIdVerifier site)
     {
-        static HashSet<string> Ids(JsonElement state) => [.. state.GetProperty("documents").EnumerateArray().SelectMany(d => d.GetProperty("ids").EnumerateArray()).Select(id => id.GetString()!)];
+        static HashSet<string> Ids(JsonElement state) => [.. state.GetProperty("documents").EnumerateArray().Where(d => d.GetProperty("docType").GetString() == Over18.Claim.DocType).SelectMany(d => d.GetProperty("ids").EnumerateArray()).Select(id => id.GetString()!)];
         var before = Ids(await WalletAsync("state", null, "wallet"));
         var link = (await site.CreateRequestAsync("killed", Age, ProofFlow.SameDevice)).Link;
         CheckRefused("the app is killed before it sends", await WalletAsync("present", link, "wallet", "--single-use", "--die"), "killed");

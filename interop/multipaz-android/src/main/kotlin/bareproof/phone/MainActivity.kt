@@ -39,8 +39,8 @@ class TestApp : Application() {
     }
 }
 
-/** Runs the commands that the computer sends over the cable, and shows the background log. */
-class MainActivity : Activity() {
+/** Shows the background log. Ignores whatever starts it. */
+open class MainActivity : Activity() {
     private lateinit var text: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,28 +60,38 @@ class MainActivity : Activity() {
         show()
     }
 
-    private fun show(last: String = "") {
+    protected fun show(last: String = "") {
         text.text = "Bareproof test wallet. For testing only.\n\n$last\n\nBackground runs:\n" + Background.lines(this).asReversed().take(200).joinToString("\n")
     }
 
-    private fun handle(intent: Intent) {
-        val encoded = intent.getStringExtra("request") ?: return Background.record(this, "opened")
+    protected open fun handle(intent: Intent) = Background.record(this, "opened")
+}
+
+/** Runs the commands that the computer sends over the cable. */
+class CommandActivity : MainActivity() {
+    override fun handle(intent: Intent) {
+        val encoded = intent.getStringExtra("request") ?: return
         val app = application as TestApp
         app.scope.launch {
             val request = Json.parseToJsonElement(String(Base64.decode(encoded, Base64.DEFAULT))).jsonObject
             val id = request.getValue("id").jsonPrimitive.content.also { require(it.matches(Regex("[0-9a-f]+"))) }
             val started = System.nanoTime()
             val reply = app.oneAtATime.withLock {
-                try { run(app, request) } catch (e: Throwable) { failure(e) }
+                try { run(app, request, id) } catch (e: Throwable) { failure(e) }
             }
             val line = JsonObject(reply + ("ms" to JsonPrimitive((System.nanoTime() - started) / 1_000_000))).toString()
-            val done = File(filesDir, "reply-$id.new").apply { writeText(line) }
-            done.renameTo(File(filesDir, "reply-$id.json"))
+            reply(app, id, line)
             runOnUiThread { show("Last: ${request["command"]?.jsonPrimitive?.content}, ${if (line.startsWith("{\"ok\":true")) "done" else "refused or failed"}") }
         }
     }
 
-    private suspend fun run(app: TestApp, request: JsonObject): JsonObject {
+    /** Written whole, so that the computer never reads half of it. */
+    private fun reply(app: TestApp, id: String, line: String) {
+        val done = File(app.filesDir, "reply-$id.new").apply { writeText(line) }
+        check(done.renameTo(File(app.filesDir, "reply-$id.json"))) { "Could not save the reply" }
+    }
+
+    private suspend fun run(app: TestApp, request: JsonObject, id: String): JsonObject {
         fun text(name: String) = request[name]?.jsonPrimitive?.contentOrNull
         fun flag(name: String) = request[name]?.jsonPrimitive?.boolean == true
         val command = text("command")
@@ -90,7 +100,7 @@ class MainActivity : Activity() {
             "background-start" -> { Background.start(app); return buildJsonObject { put("ok", true) } }
             "forget" -> {
                 app.wallets.clear()
-                for (wallet in app.databaseList().filter { it.startsWith("wallet") }) app.deleteDatabase(wallet)
+                Wallet.deleteAll(app)
                 return buildJsonObject { put("ok", true) }
             }
             "background-stop" -> { Background.stop(app); return buildJsonObject { put("ok", true) } }
@@ -102,7 +112,7 @@ class MainActivity : Activity() {
         return Engine(connect, text("ca")!!).use { engine ->
             when (command) {
                 "collect" -> wallet.collect(text("link")!!, text("code"), engine)
-                "present" -> wallet.present(text("link")!!, engine, flag("singleUse"), flag("die"))
+                "present" -> wallet.present(text("link")!!, engine, if (flag("die")) ({ reply(app, id, failure(IllegalStateException("The app was killed, as asked")).toString()) }) else null)
                 "refill" -> wallet.refill(engine)
                 else -> error("Unknown command")
             }
@@ -117,6 +127,7 @@ class MainActivity : Activity() {
         put("android", Build.VERSION.RELEASE)
         put("api", Build.VERSION.SDK_INT)
         put("patch", Build.VERSION.SECURITY_PATCH)
+        put("storage", Wallet.durability(this@CommandActivity))
         put("hardwareMlDsa", keys.mlDsaSupported)
         put("strongBox", keys.strongBoxSupported)
         put("strongBoxMlDsa", keys.strongBoxMlDsaSupported)

@@ -256,7 +256,8 @@ app.MapBareproofCheck(&quot;/age-check&quot;,
 <li>Delete each credential and its key before sending the answer. Multipaz only counts the use, and keeps both. The example here deletes them, so it also prevents the reuse above.</li>
 <li>Collect more at a random time, before the last one is used. Collecting because someone is asking tells the issuer roughly when the fact is being used. A request, or the use of a credential, must not decide the time. If none that are valid now are left for a fact, you may collect straight away, but only if you warn the owner of this and they agree, each time.</li>
 <li>Refuse a request with no expiry time, which Multipaz accepts. After the user agrees, check that the request hasn't expired in the meantime.</li>
-<li>Keep credentials and their keys out of backups, so that a used one can't come back.</li>
+<li>Keep credentials and their keys out of backups and phone-to-phone transfers, so that a used one can't come back. On Android 12 or later, <code>allowBackup="false"</code> alone may not stop a transfer: set <code>dataExtractionRules</code> as well.</li>
+<li>Make sure each deletion is on disk before the answer is sent. On Android, open the wallet's SQLite database with synchronous mode <code>FULL</code>. Its default can lose the last changes in a power cut, which would bring a used credential back.</li>
 <li>Keep the keys in the phone's secure hardware if it supports ML-DSA. Otherwise, encrypt them with a key that is kept there. See <a href="wallets.html#keys">Where the keys are kept</a>.</li>
 </ol>
 <p>The code here is from our test program, which runs on desktop Java. The part that deletes credentials has also run in a test app on one Android phone. A real app must also show the user who is asking and what will be shared, and collect new credentials before the old ones run out. See <a href="wallets.html">Wallets</a>.</p>

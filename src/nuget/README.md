@@ -6,7 +6,7 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 
 [Documentation](https://magna-nz.github.io/bareproof/) · [Specification](https://magna-nz.github.io/bareproof/specification.html) · [Source](https://github.com/magna-nz/bareproof)
 
-**Ready for low-risk pilots.** No outside security expert has reviewed the libraries, and they have not been used on real phones. Read the [status](https://magna-nz.github.io/bareproof/status.html) and [limits](https://magna-nz.github.io/bareproof/security.html#limits) first.
+**Ready for low-risk pilots.** No outside security expert has reviewed the libraries, and they have been tried on only one real phone, with a test app. Read the [status](https://magna-nz.github.io/bareproof/status.html) and [limits](https://magna-nz.github.io/bareproof/security.html#limits) first.
 
 ## Packages
 

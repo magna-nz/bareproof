@@ -1,12 +1,17 @@
 package bareproof.phone
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.os.Build
 import android.os.Process
 import bareproof.interop.BeforePost
 import bareproof.interop.TopUpHandler
 import bareproof.interop.deleteUsed
 import io.ktor.client.engine.HttpClientEngineFactory
+import java.io.File
+import java.security.KeyStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,12 +86,41 @@ private object NoBackend : OpenID4VCIBackend {
     ): String = none()
 }
 
-/** One wallet, saved in the app's private storage. SQLite saves each change before the call returns. */
+/** One wallet, saved in the app's private storage. */
 class Wallet private constructor(private val store: DocumentStore, private val keys: SecureArea) {
     companion object {
+        /** Android leaves this folder out of backups. */
+        private fun folder(context: Context) = File(context.noBackupFilesDir, "wallets").apply { mkdirs() }
+
+        /**
+         * A deletion must be on disk before the answer is sent. Android's own settings can lose the last changes in a
+         * power cut, which would bring a used credential back.
+         */
+        private fun database(file: File): SQLiteDatabase {
+            if (Build.VERSION.SDK_INT < 28) return SQLiteDatabase.openOrCreateDatabase(file, null).apply { rawQuery("PRAGMA synchronous=FULL", null).use { it.moveToFirst() } }
+            val settings = SQLiteDatabase.OpenParams.Builder().addOpenFlags(SQLiteDatabase.CREATE_IF_NECESSARY).setJournalMode("TRUNCATE").setSynchronousMode("FULL").build()
+            return SQLiteDatabase.openDatabase(file, settings)
+        }
+
+        /** What SQLite says it uses, such as "truncate 2". 2 is FULL. */
+        fun durability(context: Context): String {
+            val file = File(folder(context), "check.db")
+            return database(file).use { db ->
+                listOf("journal_mode", "synchronous").joinToString(" ") { name -> db.rawQuery("PRAGMA $name", null).use { it.moveToFirst(); it.getString(0) } }
+            }.also { SQLiteDatabase.deleteDatabase(file) }
+        }
+
+        /** Deletes every wallet, and its keys in the phone's key store. */
+        fun deleteAll(context: Context) {
+            val folder = folder(context)
+            check(folder.deleteRecursively()) { "Could not delete the wallets" }
+            val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            for (alias in keys.aliases().toList()) keys.deleteEntry(alias)
+        }
+
         suspend fun open(context: Context, name: String): Wallet {
-            require(name.matches(Regex("[a-z-]+"))) { "Bad wallet name" }
-            val storage = AndroidStorage(context.getDatabasePath("$name.db").apply { parentFile!!.mkdirs() }.path)
+            require(name.matches(Regex("[a-z0-9-]+"))) { "Bad wallet name" }
+            val storage = AndroidStorage(database(File(folder(context), "$name.db")))
             val inHardware = AndroidKeystoreSecureArea.Capabilities().mlDsaSupported
             val keys = MlDsaOnly(if (inHardware) AndroidKeystoreSecureArea.create(storage) else SoftwareSecureArea.create(storage))
             return Wallet(buildDocumentStore(storage, SecureAreaRepository.Builder().add(keys).build()) {}, keys)
@@ -167,13 +201,20 @@ class Wallet private constructor(private val store: DocumentStore, private val k
         failure(e)
     }
 
-    /** @param dieBeforeSending Kills the app after the credential is deleted and before the answer leaves. */
-    suspend fun present(link: String, engine: Engine, singleUse: Boolean, dieBeforeSending: Boolean): JsonObject {
-        if (!singleUse) return answer(link, engine)
+    /**
+     * Always deletes a credential before its answer is sent.
+     *
+     * @param beforeDying If given, runs after the credential is deleted and before the answer leaves. Then the app is killed.
+     */
+    suspend fun present(link: String, engine: Engine, beforeDying: (() -> Unit)?): JsonObject {
         deleteUsed(store) // The app may have stopped after counting a use and before deleting it.
         return answer(link, BeforePost(engine) {
             deleteUsed(store)
-            if (dieBeforeSending) Process.killProcess(Process.myPid())
+            if (beforeDying != null) {
+                beforeDying()
+                Process.killProcess(Process.myPid())
+                awaitCancellation() // Never sends, even if the kill takes a moment.
+            }
         })
     }
 
