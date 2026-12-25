@@ -16,8 +16,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Custom rules | Done | 240 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 276 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
-| Verifier (OpenID4VP) | Done | 163 tests. 51 protections broken on purpose: 50 caught, and the other is covered by a second check |
-| Test wallet | Done | 146 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Verifier (OpenID4VP) | Done | 187 tests. 54 protections broken on purpose: 53 caught, and the other is covered by a second check |
+| Test wallet | Done | 153 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 103 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -26,7 +26,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Secrets from .NET configuration (Azure Key Vault, AWS Secrets Manager and others) | Done | 14 tests. Not run against a real cloud account |
 | Signing in AWS KMS, so the key never reaches the server | Done | 59 tests, using the real AWS client with a stand-in for AWS. The digest it sends is checked against OpenSSL. Four separate AI reviews found no way for a bad signature to get out. The first found 8 problems, the second 1 medium and 7 low ones, the third 5 low ones, and the fourth 1 low one. All are fixed with tests, and all 12 breaks made on purpose in the latest fixes are caught. Not run against a real AWS account |
 | Approved-wallet check | Not started | |
-| Attack tests | Done | 19 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
+| Attack tests | Done | 20 attacks on the issuer, wallet and sites together. Two of them record known limits: a relayed QR code, and an issuer and site comparing notes |
 | NuGet packages | Published, first version 0.1.1 | A new project using only the packages runs the sample. Each has a page and an icon for nuget.org. Pushing a version tag runs all the tests again, then publishes them |
 | Independent review | Done by AI reviewers: two on all the code, a third on the fixes, then a fourth and a fifth on the whole project | No way found to forge a proof, or use one twice under normal conditions. They found 14 problems: 5 medium, 9 low. 13 are fixed with tests. The last one, limiting how fast strangers can start proofs, is up to each site and is in the docs. The third reviewer found that one fix let a captured request lock its owner out for about 10 minutes. That is fixed and tested too. The fourth also found no way to forge a proof. It led to the stricter checks and limits in the 2026-12-24 log entries, with tests. The fifth found no way either, and led to more of them |
 | Review by outside security experts | Not started | Needed before anything beyond low-risk pilots |
@@ -40,9 +40,9 @@ Each case counts once, including each row of a test that runs on several inputs.
 
 | Kind | Tests | Where |
 |---|---|---|
-| Unit | 1,515 | Core 1,017, issuer 276, verifier 163, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 322 | Issuer, wallet and site together 146, web hosting 103, Redis 35, attacks 19, samples 19 |
-| **Total in .NET** | **1,837** | |
+| Unit | 1,539 | Core 1,017, issuer 276, verifier 187, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 330 | Issuer, wallet and site together 153, web hosting 103, Redis 35, attacks 20, samples 19 |
+| **Total in .NET** | **1,869** | |
 | Multipaz wallet, in Java | 118 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -88,3 +88,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-25:** The same review led to clearer privacy wording in the docs, which now say what a proof does show: the fact, the issuer and the dates. Draft 2 of the specification now covers expiry while the user decides, permanent deletion of used credentials, and fingerprints of proofs. The wallet guide now warns that Multipaz 0.103.0 keeps used credentials, and presents one again when it runs out.
 - **2026-12-25:** Added a tested example of a Multipaz wallet that uses each credential once. It deletes the credential and its key just before the answer is sent, and refills afterwards. Tested on desktop Java, not on a phone. Three older Multipaz tests had never run, because JUnit skips a test that returns a value. They now run and pass, and a new test fails if that happens again.
 - **2026-12-25:** Version set to 0.3.0. It has the test wallet's expiry fix and the wider health check for verifiers. Nothing in the public API changes, so apps on 0.2.0 only need to update the packages.
+- **2026-12-25:** A verifier now accepts a credential only under the certificate that was the issuer's current one when it was signed, and only with the exact dates that the issuer's published lifetime gives. Before, a stolen old key kept working until its certificate ended or was removed, and any lifetime from 1 to 12 weeks was accepted. Credentials from before a key change still work until they expire. If an issuer changes its lifetime, sites need its new text first and people must collect again. Draft 2 of the specification has the same rules.

@@ -112,7 +112,7 @@
 <li>Give everyone the same dates for a fact. They are rounded to the week, or to the day if the lifetime is under a week.</li>
 <li>Issue only if your records show that the fact will stay true until the credential expires.</li>
 <li>Never store or log the wallet's keys or the credentials, or hashes of them.</li>
-<li>Publish a new certificate before you start using it.</li>
+<li>Publish a new certificate, or a changed lifetime, before you start using it.</li>
 </ul>
 <p><a href="specification.html#issuer-requirements">All issuer requirements</a> · <a href="specification.html#issuing">Issuing messages</a> · <a href="publish.html">What issuers publish</a> · <a href="issuer.html">Do it in .NET</a></p>
 </div>
@@ -166,6 +166,7 @@
 <h3>What to be careful of</h3>
 <ul>
 <li>Accept only the fact you asked for.</li>
+<li>Accept a credential only if its certificate was the issuer's current one when it was signed, and its dates match the lifetime the issuer publishes. A listed certificate is not enough.</li>
 <li>Reply to the wallet in the same way whether or not the proof is valid.</li>
 <li>Don't keep the proof. Save only your decision.</li>
 </ul>

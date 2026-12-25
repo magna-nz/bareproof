@@ -41,7 +41,8 @@ validUntil = weekStart(now) + (1 + lifetimeWeeks) * 604800
 - `lifetimeWeeks` is 1 to 12, default 2. It is published, and the same for everyone.
 - The issuer certificate **must** be valid from `signed` to `validUntil`. Otherwise the issuer throws `InvalidOperationException` before signing. A new certificate therefore has to be dated from the start of its first week.
 - A wallet **must** recompute these dates and reject any others. It accepts the result for now, 5 minutes ago or 5 minutes ahead, to allow for clock differences at the week boundary.
-- A verifier **must** reject dates that are not week starts, that have `signed` different from `validFrom`, or that last more than 13 weeks.
+- A verifier **must** accept only the dates that these formulas give at `signed` with the `lifetimeWeeks` in the issuer's description. Otherwise someone with an old key could sign for up to 13 weeks.
+- If an issuer changes its lifetime, a site with the other value refuses the credentials that do not match. Sites need the new description first, and people must collect again.
 
 **Not built yet.** [Draft 2 of the specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) gives each fact its own lifetime: 1 to 6 days with dates rounded to the day, or whole weeks as above. These parts will need to change:
 
@@ -119,9 +120,10 @@ No signature covers the order of `nameSpaces` and `issuerAuth`, or anything besi
 - **Issuer:** Key Usage is `digitalSignature` only, Basic Constraints CA is false.
 - **Site:** the same, plus one Subject Alternative Name `dNSName` with the site's host.
 - Trust is by **exact certificate bytes** from a list the app supplies. There is no chain building. A certificate that merely has the right name is not trusted.
-- `IssuerDescription` is what an issuer publishes. Old certificates stay listed until their last credential expires.
+- `IssuerDescription` is what an issuer publishes. Old certificates stay listed until their last credential expires, unless the key was stolen.
 - The **current** certificate is the listed one with the latest start date that is not after `weekStart(now)`. Two may not share a start date, even in the future. If the current certificate has ended, there is no fallback to an older one. Issuer and wallets apply the same rule, so everyone switches on the same Monday and an issuer cannot tag users by choosing between certificates.
-- A wallet **must** accept new credentials only under the current certificate, with the same 5-minute allowance as section 2. A verifier accepts any listed one.
+- A wallet **must** accept new credentials only under the current certificate, with the same 5-minute allowance as section 2. A verifier **must** accept a credential only under the certificate that was current at its `signed` date, by the same rule and with no allowance, because `signed` is exactly a week start. Credentials from before a change work until they expire, and a stolen old key cannot sign for later dates.
+- The verifier compares with the description it has. An app's own `ITrustSource` **must** list each issuer once, with all its certificates. If two of them start together, one is not allowed, or the lifetime is not 1 to 12, that issuer's proofs are refused with `TrustUnavailable`.
 - A self-signed site certificate proves nothing about who runs the site. The site's identity comes from the HTTPS `response_uri`, whose host **must** match the certificate.
 
 ## 5. JSON and JWT rules
@@ -306,7 +308,9 @@ On by default. The wallet posts one form field, `response`: a compact JWE with `
 4. The certificate is on the trust list, and that issuer is allowed to make this claim.
 5. Issuer signature, item digest, and `docType` equal in the document and MSO.
 6. Now is from `validFrom` up to, but not including, `validUntil`, and `signed` falls within the certificate's validity.
-7. The device signature over the transcript rebuilt from **our saved** request.
+7. The certificate is the one that was current at `signed` (section 4). Otherwise `UntrustedIssuer`.
+8. The dates are exactly those the issuer's published lifetime gives for `signed` (section 2). Otherwise `NotValidNow`.
+9. The device signature over the transcript rebuilt from **our saved** request.
 
 ### Finishing in the browser
 
@@ -456,6 +460,7 @@ What the design cannot fix yet, and what lowers the risk:
 | **A proof from another device can be relayed** | Use the same-device flow for anything important. The site is told which it got |
 | **The wallet sees which sites ask**, so an issuer that makes the wallet could learn this too | The wallet must not report it to the issuer. Nothing in the protocol prevents it |
 | **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
+| **A stolen issuer key** works until its replacement starts. After that it can still sign with an earlier date, and the last such credential expires one lifetime after the start | Remove the old certificate from the description. Sites must get the new one, and people must collect again |
 | **IP addresses, cookies and accounts** still identify users | Outside this library |
 | **A restarted server forgets the highest trust list sequence**, so it could accept an older list that has not expired | Keep list lifetimes short, such as a week |
 | **Any wallet can collect credentials**, including one that breaks the wallet rules | Not solved yet. Trust lists can already name approved wallet makers, but the issuer does not check them |

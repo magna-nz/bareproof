@@ -7,7 +7,7 @@ using Bareproof.Core.Trust;
 
 namespace Bareproof.Verifier.OpenId;
 
-/// <summary>The checks of section 7, steps 2 to 7, in that order.</summary>
+/// <summary>The checks of section 7, steps 2 to 9, in that order.</summary>
 internal sealed class AnswerChecker(ITrustSource trust, TimeProvider clock)
 {
     private sealed class FailedException(ProofFailure failure) : Exception
@@ -108,7 +108,29 @@ internal sealed class AnswerChecker(ITrustSource trust, TimeProvider clock)
         var validity = credential.Validity;
         if (now < validity.ValidFrom || now >= validity.ValidUntil || validity.Signed < certificate.NotBefore || validity.Signed > certificate.NotAfter)
             throw new FailedException(ProofFailure.NotValidNow);
+        RequireAsPublished(issuer.Issuer, credential);
         if (!shown.Response.VerifyDevice(transcript)) throw new FailedException(ProofFailure.InvalidDeviceSignature);
         return new ProvedFact(shown.Claim, issuer.Issuer.IssuerId);
+    }
+
+    /// <summary>
+    /// The certificate and dates must be the ones the issuer itself used in the week of the signed date. Otherwise a stolen old key
+    /// would keep working after its replacement started, and could sign for longer than the issuer does.
+    /// </summary>
+    private static void RequireAsPublished(IssuerDescription issuer, IssuerSigned credential)
+    {
+        byte[]? current;
+        ValidityPeriod dates;
+        try
+        {
+            current = issuer.CurrentCertificate(credential.Validity.Signed);
+            dates = ValidityPeriod.For(credential.Validity.Signed, issuer.LifetimeWeeks);
+        }
+        catch (Exception e) when (e is FormatException or ArgumentOutOfRangeException)
+        {
+            throw new FailedException(ProofFailure.TrustUnavailable); // Only from an app's own trust source. A trust list or an issuer's text is refused when read.
+        }
+        if (!credential.CertificateDer.AsSpan().SequenceEqual(current)) throw new FailedException(ProofFailure.UntrustedIssuer);
+        if (credential.Validity != dates) throw new FailedException(ProofFailure.NotValidNow);
     }
 }
