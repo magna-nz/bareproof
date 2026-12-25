@@ -60,6 +60,7 @@
 <h1>Testing without a phone <a class="anchor" href="#testing" aria-label="Link to this section">#</a></h1>
 <p class="lede">Check the whole process in automated tests.</p>
 <p><code>Bareproof.Testing</code> has a test wallet that follows every wallet rule. It collects and presents credentials from inside your tests, so you can check the whole process with no phone.</p>
+<p>It can collect the largest batch an issuer may allow, 100 credentials. It refuses a reply of credentials over 2 MiB, and any other reply over 1 MiB.</p>
 <h3>See it work</h3>
 <p>The first sample runs an issuer, a shop and the test wallet together, and prints each step.</p>
 <h3>Test your own apps</h3>

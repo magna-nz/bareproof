@@ -383,6 +383,17 @@ public class TrustListTests
     }
 
     [Fact]
+    public void A_static_source_refuses_one_issuer_in_two_entries()
+    {
+        static TrustedIssuer With(byte[] certificate, MdocClaim claim) => new(new IssuerDescription("https://a.example", 2, [certificate]), new HashSet<MdocClaim> { claim });
+        foreach (var claim in new[] { MdocClaim.AgeOver18, TestTrust.Member })
+        {
+            var twice = new TrustSnapshot([With(IssuerCertificate, MdocClaim.AgeOver18), With(TestTrust.OtherCertificate, claim)], []);
+            Assert.Contains("listed twice", Assert.Throws<ArgumentException>(() => new StaticTrustSource(twice)).Message);
+        }
+    }
+
+    [Fact]
     public async Task A_static_source_gives_its_list()
     {
         Assert.Same(TestTrust.Snapshot, await new StaticTrustSource(TestTrust.Snapshot).GetAsync());

@@ -116,6 +116,7 @@ public class RandomRuleTests
             0 => new DateOnly(random.Next(480, 507) * 4, 2, 29) is var leap && leap > today ? new(2000, 2, 29) : leap,
             1 => today.AddDays(random.Next(-2, 5)), // Around birth, sometimes in the future.
             2 => today.AddYears(-125).AddDays(random.Next(-100, 5)),
+            3 => new DateOnly(1904, 1, 1).AddDays(random.Next(-1, 2)), // A date nobody entered, and its neighbours.
             _ => today.AddYears(-random.Next(1, 100)).AddDays(random.Next(-3, 20)),
         };
         var all = new Attributes
@@ -151,6 +152,7 @@ public class RandomRuleTests
         // Usually the right attribute for the rule, sometimes any other.
         var name = random.Next(10) == 0 ? Names[random.Next(6)] : kind switch { < 6 => "born", < 8 => "ends", 8 or 9 => "city", 10 or 11 => "points", 12 => "member", _ => "ends" };
         attributes.TryGetValue(name, out var stored);
+        if (stored is DateOnly { Year: 1904, Month: 1, Day: 1 }) stored = null; // Nobody entered it, so it is not known.
         var guess = random.Next(7);
         Func<World, bool> When<T>(Func<T, World, bool> holds) => stored is T value ? w => holds(value, w) : w => w.Guesses[guess % w.Guesses.Length];
 

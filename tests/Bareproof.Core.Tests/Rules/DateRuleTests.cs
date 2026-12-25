@@ -135,7 +135,7 @@ public class DateRuleTests
     }
 
     /// <summary>What software stores when no date was given.</summary>
-    public static TheoryData<string> Placeholders => ["0001-01-01", "1601-01-01", "1753-01-01", "1899-12-30", "1899-12-31", "1900-01-01"];
+    public static TheoryData<string> Placeholders => ["0001-01-01", "1601-01-01", "1753-01-01", "1899-12-30", "1899-12-31", "1900-01-01", "1904-01-01"];
 
     [Theory, MemberData(nameof(Placeholders))]
     public void A_placeholder_date_is_unknown_in_every_rule(string date)
@@ -149,8 +149,20 @@ public class DateRuleTests
     }
 
     [Theory]
-    [InlineData("0001-01-02")] [InlineData("1601-01-02")] [InlineData("1753-02-01")] [InlineData("1899-12-29")] [InlineData("1900-01-02")] [InlineData("1900-02-01")] [InlineData("1901-01-01")] [InlineData("1970-01-01")]
+    [InlineData("0001-01-02")] [InlineData("1601-01-02")] [InlineData("1753-02-01")] [InlineData("1899-12-29")] [InlineData("1900-01-02")] [InlineData("1900-02-01")] [InlineData("1901-01-01")] [InlineData("1903-12-31")] [InlineData("1904-01-02")] [InlineData("1970-01-01")]
     public void Dates_near_a_placeholder_are_real(string date) => Assert.Equal(Truth.True, Rule.OnOrBefore("d", Date("2020-01-01")).Now3Weeks(Day(date)));
+
+    [Theory]
+    [InlineData("1903-12-31")]
+    [InlineData("1904-01-02")]
+    [InlineData("1970-01-01")]
+    public void A_date_of_birth_next_to_a_placeholder_gives_an_age(string born)
+    {
+        Assert.Equal(Truth.True, Rule.AgeAtLeast("d", 18).Now3Weeks(Day(born)));
+        Assert.Equal(Truth.False, Rule.AgeUnder("d", 18).Now3Weeks(Day(born)));
+        Assert.Equal(Truth.True, Rule.OnOrAfter("d", Date(born)).Now3Weeks(Day(born)));
+        Assert.Equal(Truth.False, Rule.StillValid("d").Now3Weeks(Day(born))); // A real date, long past.
+    }
 
     private static void CheckBadBirthDate(UserAttributes user, DateTimeOffset from, DateTimeOffset until)
     {

@@ -17,7 +17,7 @@ internal sealed class AgeRule : Rule
 
     internal override Truth Evaluate(UserAttributes attributes, Period period)
     {
-        if (!attributes.TryGet(attribute, out DateOnly born) || IsImpossible(born, period)) return Truth.Unknown;
+        if (!attributes.TryGet(attribute, out DateOnly born) || RuleLimits.IsPlaceholder(born) || IsImpossible(born, period)) return Truth.Unknown;
 
         // 28 February before 1 March: a leap day birthday is in doubt for a day longer.
         var reached = period.IsPast(
