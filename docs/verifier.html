@@ -78,7 +78,7 @@
 <h3>What a proof doesn't show</h3>
 <p>A proof shows that an issuer said the fact is true of somebody, not that this visitor is that person. A dishonest wallet can share a credential, and your app can't detect it. For a high-risk use, check the person in another way as well. See the <a href="security.html#limits">limits</a>.</p>
 <h3>When a proof fails</h3>
-<p><code>result.Failure</code> says why, for your logs. Show visitors one general message. If one issuer's proofs start failing with <code>UntrustedIssuer</code> or <code>NotValidNow</code>, check that you have its newest text. See <a href="production.html#changing-keys">Changing keys</a>.</p>
+<p><code>result.Failure</code> says why, for your logs. Show visitors one general message. Let them try again, even after <code>Declined</code>: anyone who sees a QR code can cancel that proof, so it may not have been the visitor who said no. If one issuer's proofs start failing with <code>UntrustedIssuer</code> or <code>NotValidNow</code>, check that you have its newest text. See <a href="production.html#changing-keys">Changing keys</a>.</p>
 <h3>Same device or another device</h3>
 <div class="table-wrap"><table><thead><tr><th>Flow</th><th>How</th><th>Can it be relayed?</th></tr></thead><tbody><tr><td>Same device</td><td><code>MapBareproofCheck</code>. The visitor taps a button and comes back to your page</td><td>No. A code returned to that browser is required</td></tr><tr><td>Another device</td><td><code>BrowserProofs</code>. The visitor scans a QR code with a phone</td><td><strong>Yes.</strong> A scammer could show your QR code to someone else. The result says so, in <code>RelayProtected</code></td></tr></tbody></table></div>
 </div>
