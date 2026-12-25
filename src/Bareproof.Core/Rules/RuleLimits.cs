@@ -37,11 +37,11 @@ internal static class RuleLimits
     }
 
     /// <summary>
-    /// What common software stores when no date was given: .NET, Windows, SQL Server's first datetime, Access and OLE, Excel's day 0, and SQL Server for empty text.
+    /// What common software stores when no date was given: .NET, Windows, SQL Server's first datetime, Access and OLE, Excel's day 0 in both its date systems, and SQL Server for empty text.
     /// 1 January 1970 is another, but too many people and events really have it.
     /// </summary>
     public static bool IsPlaceholder(DateOnly date) => date is
-        { Year: 1 or 1601 or 1753 or 1900, Month: 1, Day: 1 } or { Year: 1899, Month: 12, Day: 30 or 31 };
+        { Year: 1 or 1601 or 1753 or 1900 or 1904, Month: 1, Day: 1 } or { Year: 1899, Month: 12, Day: 30 or 31 };
 
     /// <summary>False if it would look empty on a screen, as a lone byte order mark or zero width space does.</summary>
     public static bool HasVisibleCharacter(string text)
