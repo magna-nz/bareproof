@@ -23,6 +23,13 @@ public sealed record IssuerDescription(string IssuerId, int LifetimeWeeks, IRead
         return CertificateSchedule.CurrentIndex(infos, now) is { } index ? Certificates[index] : null;
     }
 
+    /// <summary>Whether this issuer would itself have used this certificate with these dates.</summary>
+    /// <exception cref="FormatException">A certificate of this issuer is not allowed, or two start together.</exception>
+    internal bool CouldHaveIssued(byte[] certificate, Mdoc.ValidityPeriod dates) =>
+        dates == Mdoc.ValidityPeriod.For(dates.Signed, LifetimeWeeks)
+        && CurrentCertificate(dates.Signed) is { } current && current.AsSpan().SequenceEqual(certificate)
+        && Crypto.Certificates.Read(certificate).NotAfter >= dates.ValidUntil;
+
     // Leaves the + in base64 as it is.
     private static readonly System.Text.Json.JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 

@@ -35,6 +35,28 @@ public class ReplyLimitTests
     }
 
     [Theory]
+    [InlineData(23, 2)]
+    [InlineData(24, 3)]
+    [InlineData(100, 9)]
+    public async Task The_limit_for_credentials_grows_with_the_batch(int count, int limit)
+    {
+        Assert.InRange((long)count * (64 * 1024 / 3 * 4 + 64), 1, limit * MiB); // The largest credentials allowed, as base64 in JSON.
+        foreach (var extra in new[] { 0, 1 })
+        {
+            using var net = new Net(issuerOptions: new() { IssuerId = Net.IssuerId, Facts = [Net.Over18], MaxBatchSize = 100 });
+            net.Change = (path, reply) =>
+            {
+                if (path != "/credential") return reply;
+                var body = reply.Content.ReadAsStringAsync().Result;
+                reply.Content = Net.Content(body.PadRight(limit * MiB + extra));
+                return reply;
+            };
+            if (extra == 0) Assert.Equal(count, await net.CollectAsync(count));
+            else await AssertRefusedAsync(net, limit, () => net.CollectAsync(count));
+        }
+    }
+
+    [Theory]
     [InlineData("/.well-known/openid-credential-issuer", 1)]
     [InlineData("/.well-known/oauth-authorization-server", 1)]
     [InlineData("/token", 1)]

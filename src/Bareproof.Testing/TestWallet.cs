@@ -82,12 +82,16 @@ public sealed class TestWallet
     private async Task<int> CollectAsync(string issuerId, string configurationId, Dictionary<string, string> grant, ISigningKey dpopKey, int count, CancellationToken ct)
     {
         // Checked before anything is sent.
-        var trusted = (await _trust.GetAsync(ct).ConfigureAwait(false)).Issuers.FirstOrDefault(i => i.Issuer.IssuerId == issuerId)
-            ?? throw Json.Refuse("The issuer is not on the trust list.");
+        var entries = (await _trust.GetAsync(ct).ConfigureAwait(false)).Issuers.Where(i => i.Issuer.IssuerId == issuerId).ToArray();
+        Json.Require(entries.Length > 0, "The issuer is not on the trust list.");
+        Json.Require(entries.Length == 1, "The issuer is on the trust list twice.");
+        var trusted = entries[0];
         var session = new IssuerSession(_http, trusted, configurationId, dpopKey, _clock);
         var (credentials, refill) = await session.CollectAsync(grant, count, ct).ConfigureAwait(false);
         lock (_lock)
         {
+            // Sites refuse these since the issuer removed a key or changed its lifetime. They would be used before the new ones.
+            _credentials.RemoveAll(c => c.IssuerId == issuerId && !trusted.Issuer.CouldHaveIssued(c.CertificateDer, c.Validity));
             _credentials.AddRange(credentials);
             if (refill is not null) _refills[credentials[0].Claim] = refill;
         }

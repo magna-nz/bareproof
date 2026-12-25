@@ -11,13 +11,13 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Draft 2 of the specification: a lifetime for each fact | Text drafted, not posted to the IETF. Not built | In the [specification](https://magna-nz.github.io/bareproof/specification.html#weekly-dates) and [ietf/draft-bareproof-protocol-01.xml](ietf/draft-bareproof-protocol-01.xml). [SPEC.md](SPEC.md) lists the code that must change, and [QUESTIONS.md](QUESTIONS.md) the questions to settle first |
 | .NET design (SPEC.md) | Written | C# types compile, JSON examples parse |
 | Multipaz test harness | Done | 118 tests pass, running the published Multipaz 0.103.0 on desktop Java. Collects and proves over HTTPS against stand-in servers. Includes an example that deletes each credential before its answer is sent. 5 parts of it broken on purpose: all caught |
-| Core: credentials, signatures, certificates, JSON | Done | 1,032 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
+| Core: credentials, signatures, certificates, JSON | Done | 1,034 tests with the next three rows and secrets, checked against OpenSSL, RFC 9964 and Multipaz |
 | Same bytes in .NET and Multipaz | Done | Each side reads and verifies the other's credentials and proofs (files, not yet over HTTP) |
 | Custom rules | Done | 246 tests, 20,000 random rules compared with a separate simple model |
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 277 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
 | Verifier (OpenID4VP) | Done | 189 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
-| Test wallet | Done | 172 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Test wallet | Done | 183 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 106 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -41,9 +41,9 @@ Each case counts once, including each row of a test that runs on several inputs.
 
 | Kind | Tests | Where |
 |---|---|---|
-| Unit | 1,557 | Core 1,032, issuer 277, verifier 189, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 362 | Issuer, wallet and site together 172, web hosting 106, Redis 44, attacks 21, samples 19 |
-| **Total in .NET** | **1,919** | |
+| Unit | 1,562 | Core 1,034, issuer 278, verifier 191, AWS signing 59 (with a stand-in for AWS) |
+| Integration | 373 | Issuer, wallet and site together 183, web hosting 106, Redis 44, attacks 21, samples 19 |
+| **Total in .NET** | **1,935** | |
 | Multipaz wallet, in Java | 118 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
@@ -97,3 +97,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-25:** Tested behind a real nginx for the first time. Its default settings refuse the `DPoP` header on a request for credentials, which is 8,205 bytes against a limit of 8,192, so no wallet that sends it uncompressed could collect. One setting fixes it, and the docs now give it. A test for every change checks both the default and the setting. By default nginx also writes large requests and replies to temporary files, including credentials and answers. The docs give two optional settings that stop this, also tested. Nothing in the libraries changes.
 - **2026-12-25:** The docs and the specification now state a known limit: a dishonest wallet can use a credential more than once, or share it with its key until it expires, and a verifier can't notice. SPEC.md no longer says that the daily limit on batches prevents reselling. A new attack test records the limit. Only wording and tests changed.
 - **2026-12-25:** Version set to 0.4.0. Verifiers should update: a verifier now refuses credentials signed with a replaced key, or with a lifetime the issuer doesn't publish. Before updating, check that you have each issuer's current text, because credentials that don't match it are refused. `StaticTrustSource` now refuses a list that has one issuer twice. The Redis store, the test wallet and the rules on dates have fixes too. An issuer behind nginx needs [one setting](https://magna-nz.github.io/bareproof/production.html#reverse-proxies). No type or method in the public API changes.
+- **2026-12-25:** Codex CLI, from another AI company, reviewed the changes in version 0.4.0. It found seven problems in the code and two in the documents, and tests confirmed the seven. None lets anyone forge a proof with a key that is in use. A verifier now refuses a credential that outlasts its certificate. The test wallet deletes credentials that sites no longer accept when it collects again, never takes the certificate of one week with the dates of another, refuses an issuer that is listed twice, and allows larger replies for large batches. `StaticTrustSource` copies the lists it gets. An issuer's address may have at most 255 characters, as its text already required. Version 0.4.0 has these problems.

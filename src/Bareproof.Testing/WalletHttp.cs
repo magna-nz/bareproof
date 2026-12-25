@@ -9,8 +9,10 @@ namespace Bareproof.Testing;
 internal sealed class WalletHttp
 {
     private const int MaxReplyBytes = 1024 * 1024;
-    // A batch of 100, the most an issuer may allow, is about 1.6 MB with the longest names a Fact and a certificate allow.
-    public const int MaxCredentialReplyBytes = 2 * 1024 * 1024;
+
+    /// <summary>In whole MiB, at least 2. A credential may be 64 KiB, which is under 88 KiB as base64 in JSON.</summary>
+    public static int MaxCredentialReplyBytes(int count) => Math.Max(2, ((count * 88) + 1023) / 1024) * 1024 * 1024;
+
     private readonly HttpClient _client;
 
     public WalletHttp(HttpMessageHandler handler)

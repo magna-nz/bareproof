@@ -11,7 +11,7 @@ using Bareproof.Core.Mdoc;
 namespace Bareproof.Testing;
 
 /// <summary>A credential and its key. Used once, then forgotten.</summary>
-internal sealed record WalletCredential(byte[] IssuerSigned, ISigningKey Key, MdocClaim Claim, string IssuerId, ValidityPeriod Validity);
+internal sealed record WalletCredential(byte[] IssuerSigned, ISigningKey Key, MdocClaim Claim, string IssuerId, byte[] CertificateDer, ValidityPeriod Validity);
 
 /// <summary>What is needed for more batches.</summary>
 internal sealed record RefillGrant(string IssuerId, string ConfigurationId, string RefreshToken, ISigningKey DpopKey);
@@ -22,7 +22,6 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
     public const string CodeGrant = "urn:ietf:params:oauth:grant-type:pre-authorized_code";
     private const string Algorithm = "ML-DSA-65";
     private const int CoseAlgorithm = -49;
-    private static readonly TimeSpan ClockAllowance = TimeSpan.FromMinutes(5);
     private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>();
 
     private string IssuerId => trusted.Issuer.IssuerId;
@@ -53,7 +52,7 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
             ["Authorization"] = $"DPoP {accessToken}",
             ["DPoP"] = await SignDpopAsync(credentialEndpoint, accessToken, ct).ConfigureAwait(false),
         };
-        var reply = await http.PostAsync(credentialEndpoint, content, headers, ct, WalletHttp.MaxCredentialReplyBytes).ConfigureAwait(false);
+        var reply = await http.PostAsync(credentialEndpoint, content, headers, ct, WalletHttp.MaxCredentialReplyBytes(keys.Length)).ConfigureAwait(false);
 
         var credentials = Check(reply, keys, claim);
         return (credentials, refreshToken is null ? null : new RefillGrant(IssuerId, configurationId, refreshToken, dpopKey));
@@ -125,7 +124,6 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
         var list = reply.Required("credentials", JsonValueKind.Array, "The credential reply");
         Json.Require(list.GetArrayLength() == keys.Count, "The issuer must return one credential for each proof.");
         var now = clock.GetUtcNow();
-        var certificates = new[] { now, now - ClockAllowance, now + ClockAllowance }.Select(trusted.Issuer.CurrentCertificate).ToArray();
 
         var checkedOnes = new List<WalletCredential>();
         var randoms = new HashSet<string>();
@@ -147,11 +145,12 @@ internal sealed class IssuerSession(WalletHttp http, Core.TrustedIssuer trusted,
 
             Json.Require(stated == claim, "A credential states another fact.");
             Json.Require(credential.DevicePublicKey.AsSpan().SequenceEqual(key.PublicKey), "A credential is for another key. They must be in the order of the proofs.");
-            Json.Require(certificates.Any(c => c is not null && c.AsSpan().SequenceEqual(credential.CertificateDer)), "A credential is not signed under the issuer's current certificate.");
             Json.Require(credential.VerifyIssuer(), "A credential's signature is wrong.");
             Json.Require(credential.Validity.IsExpectedAt(now, trusted.Issuer.LifetimeWeeks), "A credential has unexpected dates, which could be used to recognise the user.");
+            // For the same week as the dates. The 5 minutes allowed there must not let the certificate of one week go with the dates of another.
+            Json.Require(trusted.Issuer.CouldHaveIssued(credential.CertificateDer, credential.Validity), "A credential is not signed under the issuer's current certificate, or outlasts it.");
             Json.Require(credential.Items.All(item => randoms.Add(Convert.ToHexString(item.Random))), "Two credentials have the same random value, so sites could link them.");
-            checkedOnes.Add(new WalletCredential(bytes, key, claim, IssuerId, credential.Validity));
+            checkedOnes.Add(new WalletCredential(bytes, key, claim, IssuerId, credential.CertificateDer, credential.Validity));
         }
         return checkedOnes;
     }

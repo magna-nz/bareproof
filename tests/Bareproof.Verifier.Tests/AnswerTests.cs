@@ -146,12 +146,16 @@ public class AnswerTests
         await AssertResultAsync(expected, await asked.SendAsync(await asked.ProveAsync()));
     }
 
+    private const int ThreeWeeks = 3 * 7 * 86400;
+
     [Theory]
-    [InlineData(1, 100, ProofFailure.NotValidNow)] // Seconds from the date it was signed to the certificate's start and end.
-    [InlineData(0, 100, ProofFailure.None)]
-    [InlineData(-100, 0, ProofFailure.None)]
+    [InlineData(1, ThreeWeeks, ProofFailure.NotValidNow)] // Seconds from the date it was signed to the certificate's start and end.
+    [InlineData(0, ThreeWeeks, ProofFailure.None)]
+    [InlineData(-100, ThreeWeeks, ProofFailure.None)]
+    [InlineData(-100, ThreeWeeks - 1, ProofFailure.NotValidNow)]
+    [InlineData(-100, 0, ProofFailure.NotValidNow)]
     [InlineData(-100, -1, ProofFailure.NotValidNow)]
-    public async Task The_certificate_must_cover_the_date_it_was_signed(int start, int end, ProofFailure expected)
+    public async Task The_certificate_must_cover_the_whole_life_of_the_credential(int start, int end, ProofFailure expected)
     {
         var certificate = await Certificates.CreateIssuerAsync(TestKeys.Issuer, "x", TestKeys.NotBefore.AddSeconds(start), TestKeys.NotBefore.AddSeconds(end));
         _site.Trust = Site.Trusting(certificate, MdocClaim.AgeOver18);

@@ -106,9 +106,11 @@ public class OfferTests
 
 public class OptionsAndMetadataTests
 {
+    private const string TooLong = "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:65535"; // 256 characters.
     private readonly World _world = new();
 
     [Theory]
+    [InlineData(TooLong)]
     [InlineData("http://id.example")]
     [InlineData("https://id.example/")]
     [InlineData("https://id.example/path")]

@@ -133,6 +133,7 @@ internal sealed class AnswerChecker(ITrustSource trust, TimeProvider clock)
             throw new FailedException(ProofFailure.TrustUnavailable); // Only from an app's own trust source. A trust list or an issuer's text is refused when read.
         }
         if (!credential.CertificateDer.AsSpan().SequenceEqual(current)) throw new FailedException(ProofFailure.UntrustedIssuer);
-        if (credential.Validity != dates) throw new FailedException(ProofFailure.NotValidNow);
+        // The issuer never signs for longer than its certificate lasts.
+        if (credential.Validity != dates || Certificates.Read(credential.CertificateDer).NotAfter < dates.ValidUntil) throw new FailedException(ProofFailure.NotValidNow);
     }
 }

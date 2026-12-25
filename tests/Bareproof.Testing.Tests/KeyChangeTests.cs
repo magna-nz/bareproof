@@ -93,6 +93,61 @@ public class KeyChangeTests
         Assert.Equal(ProofFailure.UntrustedIssuer, await ProveAsync(net));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public async Task The_old_key_is_refused_from_the_start_of_the_new_week(int minutes)
+    {
+        // The wallet allows 5 minutes for the week, but not the certificate of one week with the dates of another.
+        using var net = new Net { Trust = Trust(2, TestKeys.CertifiedIssuer, New) };
+        net.Clock.Now = Replacement + TimeSpan.FromMinutes(minutes);
+        var e = await Assert.ThrowsAsync<WalletRefusedException>(() => net.CollectAsync());
+        Assert.Contains("not signed under the issuer's current certificate", e.Message);
+        Assert.Equal(0, net.Wallet.CredentialsLeft(Net.Over18.Claim));
+    }
+
+    [Fact]
+    public async Task A_wallet_refuses_an_issuer_listed_twice()
+    {
+        using var net = new Net { Trust = new([.. Trust(2, TestKeys.CertifiedIssuer).Issuers, .. Trust(4, New).Issuers], []) };
+        var e = await Assert.ThrowsAsync<WalletRefusedException>(() => net.CollectAsync());
+        Assert.Contains("on the trust list twice", e.Message);
+        Assert.Empty(net.Requests);
+    }
+
+    [Fact]
+    public async Task Collecting_again_after_a_stolen_key_is_removed_works_at_once()
+    {
+        using var net = new Net(true, null, TestKeys.CertifiedIssuer, New) { Trust = Trust(2, TestKeys.CertifiedIssuer, New) };
+        await net.CollectAsync(3);
+        await net.CollectAsync(3, Net.Member);
+        net.Clock.Now = Replacement;
+        net.Trust = Trust(2, New);
+        Assert.Equal(ProofFailure.UntrustedIssuer, await ProveAsync(net));
+
+        // A batch that is refused removes nothing.
+        net.ChangeJson("/credential", reply => reply["credentials"]!.AsArray().RemoveAt(0));
+        await Assert.ThrowsAsync<WalletRefusedException>(() => net.CollectAsync(3));
+        Assert.Equal((2, 3), (net.Wallet.CredentialsLeft(Net.Over18.Claim), net.Wallet.CredentialsLeft(Net.Member.Claim)));
+        net.Change = null;
+
+        await net.CollectAsync(3);
+        Assert.Equal((3, 0), (net.Wallet.CredentialsLeft(Net.Over18.Claim), net.Wallet.CredentialsLeft(Net.Member.Claim)));
+        for (var i = 0; i < 3; i++) Assert.Equal(ProofFailure.None, await ProveAsync(net));
+    }
+
+    [Fact]
+    public async Task Collecting_again_keeps_the_credentials_that_sites_still_accept()
+    {
+        using var net = new Net(true, null, TestKeys.CertifiedIssuer, New) { Trust = Trust(2, TestKeys.CertifiedIssuer, New) };
+        await net.CollectAsync(3);
+        net.Clock.Now = Replacement;
+        await net.CollectAsync(3);
+        Assert.Equal(6, net.Wallet.CredentialsLeft(Net.Over18.Claim));
+        for (var i = 0; i < 6; i++) Assert.Equal(ProofFailure.None, await ProveAsync(net));
+    }
+
     [Fact]
     public async Task After_a_stolen_key_is_removed_the_wallet_and_the_site_both_need_the_new_text()
     {
