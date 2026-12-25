@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Runs one wallet command on the phone and prints its JSON reply, as the desktop harness does.
+
+collect LINK WALLET [--tx-code CODE] | present LINK WALLET [--single-use] [--die] | refill WALLET
+  with --ca FILE and --connect HOST=PORT, repeated
+state WALLET | about | forget | background-start | background-stop | background-log
+"""
+import base64, json, os, secrets, subprocess, sys, time
+
+ADB = os.environ.get("ADB", "adb")
+APP = "bareproof.phone.test"
+
+
+def adb(*arguments, check=True):
+    return subprocess.run([ADB, *arguments], check=check, capture_output=True, text=True, timeout=30).stdout
+
+
+def read(name):
+    return adb("exec-out", f"run-as {APP} cat files/{name} 2>/dev/null", check=False)
+
+
+def main(arguments):
+    command, rest = arguments[0], arguments[1:]
+    if command == "background-log":
+        print(read("background.jsonl"), end="")
+        return 0
+    request = {"id": secrets.token_hex(8), "command": command, "connect": {}}
+    words = []
+    while rest:
+        word = rest.pop(0)
+        if word == "--tx-code": request["code"] = rest.pop(0)
+        elif word == "--ca": request["ca"] = open(rest.pop(0)).read()
+        elif word == "--connect":
+            host, port = rest.pop(0).split("=")
+            request["connect"][host] = int(port)
+            adb("reverse", f"tcp:{port}", f"tcp:{port}")
+        elif word == "--single-use": request["singleUse"] = True
+        elif word == "--die": request["die"] = True
+        else: words.append(word)
+    if command in ("collect", "present"): request["link"] = words.pop(0)
+    if words: request["wallet"] = os.path.basename(words.pop(0))
+    encoded = base64.b64encode(json.dumps(request).encode()).decode()
+    adb("shell", f"am start -n {APP}/bareproof.phone.MainActivity --es request {encoded}")
+    name = f"reply-{request['id']}.json"
+    for _ in range(300):
+        reply = read(name)
+        if reply:
+            adb("shell", f"run-as {APP} rm files/{name}")
+            print(reply)
+            return 0 if json.loads(reply)["ok"] else 1
+        if request.get("die") and not adb("shell", f"pidof {APP}", check=False).strip():
+            print(json.dumps({"ok": False, "error": "The app was killed, as asked"}))
+            return 1
+        time.sleep(0.2)
+    print(json.dumps({"ok": False, "error": "The phone did not reply. Is it unlocked?"}))
+    return 1
+
+
+sys.exit(main(sys.argv[1:]))
