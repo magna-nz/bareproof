@@ -122,15 +122,15 @@ Internet-Draft             Bareproof Protocol              December 2026
      12.3.  Encryption with P-256  . . . . . . . . . . . . . . . . .  30
      12.4.  Stolen or Copied Credentials . . . . . . . . . . . . . .  30
      12.5.  No Recall  . . . . . . . . . . . . . . . . . . . . . . .  30
-     12.6.  Wallets that Break the Rules . . . . . . . . . . . . . .  30
+     12.6.  Wallets that Break the Rules . . . . . . . . . . . . . .  31
      12.7.  ML-DSA without a Second Algorithm  . . . . . . . . . . .  31
-     12.8.  Stolen Issuer Keys . . . . . . . . . . . . . . . . . . .  31
+     12.8.  Stolen Issuer Keys . . . . . . . . . . . . . . . . . . .  32
    13. Privacy Considerations  . . . . . . . . . . . . . . . . . . .  32
    14. Testing an Implementation . . . . . . . . . . . . . . . . . .  33
-   15. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  33
-   16. References  . . . . . . . . . . . . . . . . . . . . . . . . .  33
-     16.1.  Normative References . . . . . . . . . . . . . . . . . .  33
-     16.2.  Informative References . . . . . . . . . . . . . . . . .  35
+   15. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  34
+   16. References  . . . . . . . . . . . . . . . . . . . . . . . . .  34
+     16.1.  Normative References . . . . . . . . . . . . . . . . . .  34
+     16.2.  Informative References . . . . . . . . . . . . . . . . .  36
    Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  36
    Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  38
    Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  39
@@ -1648,8 +1648,12 @@ Internet-Draft             Bareproof Protocol              December 2026
 12.4.  Stolen or Copied Credentials
 
    A credential is useless without its device key.  Wallets SHOULD keep
-   device keys in hardware where the device supports ML-DSA.  A wallet
-   can also copy its own credentials on purpose: see Section 12.6.
+   device keys in hardware where the device supports ML-DSA.  Where it
+   does not, a wallet SHOULD encrypt them with a key that is kept in
+   hardware, if the device can.  This protects copied files.  It does
+   not stop software that controls the device while the wallet is in
+   use.  A wallet can also copy its own credentials on purpose: see
+   Section 12.6.
 
 12.5.  No Recall
 
@@ -1665,6 +1669,19 @@ Internet-Draft             Bareproof Protocol              December 2026
    verifiers would have to keep fetching the list.  A later version may
    define one for facts where even a day is too long.
 
+
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 30]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
 12.6.  Wallets that Break the Rules
 
    An issuer cannot tell whether a wallet follows Section 11.2.  An
@@ -1674,14 +1691,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    can copy the device key, it can also give the credential and key to
    other people.  Each of them can then prove the fact until the
    credential expires: up to 21 days for a lifetime of 14, and up to 13
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 30]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    weeks for the longest lifetime.
 
    A verifier that follows Section 13 cannot notice this, because it
@@ -1717,6 +1726,18 @@ Internet-Draft             Bareproof Protocol              December 2026
    proofs until verifiers stopped accepting them.  A later version may
    require combined signatures.
 
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 31]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
 12.8.  Stolen Issuer Keys
 
    A stolen issuer key can sign false credentials until verifiers stop
@@ -1730,14 +1751,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    wallets need to collect again.  Wallets need the new description
    first, because they reject credentials under a certificate that it
    does not list.  The issuer has to replace every key that may have
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 31]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    been stolen, including one whose certificate has not started yet.
 
 13.  Privacy Considerations
@@ -1773,6 +1786,14 @@ Internet-Draft             Bareproof Protocol              December 2026
       but only if its owner chooses to, each time.  This is the one
       exception to the random time.  Refills at a random time go on as
       usual, and do not need the owner to agree.  The wallet MUST first
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 32]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
       warn its owner that the issuer could learn roughly when they are
       using the fact.  A choice made earlier, or a setting, is not
       enough.
@@ -1786,14 +1807,6 @@ Internet-Draft             Bareproof Protocol              December 2026
       is over.  Someone who proves the fact soon after it starts is
       hidden among fewer.  Before an issuer chooses a lifetime shorter
       than 7 days, it SHOULD estimate the fewest people who will collect
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 32]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
       the fact on one day.  If that is a small number, it SHOULD use 7
       days or more.  If a credential could then be out of date for too
       long, no lifetime suits the fact, and the issuer SHOULD NOT offer
@@ -1829,6 +1842,14 @@ Internet-Draft             Bareproof Protocol              December 2026
       nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/
       rfc9964-jose.json) from RFC 9964
 
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 33]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    The keys in these files are public.  Never trust them in a live
    system.
 
@@ -1839,16 +1860,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 16.  References
 
 16.1.  Normative References
-
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 33]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [FIPS204]  National Institute of Standards and Technology, "Module-
               Lattice-Based Digital Signature Standard", FIPS 204,
@@ -1888,6 +1899,13 @@ Internet-Draft             Bareproof Protocol              December 2026
               Signature (JWS)", RFC 7515, DOI 10.17487/RFC7515, May
               2015, <https://www.rfc-editor.org/info/rfc7515>.
 
+
+
+Anderson                  Expires 28 June 2027                 [Page 34]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [RFC7516]  Jones, M. and J. Hildebrand, "JSON Web Encryption (JWE)",
               RFC 7516, DOI 10.17487/RFC7516, May 2015,
               <https://www.rfc-editor.org/info/rfc7516>.
@@ -1895,16 +1913,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    [RFC7518]  Jones, M., "JSON Web Algorithms (JWA)", RFC 7518,
               DOI 10.17487/RFC7518, May 2015,
               <https://www.rfc-editor.org/info/rfc7518>.
-
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 34]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [RFC7638]  Jones, M. and N. Sakimura, "JSON Web Key (JWK)
               Thumbprint", RFC 7638, DOI 10.17487/RFC7638, September
@@ -1946,14 +1954,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               DOI 10.17487/RFC9881, October 2025,
               <https://www.rfc-editor.org/info/rfc9881>.
 
-   [RFC9964]  Prorock, M. and O. Steele, "ML-DSA for JSON Object Signing
-              and Encryption (JOSE) and CBOR Object Signing and
-              Encryption (COSE)", RFC 9964, DOI 10.17487/RFC9964, May
-              2026, <https://www.rfc-editor.org/info/rfc9964>.
-
-16.2.  Informative References
-
-
 
 
 
@@ -1961,6 +1961,13 @@ Anderson                  Expires 28 June 2027                 [Page 35]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   [RFC9964]  Prorock, M. and O. Steele, "ML-DSA for JSON Object Signing
+              and Encryption (JOSE) and CBOR Object Signing and
+              Encryption (COSE)", RFC 9964, DOI 10.17487/RFC9964, May
+              2026, <https://www.rfc-editor.org/info/rfc9964>.
+
+16.2.  Informative References
 
    [COMPOSITE]
               IETF JOSE Working Group, "PQ/T Hybrid Composite Signatures
@@ -1991,13 +1998,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 Appendix A.  Rule Format
 
    A rule is a JSON object.  Each kind has exactly the fields shown.
-
-
-
-
-
-
-
 
 
 
@@ -2135,17 +2135,17 @@ Internet-Draft             Bareproof Protocol              December 2026
    the author of this document.  They are open source under the MIT
    licence, and are ready for low-risk pilots.  They have been tested
    with the published Multipaz wallet library, version 0.103.0, on
-   desktop Java.  They have not been tested on phones.  They use one
-   lifetime of 1 to 12 weeks for every fact from an issuer, as in
-   version 00, and not yet the separate lifetimes in Section 5.5.
-   Versions up to 0.3.0 accept any listed certificate and any lifetime,
-   as in version 00.  Version 0.4.0 checks both, but does not reject a
-   credential that outlasts its certificate, and lets an issuer start
-   with an identifier of more than 255 characters.  Version 0.4.1 does
-   what this document says on both points.  Version 0.4.1 does not keep
-   the highest sequence of a trust list when the app restarts, as
-   Section 10.3 requires.  Version 0.4.2 does, if the app gives it
-   storage for that.
+   desktop Java.  They have also been tested with it on one Android
+   phone, using a test app, but not on an iPhone.  They use one lifetime
+   of 1 to 12 weeks for every fact from an issuer, as in version 00, and
+   not yet the separate lifetimes in Section 5.5.  Versions up to 0.3.0
+   accept any listed certificate and any lifetime, as in version 00.
+   Version 0.4.0 checks both, but does not reject a credential that
+   outlasts its certificate, and lets an issuer start with an identifier
+   of more than 255 characters.  Version 0.4.1 does what this document
+   says on both points.  Version 0.4.1 does not keep the highest
+   sequence of a trust list when the app restarts, as Section 10.3
+   requires.  Version 0.4.2 does, if the app gives it storage for that.
 
    No outside expert has reviewed this document or the implementation.
    Comments are welcome as GitHub issues (https://github.com/magna-
@@ -2223,6 +2223,9 @@ Internet-Draft             Bareproof Protocol              December 2026
    *  A request, or the use of a credential, must not decide when a
       wallet refills.
 
+   *  A wallet that cannot keep device keys in hardware should encrypt
+      them with a key that is.
+
    *  The security considerations cover stolen issuer keys.
 
    *  A note says how large a DPoP proof is, because some servers refuse
@@ -2232,15 +2235,15 @@ Internet-Draft             Bareproof Protocol              December 2026
       credential more than once or share it, that a verifier cannot
       notice, and what lowers the risk.
 
-   *  The text says that a reader of trust lists keeps the highest
-      sequence after a restart, and why lists should have a short life.
-
 
 
 Anderson                  Expires 28 June 2027                 [Page 40]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
+
+   *  The text says that a reader of trust lists keeps the highest
+      sequence after a restart, and why lists should have a short life.
 
 Author's Address
 
@@ -2249,9 +2252,6 @@ Author's Address
    Australia
    Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
-
-
-
 
 
 

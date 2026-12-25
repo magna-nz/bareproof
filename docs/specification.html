@@ -104,6 +104,7 @@
 <li>There is more advice for issuers on choosing a lifetime, and on facts that should not be offered.</li>
 <li>A wallet checks that a credential is already valid, and not only that it has not expired, before using it up.</li>
 <li>A request, or the use of a credential, must not decide when a wallet refills.</li>
+<li>A wallet that cannot keep device keys in hardware should encrypt them with a key that is.</li>
 <li>The security considerations cover stolen issuer keys.</li>
 <li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 <li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>
@@ -676,7 +677,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <h3 id="encryption-with-p-256">12.3 Encryption with P-256 <a class="anchor" href="#encryption-with-p-256" aria-label="Link to this section">#</a></h3>
 <p>The wallet standards have no post-quantum option for encrypting answers yet. If P-256 were broken, answers would still be protected by HTTPS, and nobody could forge a proof.</p>
 <h3 id="stolen-or-copied-credentials">12.4 Stolen or copied credentials <a class="anchor" href="#stolen-or-copied-credentials" aria-label="Link to this section">#</a></h3>
-<p>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA. A wallet can also copy its own credentials on purpose: see <a href="#wallets-that-break-the-rules">section 12.6</a>.</p>
+<p>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA. Where it does not, a wallet SHOULD encrypt them with a key that is kept in hardware, if the device can. This protects copied files. It does not stop software that controls the device while the wallet is in use. A wallet can also copy its own credentials on purpose: see <a href="#wallets-that-break-the-rules">section 12.6</a>.</p>
 <h3 id="no-recall">12.5 No recall <a class="anchor" href="#no-recall" aria-label="Link to this section">#</a></h3>
 <p>An issued credential cannot be recalled. If a fact stops being true, refills stop, but credentials that are already in the wallet work until they expire. <a href="#weekly-dates">Section 5.5</a> sets how long that can be: up to 21 days for a lifetime of 14, and up to 2 days for a lifetime of 1. A verifier can stop trusting an issuer at any time.</p>
 <p>This document does not define a way to ask whether a credential has been withdrawn. A published list of withdrawn credentials would act sooner. It would also put a number in every credential, and verifiers would have to keep fetching the list. A later version may define one for facts where even a day is too long.</p>
