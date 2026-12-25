@@ -223,15 +223,17 @@ public class AttackTests
         Assert.False(result.RelayProtected);
     }
 
-    /// <summary>Not stopped: the wallet needs what is in the request, so whoever sees the code can read it too. They can end the request, and nothing more.</summary>
+    /// <summary>Not stopped: the wallet needs what is in the request, so whoever sees the code can read it too. With no credential of their own, they can only end the request.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Known_limit_anyone_who_sees_a_QR_code_can_cancel_that_proof(bool whileUserDecides)
     {
         using var net = new Net();
+        var both = ProofPolicy.AllOf(Net.Over18.Claim, Net.Member.Claim);
         await net.CollectAsync(3);
-        var link = await net.AskAsync(flow: ProofFlow.OtherDevice);
+        await net.CollectAsync(3, Net.Member);
+        var link = await net.AskAsync(both, ProofFlow.OtherDevice);
         var request = await OpenAsync(net.Site, link);
         ProtocolReply Cancel(string state) => net.Site.ReceiveAnswerAsync(LastPart(Text(request, "response_uri")), Form, Encoding.ASCII.GetBytes($"error=access_denied&state={state}")).Result;
 
@@ -239,13 +241,13 @@ public class AttackTests
         if (!whileUserDecides) Assert.Equal(200, Cancel(Text(request, "state")).Status);
         await Assert.ThrowsAsync<WalletRefusedException>(() => net.Wallet.PresentAsync(link, _ => Cancel(Text(request, "state")) is { Status: 200, Body: "{}" }));
 
-        // A wallet deletes a credential before it sends it, so an answer that comes too late costs the user one.
-        Assert.Equal(whileUserDecides ? 2 : 3, net.Wallet.CredentialsLeft(MdocClaim.AgeOver18));
-        Assert.Equal(ProofFailure.NotAnswered, (await net.CompleteAsync(null, session: "attacker")).Failure);
-        Assert.Equal(ProofFailure.Declined, (await net.CompleteAsync(null)).Failure); // The site cannot tell it from the user saying no.
+        // A wallet deletes credentials before it sends them, so an answer that comes too late costs the user one for each fact.
+        Assert.All([Net.Over18.Claim, Net.Member.Claim], c => Assert.Equal(whileUserDecides ? 2 : 3, net.Wallet.CredentialsLeft(c)));
+        Assert.Equal(ProofFailure.NotAnswered, (await net.CompleteAsync(null, both, "attacker")).Failure);
+        Assert.Equal(ProofFailure.Declined, (await net.CompleteAsync(null, both)).Failure); // The site cannot tell it from the user saying no.
 
-        await net.Wallet.PresentAsync(await net.AskAsync(flow: ProofFlow.OtherDevice), _ => true);
-        Assert.True((await net.CompleteAsync(null)).IsValid); // Starting again works.
+        await net.Wallet.PresentAsync(await net.AskAsync(both, ProofFlow.OtherDevice), _ => true);
+        Assert.True((await net.CompleteAsync(null, both)).IsValid); // Starting again works.
     }
 
     [Fact]

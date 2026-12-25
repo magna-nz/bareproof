@@ -9,15 +9,15 @@
 
 ## Corrections after the review
 
-The findings were checked against the code afterwards, with new tests, timings and a new fuzz harness. All six are factually right, and nothing found makes a proof forgeable or lets one be replayed. These statements were wrong or incomplete, and are corrected in the text below:
+The findings were checked against the code afterwards, with new tests, timings and a new fuzz harness. All six describe something real, and nothing found makes a proof forgeable or lets one be replayed. These statements were wrong or incomplete, and are corrected in the text below:
 
 | Where | The review said | What is true |
 |---|---|---|
-| F-01, 1, 5.4 | The victim only has to start again | The attacker needs one short `error` message, which may be unencrypted even when answers are encrypted. The site gets `Declined`, as if the user had said no. If the user was still deciding, their wallet also loses one credential |
+| F-01, 1, 5.4 | The victim only has to start again | The attacker needs one short `error` message, which may be unencrypted even when answers are encrypted. The site gets `Declined`, as if the user had said no. If the user was still deciding, and then agrees, their wallet also loses one credential for each fact asked for |
 | F-03 | `/token` and `/credential` are the expensive endpoints for a stranger to call | About 0.1 ms each on an Apple silicon laptop, for a header of 8 KB. Starting a proof, on the site's own public page, took about 0.9 ms. The suggested check of the header's presence and size already exists |
 | F-05 | Pin the SDK in `global.json` | The workflows also install the newest `10.0.x`, so they would have to change too |
 | 1, 5.5, 7.2 | About 340,000 fuzz inputs, and nesting tested to a depth of 200,000 | The table adds up to 300,000. An input 200,000 deep is refused for its size, over 64 KiB, before its depth is looked at. Depths of 17 to 60,000 are refused for their depth |
-| 5.2 | Refresh tokens are used up when used | They work until they expire or are stopped, as SPEC.md says. Each is tied to the wallet's DPoP key |
+| 5.2 | Refresh tokens are used up when used | They work until they expire, are stopped, or the fact is no longer true, as SPEC.md says. Each is tied to the wallet's DPoP key |
 | 5.5 | Every certificate has one host name; `CborReader` reports a duplicate key with `InvalidOperationException` | Only a site's certificate has one. The exception is `CborContentException`. Both are refused cleanly |
 | 5.7 | A request with no `Sec-Fetch-Site` header gets 403 | It is let through, as SPEC.md says, because old browsers do not send the header. Other sites and subdomains get 403 |
 | 8.3 | Knowing some of the secret values never enables the next step | The request ID gives access to the request, which holds `state`, the nonce and the answer address. That is what F-01 uses. Reading a result still needs the session |
@@ -36,9 +36,9 @@ Not checked again: the other hypotheses in section 6, including those on KMS and
 
 **Verdict: no exploitable vulnerability found. The "low-risk pilots" posture is supported.**
 
-This audit attacked Bareproof as an adversary: every externally reachable surface was mapped, exploit hypotheses were formed, and each was tested against the actual code — including two empirical probes (a crypto-contract probe and a 300,000-input fuzz harness against every public parser). Nothing broke.
+This audit attacked Bareproof as an adversary: every externally reachable surface was mapped, exploit hypotheses were formed, and each was tested against the actual code — including two empirical probes (a crypto-contract probe and a 300,000-input fuzz harness against seven parser surfaces). Nothing broke.
 
-The strongest attacks that *do* work are design limits that are disclosed, tested as known limits, and flagged to deployers (holder binding, QR relay, issuer/trust-operator compromise). One genuinely new observation is **F-01 (Low)**: the OAuth `state` value is readable by anyone who can fetch the request object, which lets a third party who has observed a QR code consume the one-shot answer and kill an in-flight proof. Impact is a single-request denial of service: the victim restarts, and can lose one credential if they were still deciding.
+The strongest attacks that *do* work are design limits that are disclosed, tested as known limits, and flagged to deployers (holder binding, QR relay, issuer/trust-operator compromise). One genuinely new observation is **F-01 (Low)**: the OAuth `state` value is readable by anyone who can fetch the request object, which lets a third party who has observed a QR code consume the one-shot answer and kill an in-flight proof. Impact is a single-request denial of service: the victim restarts, and can lose one credential for each fact asked for if they were still deciding.
 
 The system's security is dominated by **deployment trust** — issuer integrity, trust-operator hygiene, Redis hardening, rate limits — not implementation defects. Section 10 lists the deployment checklist that follows from this.
 
@@ -122,7 +122,7 @@ Every one-shot value is taken atomically, or has a mark whose lifetime outlives 
 | DPoP `jti` | `SET NX` on hashed key | iat + 5 min age + 5 min allowance, rounded up |
 | Issuance nonce | marked used **before** signing | expiry + 5 min |
 | Offer codes and access tokens | atomic Lua `DEL` (Take) | — |
-| Refresh tokens | not one-shot: work until they expire or are stopped, only with the wallet's DPoP key | — |
+| Refresh tokens | not one-shot: work until they expire, are stopped, or the fact is no longer true, and only with the wallet's DPoP key | — |
 | Transaction code attempts | atomic slot take, 3 per code | offer lifetime |
 | Answers | atomic `Take` before checking | — |
 | Results | one-time read via `Take` | 2 min |
@@ -140,7 +140,7 @@ Status: **disclosed, tested, and flagged.** `tests/Bareproof.Attacks.Tests` cont
 
 The OAuth `state` value is a claim inside the request-object JWT, which is served publicly to anyone holding the `requestId` (that is how wallets fetch it — often over cellular while the victim scans). A third party who observes the QR can read `state` and `response_uri` from the request object, then POST `error=x&state=…`, which passes `ReadAnswer` and atomically consumes the one-shot answer key — killing the victim's proof before their wallet answers. The error may be unencrypted even when answers are encrypted. Refusing that would not help, because the encryption key is in the request object too.
 
-- **Impact:** one-request denial of service. The site sees `Declined`, as if the user had refused, and the victim restarts. If the attacker acts while the user is deciding, the wallet has already deleted a credential when its answer is refused, so the victim loses one each time. Nothing is forged or linked, and the result cannot be read.
+- **Impact:** one-request denial of service. The site sees `Declined`, as if the user had refused, and the victim restarts. If the attacker acts while the user is deciding, and the user then agrees, the wallet has already deleted its credentials when its answer is refused, so the victim loses one for each fact, each time. Nothing is forged or linked, and the result cannot be read.
 - **Preconditions:** physical proximity to the QR (or possession of the link), plus speed. The same attacker already faces the documented QR-relay limit.
 - **Why not already covered:** the docs describe QR *relay* and link *sharing*; the *consumption* angle (state is not secret from request-object readers) is not called out anywhere I could find.
 - **Recommendation:** one sentence of documentation. No code risk worth taking; making `state` unguessable without the request object would break the wallet fetch model.
@@ -196,7 +196,7 @@ GitHub Actions pinned by commit SHA with `persist-credentials: false`; minimal `
 
 | ID | Severity | Finding | Recommendation |
 |---|---|---|---|
-| F-01 | Low | `state` is readable by anyone who can fetch the request object, so a QR onlooker can consume the one-shot answer and kill an in-flight proof (single-request DoS). The victim can also lose one credential. See 5.4. | Document alongside the QR-relay limit; no code change warranted. Done. |
+| F-01 | Low | `state` is readable by anyone who can fetch the request object, so a QR onlooker can consume the one-shot answer and kill an in-flight proof (single-request DoS). The victim can also lose one credential for each fact asked for. See 5.4. | Document alongside the QR-relay limit; no code change warranted. Done. |
 | F-02 | Low | `TrustListSource.History` defaults to `null` — restart-rollback protection is fail-open unless explicitly wired. No regression vs. 0.4.1, and docs now cover it, but the safe default is the unsafe one. | Consider requiring a shared history in multi-instance setups, or warning at startup when `History` is null. The warning is done. |
 | F-03 | Low | Unauthenticated CPU spend: `/token` and `/credential` run an ML-DSA-65 verify before any store lookup (`RefuseWithoutTokenAsync` even does it pre-body). Documented as "add a rate limit", but it matters if forgotten. It is about 0.1 ms for each request with an 8 KB header, so it is not amplification. Starting a proof on the site's own page costs more, about 0.9 ms, because it signs. | Keep the rate-limit requirement prominent, above all for the page that starts a proof. Header presence and size are already checked before the signature. |
 | F-04 | Info | `RefillLifetime` allows up to 366 days for a DPoP-bound refresh token; revocation (`StopUserAsync`) is only as durable as the store (failover/restore can resurrect). | Set `RefillLifetime` to the shortest operationally viable value; treat store durability as a revocation mechanism. |
@@ -271,7 +271,7 @@ Every consume is a single Redis Lua script or `SET NX` / atomic dictionary op un
 
 ### 8.3 Capability separation
 
-Session cookie, request ID, answer ID, `state`, nonce, response code, and the internal ID that the result is kept under are seven independent 256-bit random values, looked up under different key namespaces (`StoreKey.Hash` with length-prefixed, domain-separated parts). They are not all secret from each other: whoever has the request ID can fetch the request, which holds the answer ID, `state` and nonce. That is enough to end the request (F-01), but not to prove a fact. The result additionally requires the victim's cookie.
+Session cookie, request ID, answer ID, `state`, nonce, response code, and the internal ID that the result is kept under are seven independent 256-bit random values. Those used to look something up have different key namespaces (`StoreKey.Hash` with length-prefixed, domain-separated parts). They are not all secret from each other: whoever has the request ID can fetch the request, which holds the answer ID, `state` and nonce. That is enough to end the request (F-01), but not to prove a fact without a credential for it (5.3 covers someone who has one). The result additionally requires the victim's cookie.
 
 ### 8.4 Fail-closed inventory
 

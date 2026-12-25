@@ -1758,18 +1758,21 @@ Internet-Draft             Bareproof Protocol              December 2026
    Anyone who sees a request's QR code, or gets its link in another way,
    can fetch the request until it is answered or expires.  A request has
    to hold state and response_uri, because the wallet needs them.  They
-   are also enough to send an error, or an answer that fails.  The
-   request is then used up, and the person has to start again.  If this
-   happens while a wallet's owner is deciding, the wallet can also lose
-   a credential, because it deletes one before it sends the answer.
+   are also enough to send an error.  The request is then used up, and
+   the person has to start again.  If this happens while a wallet's
+   owner is deciding, and they then agree, the wallet also loses a
+   credential for each fact in its answer, because it deletes them
+   before it sends the answer.
 
-   This does not let anyone prove a fact, see the result or learn who
-   the person is.  Refusing errors that are not encrypted would not
-   prevent it, because the encryption key is in the request too.
-   Verifiers SHOULD NOT treat an error as evidence that the person said
-   no, and SHOULD let them start again.  The same-device flow makes this
-   less likely, because the link goes straight to the wallet and is not
-   shown on a screen.
+   Cancelling a request does not show anyone the result or who the
+   person is.  Someone with a suitable credential of their own could
+   instead answer a request from another device in the person's place,
+   which is a relayed request too (Section 12.1).  Refusing errors that
+   are not encrypted would not prevent cancelling, because the
+   encryption key is in the request too.  Verifiers SHOULD NOT treat an
+   error as evidence that the person said no, and SHOULD let them start
+   again.  The same-device flow makes this less likely, because the link
+   goes straight to the wallet and is not shown on a screen.
 
 13.  Privacy Considerations
 
@@ -1783,9 +1786,6 @@ Internet-Draft             Bareproof Protocol              December 2026
       linked.  This is why a wallet uses each one once.  Proofs from two
       credentials still show the same fact, issuer and often the same
       dates, but so do those of everyone else in the group.
-
-
-
 
 
 
