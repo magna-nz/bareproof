@@ -403,6 +403,7 @@ NOTE: '\' line wrapping per RFC 8792
 { "access_token": "...", "token_type": "DPoP", "expires_in": 600 }
 ]]></sourcecode></figure>
 <t>The issuer MUST check the proof's signature, <tt>htm</tt>, <tt>htu</tt>, that <tt>iat</tt> is within 5 minutes, and that <tt>jti</tt> has not been used before with that key. The access token MUST work only with the same DPoP key, and for one batch.</t>
+<t>Note: An ML-DSA-65 key and signature make a DPoP proof about 8,200 bytes long, and more if the issuer identifier is long. Some web servers and proxies accept at most 8 KB in one header field by default, and nginx is one of them. Issuers need a limit above that, such as 16 KB.</t>
 </section>
 <section anchor="nonce"><name>Nonce</name>
 <t>The wallet sends an empty <tt>POST</tt> to the nonce endpoint and receives <tt>c_nonce</tt>. A nonce MUST expire within 5 minutes and MUST work for one successful request.</t>
@@ -1000,6 +1001,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>The rules against keeping proofs and device keys also cover fingerprints of them, logs, backups and companies that handle the data.</li>
 <li>The rule about collecting at a random time covers refills, not a new offer that the owner opens.</li>
 <li>The abstract no longer says that visits are unlinkable, only that comparing proofs does not link them.</li>
+<li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
 </ul>
 </section>
 
