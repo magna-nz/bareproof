@@ -2062,7 +2062,7 @@ Appendix B.  Implementation Status
    Versions up to 0.3.0 accept any listed certificate and any lifetime,
    as in version 00.  Version 0.4.0 checks both, but does not reject a
    credential that outlasts its certificate, and lets an issuer start
-   with an identifier of more than 255 characters.  Later versions do
+   with an identifier of more than 255 characters.  Version 0.4.1 does
    what this document says on both points.
 
 
