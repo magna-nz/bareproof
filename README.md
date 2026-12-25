@@ -35,6 +35,8 @@ A verifier, such as a website or a mobile app, can confirm a fact about a person
 
 **The wallet doesn't have to be a separate wallet app.** An issuer can build it into an app its customers already have, such as a bank's app. It can also be a third-party wallet app that supports ISO mdoc credentials with ML-DSA-65 signatures. Either kind can use an open-source library such as [Multipaz](https://github.com/openwallet-foundation/multipaz). See [the wallet guide](https://magna-nz.github.io/bareproof/add-to-apps.html#wallet).
 
+**On phones,** it has been tested on one Android phone, with a [test app](interop/multipaz-android/README.md) built on Multipaz. iPhones have not been tested yet. A wallet should keep its keys in the phone's secure hardware, but many Android phones can't do that with ML-DSA yet. Bareproof still works on them, with keys in software. With Multipaz, an iPhone needs iOS 26 or later. See [where the keys are kept](https://magna-nz.github.io/bareproof/wallets.html#keys).
+
 ## Specification
 
 Issuers, wallets and verifiers must all follow the [Bareproof Protocol Specification](https://magna-nz.github.io/bareproof/specification.html), so that they work together and keep people private. It can be implemented in any language. These .NET libraries are one implementation.

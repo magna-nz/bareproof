@@ -2,7 +2,7 @@
 
 What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.md) says where it is going.
 
-**Ready for low-risk pilots.** The libraries are built, but no outside security expert has reviewed them, and they have not been used on real phones.
+**Ready for low-risk pilots.** The libraries are built, but no outside security expert has reviewed them, and they have been tried on only one real phone, with a test app.
 
 | Piece | State | Evidence |
 |---|---|---|
@@ -33,7 +33,8 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Review by outside security experts | Not started | Needed before anything beyond low-risk pilots |
 | Samples to copy: an issuer, a website, and tests of both | Done | 19 tests, with a pretend wallet over HTTPS. Not run in production mode with a real Redis |
 | Docs site and automated tests on GitHub | Done | A guide, rule examples and a page on the science. The rule examples, and those from the samples, are compared with code that the tests run. The science page has not been checked by an outside expert. Published on every change. All tests run on Linux and Windows for every pull request, with Redis, Valkey, a Redis cluster, Multipaz and nginx, and on macOS when GitHub has a machine free. A run fails if tests go missing or the Redis tests are skipped |
-| Android and iPhone runs | Not started | |
+| Android run | Started | On 2026-12-26, one phone with Android 17 passed the same 17 checks as desktop Java, and 4 more where the app is killed just before it sends a proof, three times in a row. It used the published Multipaz 0.103.0, over a cable to our own servers. Its secure hardware does not support ML-DSA, so its keys were in software. The test app is in [interop/multipaz-android](interop/multipaz-android/README.md), as source only. CI does not build it. How often Android lets a wallet refill in the background is still being measured |
+| iPhone run | Not started | |
 
 ## Test totals
 
@@ -104,3 +105,4 @@ Each case counts once, including each row of a test that runs on several inputs.
 - **2026-12-25:** A verifier can now remember the newest signed trust list through a restart. Before, a server that restarted could accept an older list that had not expired, with an issuer that was since removed. Set `History` on `TrustListSource`, for example to the Redis store. Without it, nothing changes. 18 protections broken on purpose: all caught.
 - **2026-12-25:** Version set to 0.4.2. `TrustListSource` has a new optional `History`, which keeps the newest trust list through a restart, and the Redis store can be one. If you use a signed trust list, set it. A credential under a replaced certificate that also ends too soon now fails with `NotValidNow`. Nothing in the public API is removed or changed, so an app that uses 0.4.1 needs no changes.
 - **2026-12-26:** Three of the four [open questions](QUESTIONS.md) for version 01 of the Internet-Draft are answered. The shortest lifetime stays one day. A wallet that has run out may collect straight away only if its owner agrees after a warning. Issuers decide whether daily dates hide people well enough, with more advice. The question about the new ISO edition still waits for Multipaz. A Codex review of the change found nine problems in the text. All are corrected, and one adds a fifth question: how random refill times should be. The test wallet now also refuses to send a credential that has not started, if the clock goes back while its owner decides.
+- **2026-12-26:** Ran the wallet checks on a real Android phone for the first time. All pass. The docs and the specification now say where a wallet can keep its keys: in secure hardware where the phone supports ML-DSA, and otherwise in software, encrypted with a key that is in hardware. We have tested neither hardware ML-DSA keys nor that encryption. The source of the test app is in the repository.

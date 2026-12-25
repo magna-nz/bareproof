@@ -27,7 +27,7 @@ The shortest lifetime in draft 2 is one day, so a credential can outlast its fac
 
 ## 2. Will wallets refill every day?
 
-With a one-day lifetime, a wallet that has been offline for about two days has nothing valid to show. Phone systems also limit how often an app can run in the background. This has not been tested on a phone.
+With a one-day lifetime, a wallet that has been offline for about two days has nothing valid to show. Phone systems also limit how often an app can run in the background. This is being tested on one Android phone, from 2026-12-26.
 
 **To find out**
 - How reliably Android and iPhone wallets can refill in the background.

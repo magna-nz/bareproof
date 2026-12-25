@@ -11,7 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bareproof.Interop;
 
 /// <summary>The published Multipaz wallet against our own issuer and site, in real web servers over TLS.</summary>
-internal sealed class WalletRun(string program, string folder)
+/// <param name="phone">The program runs the wallet on a phone, where the app can also be killed half way.</param>
+internal sealed class WalletRun(string program, string folder, bool phone)
 {
     private const string IssuerHost = "id.example";
     private static readonly Fact Over18 = Fact.AgeAtLeast(18);
@@ -22,12 +23,12 @@ internal sealed class WalletRun(string program, string folder)
     private readonly Dictionary<string, int> _ports = [];
     private readonly string _tls = Path.Combine(folder, "tls.pem");
 
-    public static async Task<int> RunAsync(string program)
+    public static async Task<int> RunAsync(string program, bool phone = false)
     {
         var folder = Directory.CreateTempSubdirectory("bareproof-interop-").FullName;
         try
         {
-            return await new WalletRun(program, folder).RunAsync();
+            return await new WalletRun(program, folder, phone).RunAsync();
         }
         finally
         {
@@ -67,7 +68,7 @@ internal sealed class WalletRun(string program, string folder)
                 var link = (await site.CreateRequestAsync(session, Age, flow)).Link;
                 var (reply, result) = await PresentAsync(site, session, Age, link);
                 Check($"proves over 18, {name}, {flow}", result.IsValid && result.Facts.Single() == new ProvedFact(Over18.Claim, $"https://{IssuerHost}") && result.RelayProtected == (flow == ProofFlow.SameDevice), reply, result);
-                CheckRefused($"a second answer is refused, {name}, {flow}", await WalletAsync("present", link, "wallet"), "404 Not Found");
+                CheckRefused($"a second answer is refused, {name}, {flow}", await WalletAsync("present", link, "wallet"), "HTTP response 404");
             }
         }
 
@@ -84,6 +85,8 @@ internal sealed class WalletRun(string program, string folder)
             Check($"proves {name}", result.IsValid && result.Facts.Count == count, reply, result);
         }
 
+        if (phone) await KillBeforeSendingAsync(shop);
+
         var waryLink = (await wary.CreateRequestAsync("s", Age, ProofFlow.SameDevice)).Link;
         var (waryReply, waryResult) = await PresentAsync(wary, "s", Age, waryLink);
         Check("a site that does not trust the issuer says no, but not to the wallet", waryResult.Failure == ProofFailure.UntrustedIssuer && IsOk(waryReply), waryReply, waryResult);
@@ -94,6 +97,21 @@ internal sealed class WalletRun(string program, string folder)
         var failed = _results.Count(r => !r.Passed);
         Console.WriteLine($"{_results.Count - failed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>The app dies after it deletes the credential and before the answer leaves. The credential must stay gone.</summary>
+    private async Task KillBeforeSendingAsync(OpenIdVerifier site)
+    {
+        static HashSet<string> Ids(JsonElement state) => [.. state.GetProperty("documents").EnumerateArray().Where(d => d.GetProperty("docType").GetString() == Over18.Claim.DocType).SelectMany(d => d.GetProperty("ids").EnumerateArray()).Select(id => id.GetString()!)];
+        var before = Ids(await WalletAsync("state", null, "wallet"));
+        var link = (await site.CreateRequestAsync("killed", Age, ProofFlow.SameDevice)).Link;
+        CheckRefused("the app is killed before it sends", await WalletAsync("present", link, "wallet", "--single-use", "--die"), "killed");
+        var after = Ids(await WalletAsync("state", null, "wallet"));
+        Check("the credential it was about to send stays gone", after.Count == before.Count - 1 && after.IsSubsetOf(before), before.Count, after.Count);
+        var (reply, result) = await PresentAsync(site, "killed", Age, link);
+        Check("the same request can then be answered with another credential", result.IsValid, reply, result);
+        var last = Ids(await WalletAsync("state", null, "wallet"));
+        Check("which is then gone too", last.Count == after.Count - 1 && last.IsSubsetOf(after), after.Count, last.Count);
     }
 
     private async Task<(JsonElement Reply, ProofResult Result)> PresentAsync(OpenIdVerifier site, string session, ProofPolicy policy, string link)
