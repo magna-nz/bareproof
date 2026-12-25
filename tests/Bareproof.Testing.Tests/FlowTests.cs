@@ -96,6 +96,7 @@ public class FlowTests
     [InlineData("0001-01-01")]
     [InlineData("1899-12-30")]
     [InlineData("1900-01-01")]
+    [InlineData("1904-01-01")]
     public async Task A_birth_date_that_was_never_entered_gives_nothing_even_to_a_wallet_that_had_some(string date)
     {
         using var net = new Net();

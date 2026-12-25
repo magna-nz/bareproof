@@ -1940,8 +1940,8 @@ Internet-Draft             Bareproof Protocol              December 2026
       known.  The same goes for text with no visible character, for a
       date of birth that is in the future or more than 125 years ago,
       and for the dates that software often stores when none was given:
-      0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31 and
-      1900-01-01.
+      0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31,
+      1900-01-01 and 1904-01-01.
 
    *  age_under MUST stop being true as soon as the date begins anywhere
       on Earth.  For a person born on 29 February, that is 28 February
@@ -1989,8 +1989,8 @@ Appendix C.  Changes since Version 00
    *  A wallet writes the unsigned parts of a credential in one fixed
       order.
 
-   *  More dates that software stores by default count as "not known" in
-      a rule.
+   *  More dates that software stores by default, such as 1904-01-01,
+      count as "not known" in a rule.
 
    *  The definitions say that a credential holds only the public key of
       its device key.

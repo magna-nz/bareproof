@@ -88,7 +88,7 @@
 <li>Each fact can have its own lifetime, from 1 day to 12 weeks. Lifetimes in whole weeks work as before. An implementation of draft 1 refuses credentials with shorter ones.</li>
 <li>The text says what happens when a fact stops being true without warning.</li>
 <li>A wallet writes the unsigned parts of a credential in one fixed order.</li>
-<li>More dates that software stores by default count as "not known" in a rule.</li>
+<li>More dates that software stores by default, such as 1904-01-01, count as "not known" in a rule.</li>
 <li>The definitions say that a credential holds only the public key of its device key.</li>
 <li>A wallet checks again, after its owner agrees, that neither the request nor the credential has expired.</li>
 <li>A wallet deletes a used credential permanently, so that a crash or a restored backup cannot bring it back.</li>
@@ -96,7 +96,7 @@
 <li>The rule about collecting at a random time covers refills, not a new offer that the owner opens.</li>
 <li>The abstract no longer says that visits are unlinkable, only that comparing proofs does not link them.</li>
 </ul>
-<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.3.0.</p></div>
+<div class="note"><p><strong>The Bareproof libraries do not have separate lifetimes for each fact yet.</strong> They use one lifetime of 1 to 12 weeks for every fact from an issuer, as in draft 1. They follow the other changes from version 0.3.0, except that 1904-01-01 counts as not known only in releases after 0.3.0.</p></div>
 <p>No outside expert has reviewed it. The only implementation is <a href="https://github.com/magna-nz/bareproof">the Bareproof .NET libraries</a>, by the same authors. It is ready for low-risk pilots.</p>
 <p>Comments are welcome as <a href="https://github.com/magna-nz/bareproof/issues">GitHub issues</a>. Please report security problems <a href="https://github.com/magna-nz/bareproof/security/advisories/new">privately</a>.</p>
 </div>
@@ -727,7 +727,7 @@ info = [ client_id, nonce, encryption key thumbprint or null, response_uri ]</co
 <li><code>all</code> is false if any part is false. Otherwise it is not known if any part is not known.</li>
 <li><code>any</code> is true if any part is true. Otherwise it is not known if any part is not known.</li>
 <li><code>not</code> leaves "not known" as it is.</li>
-<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text with no visible character, for a date of birth that is in the future or more than 125 years ago, and for the dates that software often stores when none was given: 0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31 and 1900-01-01.</li>
+<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text with no visible character, for a date of birth that is in the future or more than 125 years ago, and for the dates that software often stores when none was given: 0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31, 1900-01-01 and 1904-01-01.</li>
 <li><code>age_under</code> MUST stop being true as soon as the date begins anywhere on Earth. For a person born on 29 February, that is 28 February in other years.</li>
 </ul>
 </div>

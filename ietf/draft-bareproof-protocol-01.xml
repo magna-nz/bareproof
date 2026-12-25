@@ -979,7 +979,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li><tt>all</tt> is false if any part is false. Otherwise it is not known if any part is not known.</li>
 <li><tt>any</tt> is true if any part is true. Otherwise it is not known if any part is not known.</li>
 <li><tt>not</tt> leaves "not known" as it is.</li>
-<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text with no visible character, for a date of birth that is in the future or more than 125 years ago, and for the dates that software often stores when none was given: 0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31 and 1900-01-01.</li>
+<li>A rule about a value that is missing or has the wrong type is not known. The same goes for text with no visible character, for a date of birth that is in the future or more than 125 years ago, and for the dates that software often stores when none was given: 0001-01-01, 1601-01-01, 1753-01-01, 1899-12-30, 1899-12-31, 1900-01-01 and 1904-01-01.</li>
 <li><tt>age_under</tt> MUST stop being true as soon as the date begins anywhere on Earth. For a person born on 29 February, that is 28 February in other years.</li>
 </ul>
 </section>
@@ -993,7 +993,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>Each fact can have its own lifetime, from 1 day to 12 weeks. Lifetimes in whole weeks work as before. An implementation of version 00 refuses credentials with shorter ones.</li>
 <li>The text says what happens when a fact stops being true without warning.</li>
 <li>A wallet writes the unsigned parts of a credential in one fixed order.</li>
-<li>More dates that software stores by default count as "not known" in a rule.</li>
+<li>More dates that software stores by default, such as 1904-01-01, count as "not known" in a rule.</li>
 <li>The definitions say that a credential holds only the public key of its device key.</li>
 <li>A wallet checks again, after its owner agrees, that neither the request nor the credential has expired.</li>
 <li>A wallet deletes a used credential permanently, so that a crash or a restored backup cannot bring it back.</li>
