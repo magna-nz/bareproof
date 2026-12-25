@@ -138,6 +138,32 @@ public class KeyChangeTests
     }
 
     [Fact]
+    public async Task A_slow_collection_from_before_the_change_does_not_undo_a_newer_one()
+    {
+        using var net = new Net(true, null, TestKeys.CertifiedIssuer, New) { Trust = Trust(2, TestKeys.CertifiedIssuer) };
+        net.Clock.Now = Replacement - TimeSpan.FromMinutes(1);
+        using var arrived = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var isFirst = 1;
+        net.Change = (path, reply) =>
+        {
+            if (path == "/credential" && Interlocked.Exchange(ref isFirst, 0) == 1) { arrived.Set(); release.Wait(TimeSpan.FromSeconds(30)); }
+            return reply;
+        };
+        var slow = Task.Run(() => net.CollectAsync(3));
+        Assert.True(arrived.Wait(TimeSpan.FromSeconds(30)));
+
+        net.Clock.Now = Replacement + TimeSpan.FromMinutes(1);
+        net.Trust = Trust(2, New);
+        var next = Task.Run(() => net.CollectAsync(3));
+        await Task.WhenAny(next, Task.Delay(500)); // It may finish first, or wait for the slow one.
+        release.Set();
+        await Task.WhenAll(slow, next);
+        Assert.Equal(3, net.Wallet.CredentialsLeft(Net.Over18.Claim));
+        for (var i = 0; i < 3; i++) Assert.Equal(ProofFailure.None, await ProveAsync(net));
+    }
+
+    [Fact]
     public async Task Collecting_again_keeps_the_credentials_that_sites_still_accept()
     {
         using var net = new Net(true, null, TestKeys.CertifiedIssuer, New) { Trust = Trust(2, TestKeys.CertifiedIssuer, New) };

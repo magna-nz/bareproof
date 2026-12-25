@@ -18,6 +18,7 @@ public sealed class TestWallet
     private const int MaxBatch = 100;
     private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>();
 
+    private readonly SemaphoreSlim _collecting = new(1, 1);
     private readonly WalletHttp _http;
     private readonly ITrustSource _trust;
     private readonly TimeProvider _clock;
@@ -81,21 +82,30 @@ public sealed class TestWallet
 
     private async Task<int> CollectAsync(string issuerId, string configurationId, Dictionary<string, string> grant, ISigningKey dpopKey, int count, CancellationToken ct)
     {
-        // Checked before anything is sent.
-        var entries = (await _trust.GetAsync(ct).ConfigureAwait(false)).Issuers.Where(i => i.Issuer.IssuerId == issuerId).ToArray();
-        Json.Require(entries.Length > 0, "The issuer is not on the trust list.");
-        Json.Require(entries.Length == 1, "The issuer is on the trust list twice.");
-        var trusted = entries[0];
-        var session = new IssuerSession(_http, trusted, configurationId, dpopKey, _clock);
-        var (credentials, refill) = await session.CollectAsync(grant, count, ct).ConfigureAwait(false);
-        lock (_lock)
+        // One at a time. Otherwise a slow one that began before a key change could delete the credentials of a newer one.
+        await _collecting.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            // Sites refuse these since the issuer removed a key or changed its lifetime. They would be used before the new ones.
-            _credentials.RemoveAll(c => c.IssuerId == issuerId && !trusted.Issuer.CouldHaveIssued(c.CertificateDer, c.Validity));
-            _credentials.AddRange(credentials);
-            if (refill is not null) _refills[credentials[0].Claim] = refill;
+            // Checked before anything is sent.
+            var entries = (await _trust.GetAsync(ct).ConfigureAwait(false)).Issuers.Where(i => i.Issuer.IssuerId == issuerId).ToArray();
+            Json.Require(entries.Length > 0, "The issuer is not on the trust list.");
+            Json.Require(entries.Length == 1, "The issuer is on the trust list twice.");
+            var trusted = entries[0];
+            var session = new IssuerSession(_http, trusted, configurationId, dpopKey, _clock);
+            var (credentials, refill) = await session.CollectAsync(grant, count, ct).ConfigureAwait(false);
+            lock (_lock)
+            {
+                // Sites refuse these since the issuer removed a key or changed its lifetime. They would be used before the new ones.
+                _credentials.RemoveAll(c => c.IssuerId == issuerId && !trusted.Issuer.CouldHaveIssued(c.CertificateDer, c.Validity));
+                _credentials.AddRange(credentials);
+                if (refill is not null) _refills[credentials[0].Claim] = refill;
+            }
+            return credentials.Count;
         }
-        return credentials.Count;
+        finally
+        {
+            _collecting.Release();
+        }
     }
 
     /// <summary>Uses the first group it can satisfy. Returns the page to open next, if any.</summary>

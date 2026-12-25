@@ -17,7 +17,7 @@ What is built and tested. [SPEC.md](SPEC.md) says how it works, [PLAN.md](PLAN.m
 | Answer encryption, trust lists, secret sources | Done | 263 new tests. Encryption checked against Node and RFC 7518 |
 | Issuer (OpenID4VCI) | Done | 277 tests. 67 protections broken on purpose: 64 caught, and the other 3 are covered by a second check or give an attacker nothing |
 | Verifier (OpenID4VP) | Done | 189 tests. 55 protections broken on purpose: 54 caught, and the other is covered by a second check |
-| Test wallet | Done | 183 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
+| Test wallet | Done | 184 tests against the real issuer and verifier libraries, in memory. 57 checks broken on purpose: all caught but 3, which are repeated by another check or cannot be reached |
 | Issuer, wallet and site together | Done in .NET | Over 18, several facts, refills, stops and 20 requests at once. See the next row for a real wallet |
 | Published Multipaz wallet with our own servers | Done | 17 checks over HTTPS on desktop Java: collecting, proving on the same and another device, refills, custom facts, several facts, and refusals |
 | Web hosting (ASP.NET Core) | Done | 106 tests on a real HTTPS server. 19 protections broken on purpose: all caught but one, which a second check covers |
@@ -42,8 +42,8 @@ Each case counts once, including each row of a test that runs on several inputs.
 | Kind | Tests | Where |
 |---|---|---|
 | Unit | 1,562 | Core 1,034, issuer 278, verifier 191, AWS signing 59 (with a stand-in for AWS) |
-| Integration | 373 | Issuer, wallet and site together 183, web hosting 106, Redis 44, attacks 21, samples 19 |
-| **Total in .NET** | **1,935** | |
+| Integration | 374 | Issuer, wallet and site together 184, web hosting 106, Redis 44, attacks 21, samples 19 |
+| **Total in .NET** | **1,936** | |
 | Multipaz wallet, in Java | 118 | Plus 17 checks of that wallet against our own servers |
 
 ## Log
