@@ -81,7 +81,7 @@
 <p>If you change how long credentials last, verifiers and wallets need your new text first. Each accepts only the length in the text it has. A verifier with the old text refuses new credentials, and one with the new text refuses those already in wallets, so people must collect again.</p>
 <p>To stop using a secret, replace it or delete it. Servers notice within about 10 minutes. If the secret store is only unreachable, they keep the last value for up to 24 hours. Turn on your configuration's reload setting, or a change needs a restart.</p>
 <h3 id="storage">Storage</h3>
-<p>One-time use only works if every server sees the same storage. Use <code>RedisTransactionStore</code> if you have more than one server, with Redis 6.2 or later, or Valkey. <code>InMemoryTransactionStore</code> is only for a single server.</p>
+<p>Every server must see the same storage, or codes, nonces and requests could work more than once. Use <code>RedisTransactionStore</code> if you have more than one server, with Redis 6.2 or later, or Valkey. <code>InMemoryTransactionStore</code> is only for a single server.</p>
 <p>Redis must be set to refuse new writes when full (<code>noeviction</code>) instead of dropping old ones, or used codes could work again. The store checks this and stops if it's wrong. A normal connection is enough. It needs permission to run scripts and <code>INFO</code>, but no admin rights.</p>
 <p>If you run an issuer and a verifier, give each its own storage, so that filling one can't stop the other. Codes and requests expire by the storage's clock, so keep it in step with your servers' clocks.</p>
 <p>If Redis fails over to a copy that is a moment behind, the last few used codes could work again until they expire. Turn on persistence to reduce this.</p>

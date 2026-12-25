@@ -211,7 +211,7 @@ With refills on, the token reply also has `refresh_token`. The wallet later send
 - On **every** refill the issuer **must** ask the app for the user's current attributes and evaluate the rule again. If the user is gone or the rule is no longer true, reply `invalid_grant` and delete the token. This is how one person's access is ended: they get no more credentials, and the ones they hold expire.
 - The app can also stop a user at once with `StopUserAsync`. It **must** also beat a request that is half done. A request therefore saves the tokens it will hand out **before** it uses up, or looks again at, the grant that allows them. Stopping deletes offers, then refresh tokens, then access tokens.
 - The app should change its own user records before it stops a user, so that they cannot start again with a new offer.
-- A user gets at most 10 batches of each fact in a UTC day by default, to limit reselling. After that, reply 429 `temporarily_unavailable`. Refused and failed requests do not count, even if the wallet hangs up. If the store itself fails half way, one may be lost.
+- A user gets at most 10 batches of each fact in a UTC day by default. This limits how many credentials one person can collect, not how many people can use one, so it does not stop sharing (section 12). After that, reply 429 `temporarily_unavailable`. Refused and failed requests do not count, even if the wallet hangs up. If the store itself fails half way, one may be lost.
 - A user has at most 10 open offers, 20 access tokens and 50 refresh tokens. The oldest goes first.
 - Wallets refill at a random time while they still have credentials left, not straight after using one. Otherwise the timing tells the issuer when the user visits sites.
 
@@ -459,6 +459,7 @@ What the design cannot fix yet, and what lowers the risk:
 |---|---|
 | **Issuer and site working together can identify a user**, by matching keys, signatures or random values | Only zero-knowledge proofs fix this. The issuer library never stores the values that would allow it |
 | **A person can lend their phone or answer for someone else** | Ask the wallet to check a fingerprint or face |
+| **A dishonest wallet can share a credential.** An honest wallet uses each one once and deletes it, but nothing forces a dishonest one to. If it can copy the device key, other people can prove the fact until the credential expires: up to 21 days by default, and up to 13 weeks with the longest lifetime. The site cannot notice, because it must not keep device keys or a fingerprint of them, and the issuer never learns where a credential is used. Sharing does not allow a false credential, a changed fact, or a fact that no issuer signed | Short lifetimes, and wallets that keep keys in hardware and check a fingerprint or face. A check that issuers give credentials only to approved wallets is planned, not built. For a high-risk use, the site needs another check of the person as well |
 | **A proof from another device can be relayed** | Use the same-device flow for anything important. The site is told which it got |
 | **The wallet sees which sites ask**, so an issuer that makes the wallet could learn this too | The wallet must not report it to the issuer. Nothing in the protocol prevents it |
 | **An issued credential cannot be recalled** before it expires | Refills stop at once. Remove the issuer from the trust list in an emergency |
@@ -955,6 +956,7 @@ namespace Bareproof.Verifier.OpenId
 
     public enum ProofFlow { SameDevice, OtherDevice }
 
+    /// <summary>Why a proof was refused. <c>ReusedDeviceKey</c> means that two facts in one answer had the same key. A credential used in an earlier answer is not detected.</summary>
     public enum ProofFailure
     {
         None, NotAnswered, Declined, Malformed, ProfileViolation, WrongClaim, ReusedDeviceKey, TrustUnavailable, UntrustedIssuer,

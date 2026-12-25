@@ -75,6 +75,8 @@
 <h3>Testing your verifier</h3>
 <p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone.</p>
 <p><a href="https://github.com/magna-nz/bareproof/tree/main/samples/Website.Tests">samples/Website.Tests</a> tests a whole site this way. Copy its <code>World.cs</code>, which starts the apps and connects the wallet to them. Test someone who says no as well.</p>
+<h3>What a proof doesn't show</h3>
+<p>A proof shows that an issuer said the fact is true of somebody, not that this visitor is that person. A dishonest wallet can share a credential, and your app can't detect it. For a high-risk use, check the person in another way as well. See the <a href="security.html#limits">limits</a>.</p>
 <h3>When a proof fails</h3>
 <p><code>result.Failure</code> says why, for your logs. Show visitors one general message. If one issuer's proofs start failing with <code>UntrustedIssuer</code> or <code>NotValidNow</code>, check that you have its newest text. See <a href="production.html#changing-keys">Changing keys</a>.</p>
 <h3>Same device or another device</h3>

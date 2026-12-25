@@ -717,14 +717,17 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <t>The wallet standards have no post-quantum option for encrypting answers yet. If P-256 were broken, answers would still be protected by HTTPS, and nobody could forge a proof.</t>
 </section>
 <section anchor="stolen-or-copied-credentials"><name>Stolen or Copied Credentials</name>
-<t>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA.</t>
+<t>A credential is useless without its device key. Wallets SHOULD keep device keys in hardware where the device supports ML-DSA. A wallet can also copy its own credentials on purpose: see <xref target="wallets-that-break-the-rules"/>.</t>
 </section>
 <section anchor="no-recall"><name>No Recall</name>
 <t>An issued credential cannot be recalled. If a fact stops being true, refills stop, but credentials that are already in the wallet work until they expire. <xref target="weekly-dates"/> sets how long that can be: up to 21 days for a lifetime of 14, and up to 2 days for a lifetime of 1. A verifier can stop trusting an issuer at any time.</t>
 <t>This document does not define a way to ask whether a credential has been withdrawn. A published list of withdrawn credentials would act sooner. It would also put a number in every credential, and verifiers would have to keep fetching the list. A later version may define one for facts where even a day is too long.</t>
 </section>
 <section anchor="wallets-that-break-the-rules"><name>Wallets that Break the Rules</name>
-<t>An issuer cannot tell whether a wallet follows <xref target="wallet-requirements"/>. Wallet attestation could address this in a later version.</t>
+<t>An issuer cannot tell whether a wallet follows <xref target="wallet-requirements"/>. An honest wallet uses each credential once and deletes it, but nothing in this profile forces a dishonest one to. It can present one credential many times, each time in answer to a new request. If it can copy the device key, it can also give the credential and key to other people. Each of them can then prove the fact until the credential expires: up to 21 days for a lifetime of 14, and up to 13 weeks for the longest lifetime.</t>
+<t>A verifier that follows <xref target="privacy"/> cannot notice this, because it keeps no device keys, or fingerprints of them, to compare. The issuer does not learn where a credential is used. A limit on how many credentials an issuer gives one person does not prevent sharing either, because one credential is enough.</t>
+<t>This is not replay. A recorded answer cannot be used again, because each request has a new nonce that works once. Sharing also does not let anyone make a false credential, change a fact, or prove a fact that no issuer signed. The proof still shows that an issuer said the fact is true of somebody.</t>
+<t>Short lifetimes limit how long a shared credential works. Device keys kept in hardware are much harder to copy, and a check of the owner's fingerprint or face makes it harder to lend the device. An issuer cannot yet check that a wallet does either. Wallet attestation, which would let issuers give credentials only to approved wallets, could address this in a later version. For a high-risk use, a verifier needs another check of the person as well.</t>
 </section>
 <section anchor="ml-dsa-alone"><name>ML-DSA without a Second Algorithm</name>
 <t>Signatures use ML-DSA-65 alone, not combined with an older algorithm such as ECDSA. A combined signature would still protect against forgery if a flaw were found in ML-DSA. This profile does not use one yet, because the format for JOSE and COSE <xref target="COMPOSITE"/> is not final. It would also add a second key and signature to every credential.</t>
@@ -1010,6 +1013,7 @@ openid4vp://?client_id=x509_san_dns%3Ashop.example
 <li>A verifier accepts a credential only under the certificate that was current when it was signed, and only with the exact dates that the fact's published lifetime gives. Before, it accepted any listed certificate and any allowed lifetime.</li>
 <li>The security considerations cover stolen issuer keys.</li>
 <li>A note says how large a DPoP proof is, because some servers refuse a header of that size by default.</li>
+<li>The security considerations say that a dishonest wallet can use a credential more than once or share it, that a verifier cannot notice, and what lowers the risk.</li>
 </ul>
 </section>
 

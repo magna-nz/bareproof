@@ -275,6 +275,19 @@ public class AttackTests
         Assert.Single(results, r => r.IsValid);
     }
 
+    /// <summary>Not stopped: sites keep no device keys, so they cannot recognise a credential. Anyone given its key can do the same.</summary>
+    [Fact]
+    public async Task Known_limit_a_dishonest_holder_can_use_one_credential_again_and_at_another_site()
+    {
+        using var net = new Net(encrypt: false);
+        var (credential, key) = await ReadPartsAsync(net);
+        foreach (var site in new[] { net.Site, net.Site, net.Bank })
+        {
+            var request = await OpenAsync(site, (await site.CreateRequestAsync(Net.Session, Net.Policy, ProofFlow.SameDevice)).Link);
+            Assert.True((await FinishAsync(site, await AnswerAsync(site, request, credential, key))).IsValid);
+        }
+    }
+
     [Fact]
     public async Task A_late_answer_is_refused()
     {
