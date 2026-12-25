@@ -73,7 +73,7 @@
 <h3>Asking for several facts</h3>
 <p><code>ProofPolicy.AllOf(over18, member)</code> needs every fact. <code>ProofPolicy.AnyOf(...)</code> accepts any one of up to four options, and tells you which one was used. Two people could combine their facts, so if it must be one person, ask the issuer for a single rule that covers both.</p>
 <h3>Testing your verifier</h3>
-<p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone.</p>
+<p><code>Bareproof.Testing</code> has a pretend wallet that follows every wallet rule, except that your test decides when it refills. Give it an <code>HttpMessageHandler</code> that reaches your app, and it collects and presents credentials with no phone.</p>
 <p><a href="https://github.com/magna-nz/bareproof/tree/main/samples/Website.Tests">samples/Website.Tests</a> tests a whole site this way. Copy its <code>World.cs</code>, which starts the apps and connects the wallet to them. Test someone who says no as well.</p>
 <h3>What a proof doesn't show</h3>
 <p>A proof shows that an issuer said the fact is true of somebody, not that this visitor is that person. A dishonest wallet can share a credential, and your app can't detect it. For a high-risk use, check the person in another way as well. See the <a href="security.html#limits">limits</a>.</p>

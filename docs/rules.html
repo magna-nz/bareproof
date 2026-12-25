@@ -113,7 +113,7 @@ var either = ProofPolicy.AnyOf(
 <h3>An age range</h3>
 <p>Someone who turns 20 next week gets no credential, because it would outlast the fact.</p>
 <h3>Allowed to drive</h3>
-<p>If nobody recorded whether a driver is suspended, the answer is unknown, so there is no credential. Text must match exactly: <code>Car</code> is not <code>car</code>.</p>
+<p>If nobody recorded whether a driver is suspended, the answer is unknown, so there is no credential. A driver who is suspended after collecting can still prove this until the credential expires, up to three weeks by default. Don't offer it where that would do harm. Text must match exactly: <code>Car</code> is not <code>car</code>.</p>
 <h3>One of several reasons</h3>
 <p>The verifier learns only that the discount applies, not whether it is for age or study.</p>
 <h3>A loyal customer</h3>

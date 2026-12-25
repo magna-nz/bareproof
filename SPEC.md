@@ -213,7 +213,7 @@ With refills on, the token reply also has `refresh_token`. The wallet later send
 - The app should change its own user records before it stops a user, so that they cannot start again with a new offer.
 - A user gets at most 10 batches of each fact in a UTC day by default. This limits how many credentials one person can collect, not how many people can use one, so it does not stop sharing (section 12). After that, reply 429 `temporarily_unavailable`. Refused and failed requests do not count, even if the wallet hangs up. If the store itself fails half way, one may be lost.
 - A user has at most 10 open offers, 20 access tokens and 50 refresh tokens. The oldest goes first.
-- Wallets refill at a random time while they still have credentials left, not straight after using one. Otherwise the timing tells the issuer when the user visits sites. If none that are valid and unused are left, a wallet may refill straight away only if its owner chooses to, after a warning.
+- Wallets refill at a random time while they still have credentials left, not straight after using one. Otherwise the timing tells the issuer when the user visits sites. A request or the use of a credential must not decide that time. If no valid, unused credential is left for a fact, a wallet may refill it straight away, but only if its owner agrees each time, after a warning. Refills at a random time do not need this.
 
 ### Nonce
 `{"c_nonce":"..."}`. Anyone may call this, so it **must not** use storage:
@@ -1014,7 +1014,7 @@ namespace Bareproof.Testing
 
     public sealed record ConsentFact(MdocClaim Claim, string IssuerId);
 
-    /// <summary>A pretend wallet that follows every wallet rule. Keeps keys in memory. Not for real use.</summary>
+    /// <summary>A pretend wallet that follows every wallet rule, except that the caller decides when it refills. Keeps keys in memory. Not for real use.</summary>
     public sealed class TestWallet
     {
         /// <param name="http">Must not follow redirects.</param>

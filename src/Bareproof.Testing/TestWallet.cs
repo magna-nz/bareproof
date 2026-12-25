@@ -11,7 +11,7 @@ using Bareproof.Core.Trust;
 namespace Bareproof.Testing;
 
 /// <summary>
-/// A pretend wallet that follows every wallet rule, for testing issuers and sites. Keeps keys in memory. Not for real use.
+/// A pretend wallet for testing issuers and sites. It follows every wallet rule, except that the caller decides when it refills. Keeps keys in memory. Not for real use.
 /// It throws <see cref="WalletRefusedException"/> when a server breaks a rule. May be used by several threads.
 /// </summary>
 public sealed class TestWallet

@@ -134,7 +134,7 @@ Internet-Draft             Bareproof Protocol              December 2026
    Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  36
    Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  38
    Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  39
-   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  40
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  41
 
 1.  Introduction
 
@@ -1207,9 +1207,10 @@ Internet-Draft             Bareproof Protocol              December 2026
 9.3.  Answer
 
    An owner may take a while to agree.  Before it uses up a credential,
-   the wallet MUST check again that neither the request nor any
-   credential it is about to use has expired.  If one has, it MUST NOT
-   use up a credential or send a proof.
+   the wallet MUST check again that the request has not expired, and
+   that every credential it is about to use is valid now: at or after
+   validFrom and before validUntil.  If not, it MUST NOT use up a
+   credential or send a proof.
 
    The wallet MUST use a credential that has not been used before, and
    MUST delete it and its device key *before* it sends the answer.
@@ -1222,7 +1223,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    that a crash or a restart cannot bring the credential back.
    Restoring a backup MUST NOT bring it back either.  The simplest way
    is to leave credentials and device keys out of backups.
-
 
 
 
@@ -1759,33 +1759,33 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    *  *Timing.* A wallet that collects credentials straight after using
       one tells the issuer when it was used.  Wallets MUST choose a
-      random time.  This is about refills: when its owner opens an offer
-      (Section 8.1), a wallet collects straight away.  If a lifetime is
-      short, a wallet SHOULD collect on a regular schedule, whether or
-      not it has used any, so that refills do not show how often its
-      owner proves the fact.
+      random time, and MUST NOT let a request from a verifier, or the
+      use of a credential, decide when that is.  A short random wait
+      after a request is not enough.  This is about refills: when its
+      owner opens an offer (Section 8.1), a wallet collects straight
+      away.  If a lifetime is short, a wallet SHOULD collect on a
+      regular schedule, whether or not it has used any, so that refills
+      do not show how often its owner proves the fact.
 
-   *  *Running out.* A wallet with no unused credential that is valid
-      now MAY refill straight away, but only if its owner chooses to
-      each time.  This is the one exception to the random time.  The
-      wallet MUST first warn its owner that the issuer could learn
-      roughly when they are using the fact.  It MUST NOT refill at that
-      moment without asking.
+   *  *Running out.* A wallet may have no unused credential that is
+      valid now for a fact that its owner wants to prove, even if it has
+      some for other facts.  It MAY then refill that fact straight away,
+      but only if its owner chooses to, each time.  This is the one
+      exception to the random time.  Refills at a random time go on as
+      usual, and do not need the owner to agree.  The wallet MUST first
+      warn its owner that the issuer could learn roughly when they are
+      using the fact.  A choice made earlier, or a setting, is not
+      enough.
 
    *  *Rare facts.* A person is hidden only among others with the same
       fact, issuer and dates.  A lifetime shorter than 7 days makes that
       group smaller, because its dates show the day and not only the
       week.  For example, if 3,500 people collect a fact evenly over a
       week, weekly dates hide each of them among 3,500 people, and daily
-      dates among about 500.  Before an issuer chooses a lifetime
-      shorter than 7 days, it SHOULD estimate the fewest people who will
-      collect the fact on one day.  If that is a small number, it SHOULD
-      use 7 days or more.  Issuers SHOULD NOT offer facts that are true
-      of very few people.
-
-   *  *Stored proofs.* A verifier MUST NOT keep proofs, device keys or
-      signatures after the check, or a hash or other fingerprint of
-      them.  It needs only the answer, and SHOULD keep that only for as
+      dates among about 500.  Those are the numbers once the week or day
+      is over.  Someone who proves the fact soon after it starts is
+      hidden among fewer.  Before an issuer chooses a lifetime shorter
+      than 7 days, it SHOULD estimate the fewest people who will collect
 
 
 
@@ -1794,6 +1794,15 @@ Anderson                  Expires 28 June 2027                 [Page 32]
 Internet-Draft             Bareproof Protocol              December 2026
 
 
+      the fact on one day.  If that is a small number, it SHOULD use 7
+      days or more.  If a credential could then be out of date for too
+      long, no lifetime suits the fact, and the issuer SHOULD NOT offer
+      it.  Issuers SHOULD NOT offer facts that are true of very few
+      people.
+
+   *  *Stored proofs.* A verifier MUST NOT keep proofs, device keys or
+      signatures after the check, or a hash or other fingerprint of
+      them.  It needs only the answer, and SHOULD keep that only for as
       long as it is needed.  This covers logs, crash reports, backups
       and any company that handles the data for the verifier.  The rule
       for issuers in Section 8.5 covers the same places.
@@ -1831,6 +1840,16 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 16.1.  Normative References
 
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 33]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [FIPS204]  National Institute of Standards and Technology, "Module-
               Lattice-Based Digital Signature Standard", FIPS 204,
               DOI 10.6028/NIST.FIPS.204, August 2024,
@@ -1841,14 +1860,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               licence - Part 5: Mobile driving licence (mDL)
               application", ISO/IEC 18013-5:2021, September 2021,
               <https://www.iso.org/standard/69084.html>.
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 33]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [OPENID4VCI]
               Lodderstedt, T., Yasuda, K., Looker, T., and P. Bastian,
@@ -1885,6 +1896,16 @@ Internet-Draft             Bareproof Protocol              December 2026
               DOI 10.17487/RFC7518, May 2015,
               <https://www.rfc-editor.org/info/rfc7518>.
 
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 34]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [RFC7638]  Jones, M. and N. Sakimura, "JSON Web Key (JWK)
               Thumbprint", RFC 7638, DOI 10.17487/RFC7638, September
               2015, <https://www.rfc-editor.org/info/rfc7638>.
@@ -1897,14 +1918,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               Authorization Server Metadata", RFC 8414,
               DOI 10.17487/RFC8414, June 2018,
               <https://www.rfc-editor.org/info/rfc8414>.
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 34]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [RFC8949]  Bormann, C. and P. Hoffman, "Concise Binary Object
               Representation (CBOR)", STD 94, RFC 8949,
@@ -1940,6 +1953,15 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 16.2.  Informative References
 
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 35]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
+
    [COMPOSITE]
               IETF JOSE Working Group, "PQ/T Hybrid Composite Signatures
               for JOSE and COSE", Work in Progress, Internet-Draft,
@@ -1950,17 +1972,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    [EU-AV]    European Commission, "Age Verification Solution Technical
               Specification", 2026, <https://github.com/eu-digital-
               identity-wallet/av-doc-technical-specification>.
-
-
-
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 35]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
 
    [HAIP]     Yasuda, K., Lodderstedt, T., Bormann, C., and J. Heenan,
               "OpenID4VC High Assurance Interoperability Profile 1.0",
@@ -1980,17 +1991,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 Appendix A.  Rule Format
 
    A rule is a JSON object.  Each kind has exactly the fields shown.
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -2217,6 +2217,12 @@ Internet-Draft             Bareproof Protocol              December 2026
    *  There is more advice for issuers on choosing a lifetime, and on
       facts that should not be offered.
 
+   *  A wallet checks that a credential is already valid, and not only
+      that it has not expired, before using it up.
+
+   *  A request, or the use of a credential, must not decide when a
+      wallet refills.
+
    *  The security considerations cover stolen issuer keys.
 
    *  A note says how large a DPoP proof is, because some servers refuse
@@ -2229,12 +2235,6 @@ Internet-Draft             Bareproof Protocol              December 2026
    *  The text says that a reader of trust lists keeps the highest
       sequence after a restart, and why lists should have a short life.
 
-Author's Address
-
-   Daniel Anderson
-   The Bareproof Project
-   Australia
-
 
 
 Anderson                  Expires 28 June 2027                 [Page 40]
@@ -2242,13 +2242,13 @@ Anderson                  Expires 28 June 2027                 [Page 40]
 Internet-Draft             Bareproof Protocol              December 2026
 
 
+Author's Address
+
+   Daniel Anderson
+   The Bareproof Project
+   Australia
    Email: magna.1989@protonmail.com
    URI:   https://github.com/magna-nz/bareproof
-
-
-
-
-
 
 
 

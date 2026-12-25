@@ -10,6 +10,7 @@ When a question is answered, fill in its **Answer** with the date and the reason
 | [2](#2-will-wallets-refill-every-day) | Will wallets refill every day? | Answered 2026-12-26 |
 | [3](#3-is-the-privacy-cost-of-daily-dates-acceptable) | Is the privacy cost of daily dates acceptable? | Answered 2026-12-26 |
 | [4](#4-does-the-new-iso-edition-change-the-credential-format) | Does the new ISO edition change the credential format? | Waiting for Multipaz |
+| [5](#5-how-random-should-refill-times-be) | How random should refill times be? | Open |
 
 ## 1. Is one day short enough?
 
@@ -42,7 +43,7 @@ Whichever is chosen, the wallet never presents a used credential again. The rule
 
 **Leaning towards:** collect only when the owner chooses to, and test on real phones before recommending lifetimes under a week.
 
-**Answer:** 2026-12-26: not reliably, so the wallet asks its owner. Android can limit an app that is rarely used to [about one short session a day](https://developer.android.com/topic/performance/power/power-details), and Apple [does not guarantee](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) when background work runs. When nothing valid and unused is left, a wallet may collect straight away only if its owner chooses to, after a warning. The specification advises issuers to test lifetimes under 7 days with real wallets first. Testing on real phones is still to do. The specification still gives no spread for the random time.
+**Answer:** 2026-12-26: not reliably, so the wallet asks its owner. Android can limit an app that is rarely used to [about one short session a day](https://developer.android.com/topic/performance/power/power-details), and Apple [does not guarantee](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate) when background work runs. When nothing valid and unused is left, a wallet may collect straight away only if its owner chooses to, after a warning. The specification advises issuers to test lifetimes under 7 days with real wallets first. Testing on real phones is still to do. How long the random wait should be is now [question 5](#5-how-random-should-refill-times-be).
 
 ## 3. Is the privacy cost of daily dates acceptable?
 
@@ -61,5 +62,18 @@ A person is hidden among everyone with the same fact, issuer and dates. Daily da
 The second edition of ISO/IEC 18013-5 may require an `x5t` header in the issuer's signature. Our format refuses headers that it does not list, so this would change the specification and the libraries. We [asked the Multipaz community](https://github.com/openwallet-foundation/multipaz/discussions/2394) on 2026-12-24.
 
 **Leaning towards:** wait for their reply. If the header is required, add it in version 01.
+
+**Answer:** none yet.
+
+## 5. How random should refill times be?
+
+A wallet refills at a random time, and a request or the use of a credential must not decide when. The specification gives no spread, so two wallets can follow it and differ a lot.
+
+**Options**
+- Leave it to wallets.
+- Give a smallest spread, such as a time picked evenly across a day.
+- Require a regular schedule for every lifetime, and not only advise it for short ones.
+
+**Leaning towards:** advise a regular schedule, with each time picked evenly across a day, after testing on real phones.
 
 **Answer:** none yet.
