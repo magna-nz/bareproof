@@ -99,8 +99,11 @@ public static class VerifierHosting
         var services = endpoints.ServiceProvider;
         var verifier = services.GetRequiredService<OpenIdVerifier>(); // Now, so that a bad option stops the app from starting.
         var options = services.GetRequiredService<OpenIdVerifierOptions>();
-        ReadyCheck.WarnAboutStorage(services.GetRequiredService<ITransactionStore>(), services.GetRequiredService<IHostEnvironment>(),
-            services.GetRequiredService<ILoggerFactory>().CreateLogger<OpenIdVerifier>());
+        var environment = services.GetRequiredService<IHostEnvironment>();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger<OpenIdVerifier>();
+        ReadyCheck.WarnAboutStorage(services.GetRequiredService<ITransactionStore>(), environment, logger);
+        if (services.GetService<ITrustSource>() is TrustListSource { History: null } && !environment.IsDevelopment())
+            logger.LogWarning("The signed trust list has no History. After a restart, this server could accept an older list that has not expired. Set TrustListSource.History, for example to your RedisTransactionStore.");
 
         var group = endpoints.MapGroup("");
         group.MapGet(Pattern(options.RequestUriBase), async (HttpContext c, string id) =>

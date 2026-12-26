@@ -125,16 +125,17 @@ Internet-Draft             Bareproof Protocol              December 2026
      12.6.  Wallets that Break the Rules . . . . . . . . . . . . . .  31
      12.7.  ML-DSA without a Second Algorithm  . . . . . . . . . . .  31
      12.8.  Stolen Issuer Keys . . . . . . . . . . . . . . . . . . .  32
+     12.9.  Cancelled Requests . . . . . . . . . . . . . . . . . . .  32
    13. Privacy Considerations  . . . . . . . . . . . . . . . . . . .  32
-   14. Testing an Implementation . . . . . . . . . . . . . . . . . .  33
+   14. Testing an Implementation . . . . . . . . . . . . . . . . . .  34
    15. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  34
    16. References  . . . . . . . . . . . . . . . . . . . . . . . . .  34
      16.1.  Normative References . . . . . . . . . . . . . . . . . .  34
      16.2.  Informative References . . . . . . . . . . . . . . . . .  36
-   Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  36
-   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  38
-   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  39
-   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  41
+   Appendix A.  Rule Format  . . . . . . . . . . . . . . . . . . . .  37
+   Appendix B.  Implementation Status  . . . . . . . . . . . . . . .  39
+   Appendix C.  Changes since Version 00 . . . . . . . . . . . . . .  40
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  42
 
 1.  Introduction
 
@@ -161,7 +162,6 @@ Internet-Draft             Bareproof Protocol              December 2026
 
    *  A wallet holds credentials for the person, asks before sharing,
       and signs each answer.  Its requirements are in Section 11.2.
-
 
 
 
@@ -1753,6 +1753,28 @@ Internet-Draft             Bareproof Protocol              December 2026
    does not list.  The issuer has to replace every key that may have
    been stolen, including one whose certificate has not started yet.
 
+12.9.  Cancelled Requests
+
+   Anyone who sees a request's QR code, or gets its link in another way,
+   can fetch the request until it is answered or expires.  A request has
+   to hold state and response_uri, because the wallet needs them.  They
+   are also enough to send an error.  The request is then used up, and
+   the person has to start again.  If this happens while a wallet's
+   owner is deciding, and they then agree, the wallet also loses a
+   credential for each fact in its answer, because it deletes them
+   before it sends the answer.
+
+   Cancelling a request does not show anyone the result or who the
+   person is.  Someone with a suitable credential of their own could
+   instead answer a QR code in the person's place, and the verifier
+   would accept it.  The same-device flow prevents that, as it does for
+   relayed requests (Section 12.1).  Refusing errors that are not
+   encrypted would not prevent cancelling, because the encryption key is
+   in the request too.  Verifiers SHOULD NOT treat an error as evidence
+   that the person said no, and SHOULD let them start again.  The same-
+   device flow makes cancelling less likely, because the link goes
+   straight to the wallet and is not shown on a screen.
+
 13.  Privacy Considerations
 
    *  *Issuer and verifier together.* Both see the device key, the
@@ -1760,6 +1782,17 @@ Internet-Draft             Bareproof Protocol              December 2026
       can identify the person.  This profile does not prevent that, and
       only zero-knowledge proofs would.  The rules against storing these
       values reduce the risk.
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 32]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    *  *Reused credentials.* Two proofs from one credential can be
       linked.  This is why a wallet uses each one once.  Proofs from two
@@ -1786,14 +1819,6 @@ Internet-Draft             Bareproof Protocol              December 2026
       but only if its owner chooses to, each time.  This is the one
       exception to the random time.  Refills at a random time go on as
       usual, and do not need the owner to agree.  The wallet MUST first
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 32]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
       warn its owner that the issuer could learn roughly when they are
       using the fact.  A choice made earlier, or a setting, is not
       enough.
@@ -1812,6 +1837,18 @@ Internet-Draft             Bareproof Protocol              December 2026
       long, no lifetime suits the fact, and the issuer SHOULD NOT offer
       it.  Issuers SHOULD NOT offer facts that are true of very few
       people.
+
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 33]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    *  *Stored proofs.* A verifier MUST NOT keep proofs, device keys or
       signatures after the check, or a hash or other fingerprint of
@@ -1842,14 +1879,6 @@ Internet-Draft             Bareproof Protocol              December 2026
       nz/bareproof/blob/main/tests/Bareproof.Core.Tests/vectors/
       rfc9964-jose.json) from RFC 9964
 
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 33]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    The keys in these files are public.  Never trust them in a live
    system.
 
@@ -1865,6 +1894,17 @@ Internet-Draft             Bareproof Protocol              December 2026
               Lattice-Based Digital Signature Standard", FIPS 204,
               DOI 10.6028/NIST.FIPS.204, August 2024,
               <https://csrc.nist.gov/pubs/fips/204/final>.
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 34]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    [ISO18013-5]
               ISO/IEC, "Personal identification - ISO-compliant driving
@@ -1899,13 +1939,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               Signature (JWS)", RFC 7515, DOI 10.17487/RFC7515, May
               2015, <https://www.rfc-editor.org/info/rfc7515>.
 
-
-
-Anderson                  Expires 28 June 2027                 [Page 34]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    [RFC7516]  Jones, M. and J. Hildebrand, "JSON Web Encryption (JWE)",
               RFC 7516, DOI 10.17487/RFC7516, May 2015,
               <https://www.rfc-editor.org/info/rfc7516>.
@@ -1921,6 +1954,13 @@ Internet-Draft             Bareproof Protocol              December 2026
    [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 35]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    [RFC8414]  Jones, M., Sakimura, N., and J. Bradley, "OAuth 2.0
               Authorization Server Metadata", RFC 8414,
@@ -1954,14 +1994,6 @@ Internet-Draft             Bareproof Protocol              December 2026
               DOI 10.17487/RFC9881, October 2025,
               <https://www.rfc-editor.org/info/rfc9881>.
 
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 35]
-
-Internet-Draft             Bareproof Protocol              December 2026
-
-
    [RFC9964]  Prorock, M. and O. Steele, "ML-DSA for JSON Object Signing
               and Encryption (JOSE) and CBOR Object Signing and
               Encryption (COSE)", RFC 9964, DOI 10.17487/RFC9964, May
@@ -1975,6 +2007,16 @@ Internet-Draft             Bareproof Protocol              December 2026
               draft-ietf-jose-pq-composite-sigs-07, 23 November 2026,
               <https://datatracker.ietf.org/doc/draft-ietf-jose-pq-
               composite-sigs/>.
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 36]
+
+Internet-Draft             Bareproof Protocol              December 2026
+
 
    [EU-AV]    European Commission, "Age Verification Solution Technical
               Specification", 2026, <https://github.com/eu-digital-
@@ -2013,7 +2055,21 @@ Appendix A.  Rule Format
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 36]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Anderson                  Expires 28 June 2027                 [Page 37]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2069,7 +2125,7 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 37]
+Anderson                  Expires 28 June 2027                 [Page 38]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2125,7 +2181,7 @@ Appendix B.  Implementation Status
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 38]
+Anderson                  Expires 28 June 2027                 [Page 39]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2181,7 +2237,7 @@ Appendix C.  Changes since Version 00
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 39]
+Anderson                  Expires 28 June 2027                 [Page 40]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
@@ -2237,13 +2293,17 @@ Internet-Draft             Bareproof Protocol              December 2026
 
 
 
-Anderson                  Expires 28 June 2027                 [Page 40]
+Anderson                  Expires 28 June 2027                 [Page 41]
 
 Internet-Draft             Bareproof Protocol              December 2026
 
 
    *  The text says that a reader of trust lists keeps the highest
       sequence after a restart, and why lists should have a short life.
+
+   *  The security considerations say that anyone who sees a request's
+      QR code can cancel that request, and what a verifier should do
+      about it.
 
 Author's Address
 
@@ -2289,8 +2349,4 @@ Author's Address
 
 
 
-
-
-
-
-Anderson                  Expires 28 June 2027                 [Page 41]
+Anderson                  Expires 28 June 2027                 [Page 42]

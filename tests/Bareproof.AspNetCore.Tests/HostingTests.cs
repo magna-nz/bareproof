@@ -7,6 +7,7 @@ using System.Threading.RateLimiting;
 using Bareproof.AspNetCore.Tests.Support;
 using Bareproof.Core;
 using Bareproof.Core.Keys;
+using Bareproof.Core.Tests.Support;
 using Bareproof.Issuer.AspNetCore;
 using Bareproof.Issuer.OpenId;
 using Bareproof.Testing;
@@ -291,6 +292,23 @@ public class HostingTests
     {
         await using var app = await LiveApp.StartAsync(b => b.Services.Replace(ServiceDescriptor.Singleton<ITransactionStore>(new Broken())));
         Assert.DoesNotContain(app.Logs.From(LogLevel.Warning), l => l.Contains("in-memory storage"));
+    }
+
+    [Theory]
+    [InlineData("Production", true, false, true)]
+    [InlineData("Staging", true, false, true)]
+    [InlineData("Development", true, false, false)]
+    [InlineData("Production", true, true, false)]
+    [InlineData("Production", false, false, false)] // Another trust source has no sequence to forget.
+    public async Task A_trust_list_without_a_history_warns_outside_development(string environment, bool isList, bool hasHistory, bool isWarned)
+    {
+        await using var app = await LiveApp.StartAsync(b =>
+        {
+            if (!isList) return;
+            b.Services.Replace(ServiceDescriptor.Singleton<Core.Trust.ITrustSource>(new Core.Trust.TrustListSource(
+                new HttpClient(), new Uri("https://list.example/list.jwt"), "https://list.example", TestKeys.Issuer.PublicKey) { History = hasHistory ? new MemoryHistory() : null }));
+        }, environment: environment);
+        Assert.Equal(isWarned ? 1 : 0, app.Logs.From(LogLevel.Warning).Count(l => l.Contains("trust list has no History")));
     }
 
     [Fact]

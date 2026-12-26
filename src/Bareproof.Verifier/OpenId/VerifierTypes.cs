@@ -28,7 +28,8 @@ public enum ProofFlow
     OtherDevice,
 }
 
-/// <summary>Why a proof was refused. <c>ReusedDeviceKey</c> means that two facts in one answer had the same key. A credential used in an earlier answer is not detected.</summary>
+/// <summary>Why a proof was refused. <c>ReusedDeviceKey</c> means that two facts in one answer had the same key. A credential used in an earlier answer is not detected.
+/// <c>Declined</c> does not show that the user said no, because anyone who sees the QR code can send it.</summary>
 public enum ProofFailure
 {
     None, NotAnswered, Declined, Malformed, ProfileViolation, WrongClaim, ReusedDeviceKey, TrustUnavailable, UntrustedIssuer,
